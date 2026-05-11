@@ -1,0 +1,11 @@
+{
+  "name": "gomoku-server",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node gomoku-server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -1,17 +1,31 @@
 {
   "expo": {
-    "name": "BubbleGame",
-    "slug": "BubbleGame",
+    "name": "聚玩",
+    "slug": "GameHub",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "bubblegame",
+    "scheme": "gamehub",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.hy.gamehub",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleIcons": {
+          "CFBundlePrimaryIcon": {
+            "CFBundleIconFiles": [
+              "AppIcon"
+            ]
+          }
+        }
+      }
     },
     "android": {
+      "package": "com.hy.gamehub",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -23,7 +37,14 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/web/favicon-48x48.png",
+      "icons": {
+        "apple-touch-icon": "./assets/images/web/apple-touch-icon.png",
+        "favicon-16x16": "./assets/images/web/favicon-16x16.png",
+        "favicon-32x32": "./assets/images/web/favicon-32x32.png",
+        "android-chrome-192x192": "./assets/images/web/android-chrome-192x192.png",
+        "android-chrome-512x512": "./assets/images/web/android-chrome-512x512.png"
+      }
     },
     "plugins": [
       "expo-router",
@@ -31,10 +52,11 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
+          "resizeMode": "cover",
           "backgroundColor": "#ffffff",
           "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "resizeMode": "cover",
             "backgroundColor": "#000000"
           }
         }
@@ -43,6 +65,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "cf7b47bb-7e23-44c1-88bb-d2331e508b86"
+      }
+    },
+    "owner": "hy916"
   }
 }

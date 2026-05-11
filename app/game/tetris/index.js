@@ -1,0 +1,621 @@
+import { router } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Dimensions,
+  Modal,
+  PanResponder,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+
+const { width, height } = Dimensions.get('window');
+const COLS = 10;
+const ROWS = 20;
+const isTablet = width >= 768;
+const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
+const MAX_BOARD_H = height * 0.55;
+const CELL_SIZE = Math.min(
+  Math.floor((width * 0.55 - 16) / COLS),
+  Math.floor(MAX_BOARD_H / ROWS),
+);
+const BOARD_WIDTH = CELL_SIZE * COLS;
+const BOARD_HEIGHT = CELL_SIZE * ROWS;
+const BTN = width >= 768 ? 72 : 56;
+
+const COLORS = [
+  '#00f0f0', // I - cyan
+  '#f0f000', // O - yellow
+  '#a000f0', // T - purple
+  '#00f000', // S - green
+  '#f00000', // Z - red
+  '#0000f0', // J - blue
+  '#f0a000', // L - orange
+];
+
+const TETROMINOES = [
+  // I
+  { shape: [[1, 1, 1, 1]], color: 0 },
+  // O
+  { shape: [[1, 1], [1, 1]], color: 1 },
+  // T
+  { shape: [[0, 1, 0], [1, 1, 1]], color: 2 },
+  // S
+  { shape: [[0, 1, 1], [1, 1, 0]], color: 3 },
+  // Z
+  { shape: [[1, 1, 0], [0, 1, 1]], color: 4 },
+  // J
+  { shape: [[1, 0, 0], [1, 1, 1]], color: 5 },
+  // L
+  { shape: [[0, 0, 1], [1, 1, 1]], color: 6 },
+];
+
+function rotateShape(shape) {
+  const rows = shape.length;
+  const cols = shape[0].length;
+  const rotated = [];
+  for (let c = 0; c < cols; c++) {
+    const row = [];
+    for (let r = rows - 1; r >= 0; r--) {
+      row.push(shape[r][c]);
+    }
+    rotated.push(row);
+  }
+  return rotated;
+}
+
+function createBoard() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+}
+
+function randomPiece() {
+  const idx = Math.floor(Math.random() * TETROMINOES.length);
+  return { ...TETROMINOES[idx], shape: TETROMINOES[idx].shape.map(r => [...r]) };
+}
+
+export default function TetrisGame() {
+  const [board, setBoard] = useState(createBoard);
+  const [piece, setPiece] = useState(null);
+  const [piecePos, setPiecePos] = useState({ row: 0, col: 3 });
+  const [score, setScore] = useState(0);
+  const [level, setLevel] = useState(1);
+  const [lines, setLines] = useState(0);
+  const [gameOver, setGameOver] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [nextPiece, setNextPiece] = useState(null);
+  const [showHelp, setShowHelp] = useState(false);
+
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  const pieceRef = useRef(piece);
+  pieceRef.current = piece;
+  const piecePosRef = useRef(piecePos);
+  piecePosRef.current = piecePos;
+  const gameOverRef = useRef(gameOver);
+  gameOverRef.current = gameOver;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const scoreRef = useRef(score);
+  scoreRef.current = score;
+  const levelRef = useRef(level);
+  levelRef.current = level;
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const lockDelayRef = useRef(null);
+
+  const rowClearAnim = useSharedValue(0);
+  const overlayOpacity = useSharedValue(0);
+  const dropSpeed = Math.max(50, 800 - (level - 1) * 70);
+
+  useEffect(() => {
+    if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
+  }, [gameOver]);
+
+  const collides = useCallback((board, shape, posRow, posCol) => {
+    for (let r = 0; r < shape.length; r++) {
+      for (let c = 0; c < shape[r].length; c++) {
+        if (!shape[r][c]) continue;
+        const br = posRow + r;
+        const bc = posCol + c;
+        if (bc < 0 || bc >= COLS || br >= ROWS) return true;
+        if (br < 0) continue;
+        if (board[br][bc] !== null) return true;
+      }
+    }
+    return false;
+  }, []);
+
+  const spawnPiece = useCallback(() => {
+    const p = nextPiece || randomPiece();
+    setNextPiece(randomPiece());
+    const col = Math.floor((COLS - p.shape[0].length) / 2);
+    const curBoard = boardRef.current;
+    if (collides(curBoard, p.shape, 0, col)) {
+      setGameOver(true);
+      setPiece(null);
+      return null;
+    }
+    setPiece(p);
+    setPiecePos({ row: 0, col });
+    return p;
+  }, [collides, nextPiece]);
+
+  const placePiece = useCallback(() => {
+    const curBoard = boardRef.current.map(r => [...r]);
+    const curPiece = pieceRef.current;
+    const pos = piecePosRef.current;
+    if (!curPiece) return;
+
+    for (let r = 0; r < curPiece.shape.length; r++) {
+      for (let c = 0; c < curPiece.shape[r].length; c++) {
+        if (!curPiece.shape[r][c]) continue;
+        const br = pos.row + r;
+        const bc = pos.col + c;
+        if (br < 0) {
+          setGameOver(true);
+          return;
+        }
+        if (br < ROWS) curBoard[br][bc] = curPiece.color;
+      }
+    }
+
+    // Clear full rows
+    let cleared = 0;
+    const newBoard = [];
+    for (let r = 0; r < ROWS; r++) {
+      if (curBoard[r].every(c => c !== null)) {
+        cleared++;
+      } else {
+        newBoard.push(curBoard[r]);
+      }
+    }
+    while (newBoard.length < ROWS) {
+      newBoard.unshift(Array(COLS).fill(null));
+    }
+
+    if (cleared > 0) {
+      rowClearAnim.value = withSpring(1, { damping: 10 }, () => {
+        rowClearAnim.value = 0;
+      });
+    }
+
+    const newLines = linesRef.current + cleared;
+    const newLevel = Math.floor(newLines / 10) + 1;
+    const points = [0, 100, 300, 500, 800][cleared] * (newLevel);
+    const newScore = scoreRef.current + points;
+
+    setBoard(newBoard);
+    setLines(newLines);
+    setLevel(newLevel);
+    setScore(newScore);
+
+    spawnPiece();
+  }, [spawnPiece]);
+
+  const moveDown = useCallback(() => {
+    if (gameOverRef.current || pausedRef.current) return;
+    const curBoard = boardRef.current;
+    const curPiece = pieceRef.current;
+    const pos = piecePosRef.current;
+    if (!curPiece) return;
+
+    if (!collides(curBoard, curPiece.shape, pos.row + 1, pos.col)) {
+      setPiecePos(p => ({ ...p, row: p.row + 1 }));
+    } else {
+      placePiece();
+    }
+  }, [collides, placePiece]);
+
+  const moveLeft = useCallback(() => {
+    if (gameOverRef.current || pausedRef.current || !pieceRef.current) return;
+    const pos = piecePosRef.current;
+    if (!collides(boardRef.current, pieceRef.current.shape, pos.row, pos.col - 1)) {
+      setPiecePos(p => ({ ...p, col: p.col - 1 }));
+    }
+  }, [collides]);
+
+  const moveRight = useCallback(() => {
+    if (gameOverRef.current || pausedRef.current || !pieceRef.current) return;
+    const pos = piecePosRef.current;
+    if (!collides(boardRef.current, pieceRef.current.shape, pos.row, pos.col + 1)) {
+      setPiecePos(p => ({ ...p, col: p.col + 1 }));
+    }
+  }, [collides]);
+
+  const rotate = useCallback(() => {
+    if (gameOverRef.current || pausedRef.current || !pieceRef.current) return;
+    const curPiece = pieceRef.current;
+    const pos = piecePosRef.current;
+    const rotated = rotateShape(curPiece.shape);
+    if (!collides(boardRef.current, rotated, pos.row, pos.col)) {
+      setPiece(p => ({ ...p, shape: rotated }));
+    } else if (!collides(boardRef.current, rotated, pos.row, pos.col - 1)) {
+      setPiece(p => ({ ...p, shape: rotated }));
+      setPiecePos(p => ({ ...p, col: p.col - 1 }));
+    } else if (!collides(boardRef.current, rotated, pos.row, pos.col + 1)) {
+      setPiece(p => ({ ...p, shape: rotated }));
+      setPiecePos(p => ({ ...p, col: p.col + 1 }));
+    }
+  }, [collides]);
+
+  const hardDrop = useCallback(() => {
+    if (gameOverRef.current || pausedRef.current || !pieceRef.current) return;
+    const curBoard = boardRef.current;
+    const curPiece = pieceRef.current;
+    const pos = piecePosRef.current;
+    let row = pos.row;
+    while (!collides(curBoard, curPiece.shape, row + 1, pos.col)) {
+      row++;
+    }
+    setPiecePos(p => ({ ...p, row }));
+    // Use a ref-based approach for immediate placement
+    const prevBoard = boardRef.current;
+    const shape = curPiece.shape;
+    const color = curPiece.color;
+    const newBoard = prevBoard.map(r => [...r]);
+    for (let r = 0; r < shape.length; r++) {
+      for (let c = 0; c < shape[r].length; c++) {
+        if (!shape[r][c]) continue;
+        const br = row + r;
+        const bc = pos.col + c;
+        if (br >= 0 && br < ROWS) newBoard[br][bc] = color;
+      }
+    }
+    let cleared = 0;
+    const cleaned = [];
+    for (let r = 0; r < ROWS; r++) {
+      if (newBoard[r].every(c => c !== null)) cleared++;
+      else cleaned.push(newBoard[r]);
+    }
+    while (cleaned.length < ROWS) cleaned.unshift(Array(COLS).fill(null));
+    setBoard(cleaned);
+    const newLines = linesRef.current + cleared;
+    const newLevel = Math.floor(newLines / 10) + 1;
+    const points = [0, 100, 300, 500, 800][cleared] * newLevel;
+    setScore(s => s + points);
+    setLines(newLines);
+    setLevel(newLevel);
+    spawnPiece();
+  }, [collides, spawnPiece]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 15 || Math.abs(g.dy) > 15,
+      onPanResponderRelease: (_, g) => {
+        const { dx, dy } = g;
+        if (Math.abs(dy) > Math.abs(dx) && dy > 40) {
+          hardDrop();
+        } else if (Math.abs(dx) > Math.abs(dy)) {
+          dx > 0 ? moveRight() : moveLeft();
+        }
+      },
+    }),
+  ).current;
+
+  useEffect(() => {
+    if (gameOver || paused) return;
+    const interval = setInterval(moveDown, dropSpeed);
+    return () => clearInterval(interval);
+  }, [moveDown, dropSpeed, gameOver, paused]);
+
+  // Initialize
+  useEffect(() => {
+    spawnPiece();
+  }, []);
+
+  const restartGame = useCallback(() => {
+    setBoard(createBoard());
+    setScore(0);
+    setLevel(1);
+    setLines(0);
+    setGameOver(false);
+    setPaused(false);
+    overlayOpacity.value = 0;
+    setNextPiece(randomPiece());
+    const p = randomPiece();
+    const col = Math.floor((COLS - p.shape[0].length) / 2);
+    setPiece(p);
+    setPiecePos({ row: 0, col });
+  }, []);
+
+  const rowAnimStyle = useAnimatedStyle(() => ({
+    opacity: rowClearAnim.value * 0.5 + 0.5,
+  }));
+
+  // Render board with placed blocks
+  const renderBoard = () => {
+    const cells = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        cells.push(
+          <View
+            key={`${r}-${c}`}
+            style={[
+              styles.cell,
+              board[r][c] !== null && { backgroundColor: COLORS[board[r][c]] },
+            ]}
+          />,
+        );
+      }
+    }
+    // Overlay current piece
+    if (piece && !gameOver) {
+      for (let r = 0; r < piece.shape.length; r++) {
+        for (let c = 0; c < piece.shape[r].length; c++) {
+          if (!piece.shape[r][c]) continue;
+          const br = piecePos.row + r;
+          const bc = piecePos.col + c;
+          if (br < 0 || br >= ROWS || bc < 0 || bc >= COLS) continue;
+          const idx = br * COLS + bc;
+          cells[idx] = (
+            <View
+              key={`${br}-${bc}`}
+              style={[styles.cell, { backgroundColor: COLORS[piece.color] }]}
+            />
+          );
+        }
+      }
+    }
+    return cells;
+  };
+
+  // Render next piece preview
+  const renderNextPiece = () => {
+    if (!nextPiece) return null;
+    const size = 16;
+    return (
+      <View style={styles.nextWrap}>
+        {nextPiece.shape.map((row, r) => (
+          <View key={r} style={{ flexDirection: 'row' }}>
+            {row.map((cell, c) => (
+              <View
+                key={c}
+                style={{
+                  width: size,
+                  height: size,
+                  backgroundColor: cell ? COLORS[nextPiece.color] : 'transparent',
+                  borderRadius: 2,
+                  margin: 1,
+                }}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.topBar}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+          <Text style={styles.backText}>← 返回</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>俄罗斯方块</Text>
+        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+          <Text style={s.helpBtnText}>?</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+          <Text style={styles.restartText}>↻</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.gameRow}>
+        <View style={styles.boardWrap} {...panResponder.panHandlers}>
+          <Animated.View style={[styles.board, rowAnimStyle]}>
+            {renderBoard()}
+          </Animated.View>
+        </View>
+
+        <View style={styles.sidePanel}>
+          <View style={styles.infoBox}>
+            <Text style={styles.infoLabel}>分数</Text>
+            <Text style={styles.infoValue}>{score}</Text>
+          </View>
+          <View style={styles.infoBox}>
+            <Text style={styles.infoLabel}>等级</Text>
+            <Text style={styles.infoValue}>{level}</Text>
+          </View>
+          <View style={styles.infoBox}>
+            <Text style={styles.infoLabel}>行数</Text>
+            <Text style={styles.infoValue}>{lines}</Text>
+          </View>
+          <View style={styles.infoBox}>
+            <Text style={styles.infoLabel}>下一个</Text>
+            {renderNextPiece()}
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.controls}>
+        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveLeft(); }}>
+          <Text style={styles.ctrlText}>◀</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); rotate(); }}>
+          <Text style={styles.ctrlText}>↻</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveDown(); }}>
+          <Text style={styles.ctrlText}>▼</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveRight(); }}>
+          <Text style={styles.ctrlText}>▶</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.ctrlBtn, styles.dropBtn]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); hardDrop(); }}>
+          <Text style={[styles.ctrlText, { color: '#fff' }]}>▼▼</Text>
+        </TouchableOpacity>
+      </View>
+
+      {gameOver && (
+        <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
+          <View style={styles.overlayCard}>
+            <Text style={styles.overlayEmoji}>💥</Text>
+            <Text style={styles.overlayTitle}>游戏结束</Text>
+            <Text style={styles.overlayScore}>最终得分：{score}</Text>
+            <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+              <Text style={styles.overlayBtnText}>再来一局</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.overlayBackBtn}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+            >
+              <Text style={styles.overlayBackText}>返回首页</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+      )}
+      <Modal visible={showHelp} transparent animationType="fade">
+        <View style={s.helpOverlay}>
+          <View style={s.helpCard}>
+            <ScrollView style={{ maxHeight: height * 0.6 }}>
+              <Text style={s.helpTitle}>玩法介绍</Text>
+              <Text style={s.helpText}>点击左右键移动方块，旋转键改变形状，下键加速下落。填满一整行即可消除并得分，消除行数越多等级越高。方块堆到顶部游戏结束。按下快速下落键可让方块直接落底。</Text>
+            </ScrollView>
+            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
+              <Text style={s.helpCloseText}>知道了</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
+  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
+  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
+  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
+  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
+  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
+  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+});
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fdf6e3' },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginTop: 10,
+  },
+  backBtn: { paddingVertical: 4, paddingRight: 12 },
+  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
+  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+  restartBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#42a5f5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  gameRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    paddingTop: 10,
+    paddingHorizontal: 8,
+    gap: 8,
+  },
+  boardWrap: {
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#333',
+  },
+  board: {
+    width: BOARD_WIDTH,
+    height: BOARD_HEIGHT,
+    backgroundColor: '#1a1a2e',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  cell: {
+    width: CELL_SIZE,
+    height: CELL_SIZE,
+    borderWidth: 0.5,
+    borderColor: 'rgba(255,255,255,0.05)',
+  },
+  sidePanel: {
+    gap: 8,
+    width: 80,
+  },
+  infoBox: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e0d8c8',
+  },
+  infoLabel: { fontSize: 11, color: '#888', fontWeight: '600' },
+  infoValue: { fontSize: 18, fontWeight: 'bold', color: '#333', marginTop: 2 },
+  nextWrap: {
+    marginTop: 4,
+    alignItems: 'center',
+  },
+  controls: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+  },
+  ctrlBtn: {
+    width: BTN,
+    height: BTN,
+    borderRadius: BTN / 2,
+    backgroundColor: '#e8e0cc',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#d5cda8',
+  },
+  ctrlText: { fontSize: Math.floor(BTN * 0.42), color: '#666', fontWeight: 'bold' },
+  dropBtn: { backgroundColor: '#ff4578' },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 100,
+  },
+  overlayCard: {
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    padding: 36,
+    alignItems: 'center',
+    minWidth: 260,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  overlayEmoji: { fontSize: 48, marginBottom: 12 },
+  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
+  overlayScore: { fontSize: 18, color: '#ff4578', fontWeight: '600', marginBottom: 24 },
+  overlayBtn: {
+    backgroundColor: '#42a5f5',
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 24,
+    marginBottom: 10,
+  },
+  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  overlayBackBtn: { paddingVertical: 8 },
+  overlayBackText: { color: '#888', fontSize: 14 },
+});

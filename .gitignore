@@ -41,3 +41,15 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Claude
+.claude/
+
+# iOS native (generated)
+ios/
+
+# IPA
+*.ipa
+
+# Audio/video assets (large files)
+# *.mp3 files tracked individually
