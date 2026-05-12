@@ -24,14 +24,15 @@ const COLS = 10;
 const ROWS = 20;
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const MAX_BOARD_H = height * 0.55;
+const SIDE_W = isTablet ? 90 : 68;
+const MAX_BOARD_H = height * 0.6;
 const CELL_SIZE = Math.min(
-  Math.floor((width * 0.55 - 16) / COLS),
+  Math.floor((width - SIDE_W - 6) / COLS),
   Math.floor(MAX_BOARD_H / ROWS),
 );
 const BOARD_WIDTH = CELL_SIZE * COLS;
 const BOARD_HEIGHT = CELL_SIZE * ROWS;
-const BTN = width >= 768 ? 72 : 56;
+const BTN = Math.min(60, Math.floor((width - 16) / 5.5));
 
 const COLORS = [
   '#00f0f0', // I - cyan
@@ -373,7 +374,7 @@ export default function TetrisGame() {
   // Render next piece preview
   const renderNextPiece = () => {
     if (!nextPiece) return null;
-    const size = 16;
+    const size = 14;
     return (
       <View style={styles.nextWrap}>
         {nextPiece.shape.map((row, r) => (
@@ -508,8 +509,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    marginTop: 10,
+    paddingHorizontal: 12,
+    marginTop: 6,
   },
   backBtn: { paddingVertical: 4, paddingRight: 12 },
   backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
@@ -526,9 +527,9 @@ const styles = StyleSheet.create({
   gameRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingTop: 10,
-    paddingHorizontal: 8,
-    gap: 8,
+    paddingTop: 8,
+    paddingHorizontal: 2,
+    gap: 4,
   },
   boardWrap: {
     borderRadius: 8,
@@ -550,29 +551,30 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.05)',
   },
   sidePanel: {
-    gap: 8,
-    width: 80,
+    gap: 6,
+    width: SIDE_W,
   },
   infoBox: {
     backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 8,
+    borderRadius: 6,
+    padding: 6,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#e0d8c8',
   },
-  infoLabel: { fontSize: 11, color: '#888', fontWeight: '600' },
-  infoValue: { fontSize: 18, fontWeight: 'bold', color: '#333', marginTop: 2 },
+  infoLabel: { fontSize: 10, color: '#888', fontWeight: '600' },
+  infoValue: { fontSize: 16, fontWeight: 'bold', color: '#333', marginTop: 1 },
   nextWrap: {
-    marginTop: 4,
+    marginTop: 2,
     alignItems: 'center',
   },
   controls: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
+    gap: Math.floor(BTN * 0.18),
+    paddingVertical: 8,
+    paddingHorizontal: 8,
   },
   ctrlBtn: {
     width: BTN,

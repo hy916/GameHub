@@ -44,19 +44,13 @@ const GAMES = [
   { id: "maze", name: "迷宫闯关", desc: "滑动控制走出迷宫", route: "/game/maze", cat: "puzzle", icon: 3 },
   { id: "numberpop", name: "数字消除", desc: "相邻相同数字消除", route: "/game/numberpop", cat: "puzzle", icon: 0 },
   { id: "memory", name: "记忆配对", desc: "翻牌匹配训练记忆力", route: "/game/memory", cat: "puzzle", icon: 1 },
-  { id: "nonogram", name: "数织", desc: "数字线索还原像素画", route: "/game/nonogram", cat: "puzzle", icon: 2 },
-
   // ===== 消除类 =====
   { id: "match3", name: "消消乐", desc: "交换三消连锁闯关", route: "/game/match3", cat: "match", icon: 0 },
   { id: "bubble", name: "泡泡龙", desc: "发射泡泡匹配消除", route: "/game/bubble", cat: "match", icon: 1 },
   { id: "linklink", name: "连连看", desc: "连接相同图案消除", route: "/game/linklink", cat: "match", icon: 2 },
-  { id: "marblepop", name: "弹珠消除", desc: "发射弹珠碰撞消除", route: "/game/marblepop", cat: "match", icon: 3 },
   { id: "bejeweled", name: "宝石迷阵", desc: "宝石三消连锁反应", route: "/game/bejeweled", cat: "match", icon: 0 },
   { id: "fruitcrush", name: "水果消除", desc: "滑动水果匹配消除", route: "/game/fruitcrush", cat: "match", icon: 1 },
   { id: "blockclear", name: "方块消除", desc: "填满行列消除方块", route: "/game/blockclear", cat: "match", icon: 2 },
-  { id: "waterdrop", name: "水滴消除", desc: "合并水滴触发消除", route: "/game/waterdrop", cat: "match", icon: 3 },
-  { id: "candylink", name: "糖果连线", desc: "连线同色糖果计分", route: "/game/candylink", cat: "match", icon: 0 },
-  { id: "watermelon", name: "合成大西瓜", desc: "碰撞合成更大水果", route: "/game/watermelon", cat: "match", icon: 1 },
 
   // ===== 棋类/策略类 =====
   { id: "gomoku", name: "五子棋", desc: "五子连线即获胜", route: "/game/gomoku", cat: "board", icon: 0 },
@@ -64,7 +58,6 @@ const GAMES = [
   { id: "go", name: "围棋", desc: "围地吃子占地多胜", route: "/game/go", cat: "board", icon: 2 },
   { id: "tictactoe", name: "井字棋", desc: "三子连成一线获胜", route: "/game/tictactoe", cat: "board", icon: 3 },
   { id: "othello", name: "黑白棋", desc: "翻转棋子终局多胜", route: "/game/othello", cat: "board", icon: 0 },
-  { id: "aeroplane", name: "飞行棋", desc: "掷骰子先到终点胜", route: "/game/aeroplane", cat: "board", icon: 1 },
   { id: "animalchess", name: "斗兽棋", desc: "动物等级互吃制胜", route: "/game/animalchess", cat: "board", icon: 2 },
   { id: "chess", name: "国际象棋", desc: "西洋棋吃掉王获胜", route: "/game/chess", cat: "board", icon: 3 },
   { id: "solitaire", name: "纸牌接龙", desc: "按花色顺序清空桌面", route: "/game/solitaire", cat: "board", icon: 0 },
@@ -75,12 +68,10 @@ const GAMES = [
   { id: "tetris", name: "俄罗斯方块", desc: "旋转填满一行消除", route: "/game/tetris", cat: "action", icon: 3 },
   { id: "breakout", name: "打砖块", desc: "反弹小球击碎砖块", route: "/game/breakout", cat: "action", icon: 0 },
   { id: "flappy", name: "Flappy Bird", desc: "点击飞行避开管道", route: "/game/flappy", cat: "action", icon: 1 },
-  { id: "fruitninja", name: "切水果", desc: "滑动切水果避炸弹", route: "/game/fruitninja", cat: "action", icon: 2 },
   { id: "whacamole", name: "打地鼠", desc: "快速点击冒出的地鼠", route: "/game/whacamole", cat: "action", icon: 3 },
   { id: "temprun", name: "神庙逃亡", desc: "滑动跳跃躲避障碍", route: "/game/temprun", cat: "action", icon: 0 },
   { id: "runner", name: "酷跑闯关", desc: "跳跃滑行通过关卡", route: "/game/runner", cat: "action", icon: 1 },
   { id: "spaceshooter", name: "太空射击", desc: "飞船射击躲避子弹", route: "/game/spaceshooter", cat: "action", icon: 2 },
-  { id: "jump", name: "跳一跳", desc: "长按控制力度跳跃", route: "/game/jump", cat: "action", icon: 3 },
 
   // ===== 其他趣味类 =====
   { id: "minesweeper", name: "扫雷", desc: "标记地雷揭开安全区", route: "/game/minesweeper", cat: "other", icon: 0 },
@@ -95,13 +86,16 @@ const GAMES = [
   { id: "puzzle", name: "拼图", desc: "碎片拼接还原图片", route: "/game/puzzle", cat: "other", icon: 1 },
 ];
 
-function GameCard({ game }) {
+function GameCard({ game, isFav, onLongPress }) {
   return (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: game.bg }]}
       activeOpacity={0.7}
       onPress={() => router.push(game.route)}
+      onLongPress={onLongPress}
+      delayLongPress={400}
     >
+      {isFav && <Text style={styles.favStar}>⭐</Text>}
       <View style={[styles.iconWrap, { backgroundColor: game.color }]}>
         <Image source={BALLS[game.icon]} style={styles.icon} />
       </View>
@@ -113,6 +107,17 @@ function GameCard({ game }) {
 
 export default function GameList() {
   const [query, setQuery] = useState("");
+  const [favorites, setFavorites] = useState(new Set());
+
+  const toggleFav = (id) => {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const favGames = useMemo(() => GAMES.filter((g) => favorites.has(g.id)), [favorites]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -167,6 +172,27 @@ export default function GameList() {
         )}
       </View>
 
+      {favGames.length > 0 && (
+        <View>
+          <View style={styles.catHeader}>
+            <Text style={styles.catTitle}>⭐ 我的收藏</Text>
+            <View style={[styles.catBadge, { backgroundColor: "#FFB84D" }]}>
+              <Text style={styles.catBadgeText}>{favGames.length}</Text>
+            </View>
+          </View>
+          <View style={styles.grid}>
+            {favGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                isFav
+                onLongPress={() => toggleFav(game.id)}
+              />
+            ))}
+          </View>
+        </View>
+      )}
+
       {grouped.map((cat) => (
         <View key={cat.key}>
           <View style={styles.catHeader}>
@@ -177,7 +203,12 @@ export default function GameList() {
           </View>
           <View style={styles.grid}>
             {cat.games.map((game) => (
-              <GameCard key={game.id} game={game} />
+              <GameCard
+                key={game.id}
+                game={game}
+                isFav={favorites.has(game.id)}
+                onLongPress={() => toggleFav(game.id)}
+              />
             ))}
           </View>
         </View>
@@ -277,6 +308,13 @@ const styles = StyleSheet.create({
   icon: {
     width: 32,
     height: 32,
+  },
+  favStar: {
+    position: "absolute",
+    top: 6,
+    right: 8,
+    fontSize: 14,
+    zIndex: 2,
   },
   gameName: {
     fontSize: 14,

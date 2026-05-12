@@ -156,11 +156,15 @@ export function OnlineProvider({ children }) {
     }
   }, []);
 
-  const sendMove = useCallback((row, col, win) => {
+  const sendMsg = useCallback((msg) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: "move", row, col, win: !!win }));
+      wsRef.current.send(JSON.stringify(msg));
     }
   }, []);
+
+  const sendMove = useCallback((row, col, win) => {
+    sendMsg({ type: "move", row, col, win: !!win });
+  }, [sendMsg]);
 
   const leaveGame = useCallback(() => {
     if (wsRef.current) {
@@ -211,6 +215,7 @@ export function OnlineProvider({ children }) {
         offerRestart,
         acceptRestart,
         sendPhrase,
+        sendMsg,
       }}
     >
       {children}

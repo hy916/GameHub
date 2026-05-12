@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Dimensions,
   Modal,
   ScrollView,
@@ -11,16 +12,23 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useOnline } from '../../../contexts/OnlineContext';
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const COLS = 9;
 const ROWS = 10;
-const PAD = 20;
-const BOARD_W = width - PAD * 2;
-const CELL = Math.floor(BOARD_W / (COLS + 1));
+const PAD = 2;
+const MAX_BOARD_H = height * 0.70;
+const CELL = Math.min(
+  Math.floor((width - PAD * 2) / COLS),
+  Math.floor(MAX_BOARD_H / ROWS),
+);
 const PIECE_R = CELL * 0.42;
+const D = 2 * CELL * Math.sqrt(2); // palace diagonal length
+const PCX = 4.5 * CELL; // palace center X
+const BPCY = 1.5 * CELL; // black palace center Y (rows 0-2)
+const RPCY = 8.5 * CELL; // red palace center Y (rows 7-9)
 
 const EMPTY = 0;
 const RED = 1;
@@ -35,7 +43,8 @@ const ROOK = 'rook';
 const CANNON = 'cannon';
 const PAWN = 'pawn';
 
-// Initial board: row 0=top(black), row 9=bottom(red)
+const MODE = { SELECT: 'select', LOCAL: 'local', ONLINE: 'online' };
+
 function initBoard() {
   const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
   const place = (r, c, side, type) => { b[r][c] = { side, type }; };
@@ -70,7 +79,6 @@ const PIECE_CHARS = {
   },
 };
 
-// Palace: red rows 7-9 cols 3-5, black rows 0-2 cols 3-5
 function inPalace(r, c, side) {
   if (c < 3 || c > 5) return false;
   if (side === RED) return r >= 7 && r <= 9;
@@ -114,23 +122,18 @@ function getMoves(board, r, c) {
     moves.push([tr, tc]);
   };
 
-  const addStraight = (tr, tc, stopOnBlock) => {
-    if (tr < 0 || tr >= ROWS || tc < 0 || tc >= COLS) return false;
-    const target = board[tr][tc];
-    if (target) {
-      if (target.side !== side) moves.push([tr, tc]);
-      return false; // blocked
-    }
-    moves.push([tr, tc]);
-    return !stopOnBlock;
-  };
-
-  const slideMoves = (drs, dcs, stopOnBlock) => {
+  const slideMoves = (drs, dcs) => {
     for (let i = 0; i < drs.length; i++) {
       for (let step = 1; step < 10; step++) {
         const tr = r + drs[i] * step;
         const tc = c + dcs[i] * step;
-        if (!addStraight(tr, tc, stopOnBlock)) break;
+        if (tr < 0 || tr >= ROWS || tc < 0 || tc >= COLS) break;
+        const target = board[tr][tc];
+        if (target) {
+          if (target.side !== side) moves.push([tr, tc]);
+          break;
+        }
+        moves.push([tr, tc]);
       }
     }
   };
@@ -159,6 +162,7 @@ function getMoves(board, r, c) {
         const tr = r + dirs[i][0], tc = c + dirs[i][1];
         const br = r + blocks[i][0], bc = c + blocks[i][1];
         if (tr >= 0 && tr < ROWS && tc >= 0 && tc < COLS &&
+            br >= 0 && br < ROWS && bc >= 0 && bc < COLS &&
             !board[br][bc] && inOwnHalf(tr, side)) {
           addIf(tr, tc);
         }
@@ -172,22 +176,22 @@ function getMoves(board, r, c) {
       ];
       for (const [dr, dc, br, bc] of jumps) {
         const tr = r + dr, tc = c + dc;
-        if (!board[r + br][c + bc]) addIf(tr, tc);
+        const legR = r + br, legC = c + bc;
+        if (legR < 0 || legR >= ROWS || legC < 0 || legC >= COLS) continue;
+        if (!board[legR][legC]) addIf(tr, tc);
       }
       break;
     }
     case ROOK:
-      slideMoves([0,0,1,-1], [1,-1,0,0], false);
+      slideMoves([0,0,1,-1], [1,-1,0,0]);
       break;
     case CANNON: {
-      // Move like rook (empty target)
       const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
       for (const [dr, dc] of dirs) {
         for (let step = 1; step < 10; step++) {
           const tr = r + dr * step, tc = c + dc * step;
           if (tr < 0 || tr >= ROWS || tc < 0 || tc >= COLS) break;
           if (!board[tr][tc]) { moves.push([tr, tc]); continue; }
-          // Found a screen, look for target behind it
           for (let s2 = step + 1; s2 < 10; s2++) {
             const tr2 = r + dr * s2, tc2 = c + dc * s2;
             if (tr2 < 0 || tr2 >= ROWS || tc2 < 0 || tc2 >= COLS) break;
@@ -262,168 +266,471 @@ function hasValidMoves(board, side) {
   return false;
 }
 
+// Board hash for repetition detection
+function boardHash(board) {
+  let h = '';
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const p = board[r][c];
+      h += p ? `${p.side}${p.type}` : '00';
+    }
+  }
+  return h;
+}
+
+function ModeSelect({ onSelect, onlineStatus }) {
+  return (
+    <ScrollView style={s.modeContainer} contentContainerStyle={{ paddingBottom: 40 }}>
+      <Text style={s.modeTitle}>选择模式</Text>
+
+      <TouchableOpacity
+        style={[s.modeCard, { backgroundColor: '#FFF8ED' }]}
+        onPress={() => onSelect(MODE.LOCAL)}
+        activeOpacity={0.7}
+      >
+        <Text style={s.modeEmoji}>👥</Text>
+        <View>
+          <Text style={s.modeName}>本地双人</Text>
+          <Text style={s.modeDesc}>两位玩家同机对弈</Text>
+        </View>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[s.modeCard, { backgroundColor: '#F3F0FF' }]}
+        onPress={() => onSelect(MODE.ONLINE)}
+        activeOpacity={0.7}
+      >
+        <Text style={s.modeEmoji}>🌐</Text>
+        <View>
+          <Text style={s.modeName}>联机对战</Text>
+          <Text style={s.modeDesc}>在线匹配其他玩家</Text>
+        </View>
+      </TouchableOpacity>
+
+      <View style={s.lanGuide}>
+        <Text style={s.lanGuideTitle}>📡 两台真机如何联机？</Text>
+        <Text style={s.lanGuideText}>
+          1. 确保两台手机连接同一个 WiFi{'\n'}
+          2. 电脑启动服务器：cd server && node gomoku-server.js{'\n'}
+          3. 游戏列表右上角「联机」按钮配置服务器 IP{'\n'}
+          4. 两台手机都连接后，进入游戏选「联机对战」{'\n'}
+          5. 自动匹配对手，红方先行！
+        </Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+function OnlineWaiting({ onCancel }) {
+  return (
+    <View style={s.waitingContainer}>
+      <ActivityIndicator size="large" color="#42a5f5" />
+      <Text style={s.waitingText}>正在匹配对手...</Text>
+      <TouchableOpacity style={s.cancelBtn} onPress={onCancel}>
+        <Text style={s.cancelBtnText}>取消匹配</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function ChineseChessGame() {
+  const [gameMode, setGameMode] = useState(MODE.SELECT);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(RED);
   const [selected, setSelected] = useState(null);
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [lastMove, setLastMove] = useState(null);
+
+  // Perpetual check tracking
+  const checkCountRef = useRef({ [RED]: 0, [BLACK]: 0 });
+  const moveHistoryRef = useRef([]);
+  const boardHashHistoryRef = useRef({});
+
+  const {
+    status: onlineStatus,
+    myColor,
+    opponentLeft,
+    restartOffered: opponentRestart,
+    restartSent,
+    joinGame,
+    sendMsg,
+    leaveGame,
+    offerRestart,
+    acceptRestart,
+  } = useOnline();
+
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  const turnRef = useRef(turn);
+  turnRef.current = turn;
+  const winnerRef = useRef(winner);
+  winnerRef.current = winner;
+  const gameModeRef = useRef(gameMode);
+  gameModeRef.current = gameMode;
+
+  const isMyOnlineTurn =
+    (myColor === 'white' && turn === RED) ||
+    (myColor === 'black' && turn === BLACK);
+  const canMove = winner
+    ? false
+    : gameMode === MODE.ONLINE
+      ? isMyOnlineTurn && onlineStatus === 'playing'
+      : true;
+
+  // Track perpetual check
+  const trackCheck = useCallback((nb, side, fromR, fromC, toR, toC) => {
+    moveHistoryRef.current.push({ fromR, fromC, toR, toC, side });
+    if (moveHistoryRef.current.length > 24) {
+      moveHistoryRef.current = moveHistoryRef.current.slice(-24);
+    }
+
+    const opp = side === RED ? BLACK : RED;
+    if (isInCheck(nb, opp)) {
+      checkCountRef.current[side]++;
+      if (checkCountRef.current[side] >= 3) {
+        return opp; // Perpetual check — checking side loses
+      }
+    } else {
+      checkCountRef.current[side] = 0;
+    }
+
+    // Repetition detection
+    const hash = boardHash(nb);
+    boardHashHistoryRef.current[hash] = (boardHashHistoryRef.current[hash] || 0) + 1;
+    if (boardHashHistoryRef.current[hash] >= 3) {
+      return 'draw';
+    }
+
+    return null;
+  }, []);
 
   const selectPiece = useCallback((r, c) => {
-    if (winner) return;
+    if (winnerRef.current) return;
+    if (!canMove) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const p = board[r][c];
+    const curBoard = boardRef.current;
+    const p = curBoard[r][c];
     if (selected) {
-      // Try move
       if (moves.some(([tr, tc]) => tr === r && tc === c)) {
-        const nb = board.map(row => [...row]);
+        const nb = curBoard.map(row => [...row]);
         nb[r][c] = nb[selected[0]][selected[1]];
         nb[selected[0]][selected[1]] = null;
         setBoard(nb);
-        const next = turn === RED ? BLACK : RED;
+        setLastMove({ from: [selected[0], selected[1]], to: [r, c] });
+        const curTurn = turnRef.current;
+
+        // Check perpetual
+        const violation = trackCheck(nb, curTurn, selected[0], selected[1], r, c);
+        if (violation) {
+          if (violation === 'draw') {
+            setWinner('draw');
+          } else {
+            setWinner(violation);
+          }
+          setSelected(null);
+          setMoves([]);
+          // Send move if online
+          if (gameModeRef.current === MODE.ONLINE) {
+            sendMsg({ type: 'move', fromRow: selected[0], fromCol: selected[1], toRow: r, toCol: c, win: true });
+          }
+          return;
+        }
+
+        const next = curTurn === RED ? BLACK : RED;
         setTurn(next);
         setSelected(null);
         setMoves([]);
-        // Check win
+
         if (!hasValidMoves(nb, next)) {
-          setWinner(turn);
+          setWinner(curTurn);
+          if (gameModeRef.current === MODE.ONLINE) {
+            sendMsg({ type: 'move', fromRow: selected[0], fromCol: selected[1], toRow: r, toCol: c, win: true });
+          }
+          return;
+        }
+
+        if (gameModeRef.current === MODE.ONLINE) {
+          sendMsg({ type: 'move', fromRow: selected[0], fromCol: selected[1], toRow: r, toCol: c, win: false });
         }
         return;
       }
-      // Select different own piece
-      if (p && p.side === turn) {
+      if (p && p.side === turnRef.current) {
         setSelected([r, c]);
-        setMoves(getValidMoves(board, r, c));
+        setMoves(getValidMoves(curBoard, r, c));
         return;
       }
       setSelected(null);
       setMoves([]);
-    } else if (p && p.side === turn) {
+    } else if (p && p.side === turnRef.current) {
       setSelected([r, c]);
-      setMoves(getValidMoves(board, r, c));
+      setMoves(getValidMoves(curBoard, r, c));
     }
-  }, [board, turn, selected, moves, winner]);
+  }, [selected, moves, canMove, trackCheck, sendMsg]);
 
-  const restart = () => {
+  const restart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setBoard(initBoard());
     setTurn(RED);
     setSelected(null);
     setMoves([]);
     setWinner(null);
-  };
+    setLastMove(null);
+    checkCountRef.current = { [RED]: 0, [BLACK]: 0 };
+    moveHistoryRef.current = [];
+    boardHashHistoryRef.current = {};
+  }, []);
 
-  const sideName = (s) => s === RED ? '红方' : '黑方';
+  const enterOnline = useCallback(() => {
+    if (onlineStatus === 'idle') {
+      alert('请先在游戏列表右上角连接联机服务器');
+      return;
+    }
+    if (onlineStatus === 'playing') {
+      alert('当前已有对局进行中');
+      return;
+    }
+    setGameMode(MODE.ONLINE);
+    joinGame('chinesechess', {
+      onMove: (data) => {
+        const curBoard = boardRef.current.map(row => [...row]);
+        const { fromRow, fromCol, toRow, toCol } = data;
+        curBoard[toRow][toCol] = curBoard[fromRow][fromCol];
+        curBoard[fromRow][fromCol] = null;
+        setBoard(curBoard);
+        setLastMove({ from: [fromRow, fromCol], to: [toRow, toCol] });
+        setTurn(turnRef.current === RED ? BLACK : RED);
+        setSelected(null);
+        setMoves([]);
+        if (data.win) {
+          setWinner(turnRef.current === RED ? BLACK : RED);
+        }
+      },
+      onGameStart: () => {
+        restart();
+      },
+      onGameOver: (data) => {
+        setWinner(data.winner === 'white' ? RED : BLACK);
+      },
+    });
+  }, [onlineStatus, joinGame, restart]);
+
+  const cancelMatch = useCallback(() => {
+    leaveGame();
+    setGameMode(MODE.SELECT);
+  }, [leaveGame]);
+
+  const handleBack = useCallback(() => {
+    if (gameMode === MODE.ONLINE) leaveGame();
+    router.back();
+  }, [gameMode, leaveGame]);
+
+  useEffect(() => {
+    if (gameMode === MODE.ONLINE && opponentLeft) {
+      alert('对手已离开');
+      leaveGame();
+      setGameMode(MODE.SELECT);
+    }
+  }, [opponentLeft, leaveGame, gameMode]);
+
+  const handleOnlineRestart = useCallback(() => {
+    if (gameMode !== MODE.ONLINE) return;
+    if (opponentRestart) {
+      acceptRestart();
+      restart();
+    } else if (!restartSent) {
+      offerRestart();
+    }
+  }, [gameMode, opponentRestart, restartSent, restart, acceptRestart, offerRestart]);
+
+  const sideName = (s) => {
+    if (s === RED) return '红方';
+    if (s === BLACK) return '黑方';
+    return '';
+  };
   const isMove = (r, c) => moves.some(([mr, mc]) => mr === r && mc === c);
+
+  // Mode select screen
+  if (gameMode === MODE.SELECT) {
+    return (
+      <SafeAreaView style={s.container} edges={['top']}>
+        <View style={s.topBar}>
+          <TouchableOpacity onPress={handleBack}>
+            <Text style={s.backText}>← 返回</Text>
+          </TouchableOpacity>
+          <Text style={s.title}>中国象棋</Text>
+          <View style={{ width: 36 }} />
+        </View>
+        <ModeSelect onSelect={(m) => {
+          if (m === MODE.ONLINE) { enterOnline(); return; }
+          setGameMode(m);
+          restart();
+        }} onlineStatus={onlineStatus} />
+      </SafeAreaView>
+    );
+  }
+
+  // Online waiting screen
+  if (gameMode === MODE.ONLINE && onlineStatus === 'matching') {
+    return (
+      <SafeAreaView style={s.container} edges={['top']}>
+        <View style={s.topBar}>
+          <TouchableOpacity onPress={handleBack}>
+            <Text style={s.backText}>← 返回</Text>
+          </TouchableOpacity>
+          <Text style={s.title}>中国象棋</Text>
+          <View style={{ width: 36 }} />
+        </View>
+        <OnlineWaiting onCancel={cancelMatch} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handleBack(); }}>
           <Text style={s.backText}>← 返回</Text>
         </TouchableOpacity>
         <Text style={s.title}>中国象棋</Text>
-        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={s.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.restartBtn} onPress={restart}>
-          <Text style={s.restartText}>↻</Text>
-        </TouchableOpacity>
+        <View style={s.topRight}>
+          <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+            <Text style={s.helpBtnText}>?</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={s.restartBtn}
+            onPress={() => {
+              if (gameMode === MODE.ONLINE) { handleOnlineRestart(); } else { restart(); }
+            }}
+          >
+            <Text style={s.restartText}>↻</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={s.status}>
         {winner ? (
-          <Text style={s.winText}>{sideName(winner)} 获胜！</Text>
+          <Text style={s.winText}>
+            {winner === 'draw' ? '长将/重复局面 — 和棋' : `${sideName(winner)} 获胜！`}
+          </Text>
+        ) : gameMode === MODE.ONLINE ? (
+          <View style={s.statusRow}>
+            <Text style={s.turnText}>
+              当前：{sideName(turn)} {isMyOnlineTurn ? '(你)' : '(对手)'}
+            </Text>
+            {opponentRestart && (
+              <TouchableOpacity style={s.acceptBtn} onPress={handleOnlineRestart}>
+                <Text style={s.acceptBtnText}>同意再来一局</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         ) : (
           <Text style={s.turnText}>当前：{sideName(turn)}</Text>
         )}
       </View>
 
-      <ScrollView horizontal contentContainerStyle={s.scrollH} showsHorizontalScrollIndicator={false}>
-        <ScrollView contentContainerStyle={s.scrollV} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-          <View style={s.boardWrap}>
-            <View style={s.board}>
-              {/* Grid lines */}
-              {Array.from({ length: ROWS }, (_, i) => (
-                <View key={`h-${i}`} style={[s.lineH, { top: i * CELL + CELL / 2 }]} />
-              ))}
-              {Array.from({ length: COLS }, (_, i) => (
-                <View key={`v-${i}`} style={[s.lineV, { left: i * CELL + CELL / 2, height: (ROWS - 1) * CELL }]} />
-              ))}
-              {/* Palace diagonals */}
-              <View style={[s.diag, { top: 0 * CELL + CELL / 2, left: 3 * CELL + CELL / 2, width: (5 - 3) * CELL, height: (2 - 0) * CELL, borderRightWidth: 0, borderTopWidth: 0 }]} />
-              <View style={[s.diag2, { top: 0 * CELL + CELL / 2, left: 3 * CELL + CELL / 2, width: (5 - 3) * CELL, height: (2 - 0) * CELL }]} />
-              <View style={[s.diag, { top: (ROWS - 3) * CELL + CELL / 2, left: 3 * CELL + CELL / 2, width: (5 - 3) * CELL, height: (2 - 0) * CELL, borderRightWidth: 0, borderTopWidth: 0 }]} />
-              <View style={[s.diag2, { top: (ROWS - 3) * CELL + CELL / 2, left: 3 * CELL + CELL / 2, width: (5 - 3) * CELL, height: (2 - 0) * CELL }]} />
-              {/* River text */}
-              <Text style={[s.river, { top: 4 * CELL }]}>楚 河　　　　汉 界</Text>
+      <View style={s.boardWrap}>
+        <View style={s.board}>
+          {/* Grid lines */}
+          {Array.from({ length: ROWS }, (_, i) => (
+            <View key={`h-${i}`} style={[s.lineH, { top: i * CELL + CELL / 2 }]} />
+          ))}
+          {Array.from({ length: COLS }, (_, i) => (
+            <View key={`v-${i}`} style={[s.lineV, { left: i * CELL + CELL / 2, height: (ROWS - 1) * CELL }]} />
+          ))}
+          {/* Black palace 米字 diagonals (rows 0-2, cols 3-5) */}
+          <View style={[s.palaceDiag, { left: PCX - D / 2, top: BPCY, width: D, transform: [{ rotate: '45deg' }] }]} />
+          <View style={[s.palaceDiag, { left: PCX - D / 2, top: BPCY, width: D, transform: [{ rotate: '-45deg' }] }]} />
+          {/* Red palace 米字 diagonals (rows 7-9, cols 3-5) */}
+          <View style={[s.palaceDiag, { left: PCX - D / 2, top: RPCY, width: D, transform: [{ rotate: '45deg' }] }]} />
+          <View style={[s.palaceDiag, { left: PCX - D / 2, top: RPCY, width: D, transform: [{ rotate: '-45deg' }] }]} />
+          {/* River text */}
+          <Text style={[s.river, { top: 4 * CELL }]}>楚 河　　　　汉 界</Text>
 
-              {/* Pieces */}
-              {board.map((row, ri) =>
-                row.map((piece, ci) => {
-                  if (!piece) return null;
-                  const isSel = selected && selected[0] === ri && selected[1] === ci;
-                  return (
-                    <TouchableOpacity
-                      key={`p-${ri}-${ci}`}
-                      style={[
-                        s.piece,
-                        {
-                          left: ci * CELL + CELL / 2 - PIECE_R,
-                          top: ri * CELL + CELL / 2 - PIECE_R,
-                          backgroundColor: isSel ? '#ffe082' : '#fdf6e3',
-                          borderColor: piece.side === RED ? '#d32f2f' : '#212121',
-                        },
-                      ]}
-                      onPress={() => selectPiece(ri, ci)}
-                      activeOpacity={0.6}
-                    >
-                      <Text style={[s.pieceText, { color: piece.side === RED ? '#c62828' : '#111' }]}>
-                        {PIECE_CHARS[piece.side][piece.type]}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })
-              )}
-
-              {/* Move indicators */}
-              {moves.map(([mr, mc], i) => (
+          {/* Pieces */}
+          {board.map((row, ri) =>
+            row.map((piece, ci) => {
+              if (!piece) return null;
+              const isSel = selected && selected[0] === ri && selected[1] === ci;
+              const isLastFrom = lastMove && lastMove.from[0] === ri && lastMove.from[1] === ci;
+              const isLastTo = lastMove && lastMove.to[0] === ri && lastMove.to[1] === ci;
+              return (
                 <TouchableOpacity
-                  key={`mv-${i}`}
-                  style={[s.moveDot, {
-                    left: mc * CELL + CELL / 2 - 8,
-                    top: mr * CELL + CELL / 2 - 8,
-                  }]}
-                  onPress={() => selectPiece(mr, mc)}
-                  activeOpacity={0.5}
-                />
-              ))}
+                  key={`p-${ri}-${ci}`}
+                  style={[
+                    s.piece,
+                    {
+                      left: ci * CELL + CELL / 2 - PIECE_R,
+                      top: ri * CELL + CELL / 2 - PIECE_R,
+                      backgroundColor: isSel ? '#ffe082' : isLastFrom || isLastTo ? '#e8f5e9' : '#fdf6e3',
+                      borderColor: piece.side === RED ? '#d32f2f' : '#212121',
+                    },
+                  ]}
+                  onPress={() => selectPiece(ri, ci)}
+                  activeOpacity={0.6}
+                >
+                  <Text style={[s.pieceText, { color: piece.side === RED ? '#c62828' : '#111' }]}>
+                    {PIECE_CHARS[piece.side][piece.type]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })
+          )}
 
-              {/* Selected highlight */}
-              {selected && (
-                <View style={[s.selRing, {
-                  left: selected[1] * CELL + CELL / 2 - PIECE_R - 4,
-                  top: selected[0] * CELL + CELL / 2 - PIECE_R - 4,
-                  width: PIECE_R * 2 + 8,
-                  height: PIECE_R * 2 + 8,
-                  borderRadius: PIECE_R + 4,
-                }]} />
-              )}
-            </View>
-          </View>
-        </ScrollView>
-      </ScrollView>
+          {/* Move indicators */}
+          {moves.map(([mr, mc], i) => (
+            <TouchableOpacity
+              key={`mv-${i}`}
+              style={[s.moveDot, {
+                left: mc * CELL + CELL / 2 - 8,
+                top: mr * CELL + CELL / 2 - 8,
+              }]}
+              onPress={() => selectPiece(mr, mc)}
+              activeOpacity={0.5}
+            />
+          ))}
+
+          {/* Selected highlight */}
+          {selected && (
+            <View style={[s.selRing, {
+              left: selected[1] * CELL + CELL / 2 - PIECE_R - 4,
+              top: selected[0] * CELL + CELL / 2 - PIECE_R - 4,
+              width: PIECE_R * 2 + 8,
+              height: PIECE_R * 2 + 8,
+              borderRadius: PIECE_R + 4,
+            }]} />
+          )}
+        </View>
+      </View>
 
       {winner && (
         <View style={s.overlay}>
           <View style={s.overlayCard}>
-            <Text style={s.overlayEmoji}>🎉</Text>
-            <Text style={s.overlayTitle}>{sideName(winner)} 获胜！</Text>
-            <TouchableOpacity style={s.overlayBtn} onPress={restart}>
-              <Text style={s.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+            <Text style={s.overlayEmoji}>
+              {winner === 'draw' ? '🤝' : '🎉'}
+            </Text>
+            <Text style={s.overlayTitle}>
+              {winner === 'draw' ? '和棋' : `${sideName(winner)} 获胜！`}
+            </Text>
+            {gameMode === MODE.ONLINE ? (
+              opponentRestart ? (
+                <TouchableOpacity style={s.overlayBtn} onPress={handleOnlineRestart}>
+                  <Text style={s.overlayBtnText}>同意再来一局</Text>
+                </TouchableOpacity>
+              ) : restartSent ? (
+                <Text style={s.waitingRestart}>等待对手同意...</Text>
+              ) : (
+                <TouchableOpacity style={s.overlayBtn} onPress={handleOnlineRestart}>
+                  <Text style={s.overlayBtnText}>再来一局</Text>
+                </TouchableOpacity>
+              )
+            ) : (
+              <TouchableOpacity style={s.overlayBtn} onPress={restart}>
+                <Text style={s.overlayBtnText}>再来一局</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={s.overlayBackBtn} onPress={handleBack}>
               <Text style={s.overlayBackText}>返回首页</Text>
             </TouchableOpacity>
           </View>
@@ -435,7 +742,7 @@ export default function ChineseChessGame() {
           <View style={s.helpCard}>
             <ScrollView style={{ maxHeight: height * 0.6 }}>
               <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>中国象棋采用回合制，红方先行。每位玩家轮流移动己方棋子，目标是将军对方的将或帅。每类棋子有独特的走法：帅/将只能在九宫内直行一步；仕/士走斜线；相/象走田字且不能过河；马走日字注意蹩脚；车直行无阻；炮需隔子吃；兵/卒只能向前。将死对方或对方无子可走时获胜。</Text>
+              <Text style={s.helpText}>中国象棋采用回合制，红方先行。每位玩家轮流移动己方棋子，目标是将军对方的将或帅。{'\n\n'}每类棋子走法：{'\n'}• 帅/将：九宫内直行一步{'\n'}• 仕/士：九宫内斜行一步{'\n'}• 相/象：走田字，不可过河{'\n'}• 馬：走日字，注意蹩脚{'\n'}• 車：直线走任意步{'\n'}• 砲/炮：直线走，隔子吃{'\n'}• 兵/卒：过河前只能向前，过河后可左右前{'\n\n'}特殊规则：{'\n'}• 将帅不可对面{'\n'}• 连续将军三次判负（长将）{'\n'}• 同一局面重复三次判和棋{'\n'}• 无子可走（困毙）为输</Text>
             </ScrollView>
             <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
               <Text style={s.helpCloseText}>知道了</Text>
@@ -451,8 +758,9 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fdf6e3' },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
+    paddingHorizontal: 12, marginTop: 6,
   },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
   title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
   restartBtn: {
@@ -460,17 +768,27 @@ const s = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  status: { alignItems: 'center', paddingVertical: 8 },
+  status: { alignItems: 'center', paddingVertical: 6 },
+  statusRow: { alignItems: 'center', gap: 4 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  turnText: { fontSize: 16, fontWeight: '600', color: '#555' },
-  scrollH: { alignItems: 'center', justifyContent: 'center' },
-  scrollV: { alignItems: 'center', justifyContent: 'center' },
-  boardWrap: { padding: CELL },
+  turnText: { fontSize: 15, fontWeight: '600', color: '#555' },
+  acceptBtn: {
+    backgroundColor: '#ff4578', paddingHorizontal: 16, paddingVertical: 6,
+    borderRadius: 14,
+  },
+  acceptBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  waitingRestart: { fontSize: 14, color: '#888', marginBottom: 16 },
+  boardWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+    paddingVertical: 2,
+  },
   board: {
-    width: (COLS - 1) * CELL + CELL,
-    height: (ROWS - 1) * CELL + CELL,
+    width: COLS * CELL,
+    height: ROWS * CELL,
     backgroundColor: '#e8d5a0',
-    borderRadius: 8,
+    borderRadius: 4,
     position: 'relative',
   },
   lineH: {
@@ -482,20 +800,15 @@ const s = StyleSheet.create({
     position: 'absolute', top: CELL / 2,
     width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(0,0,0,0.4)',
   },
-  diag: {
+  palaceDiag: {
     position: 'absolute',
-    borderWidth: StyleSheet.hairlineWidth,
+    height: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderStyle: 'dashed',
     borderColor: 'rgba(0,0,0,0.4)',
-    transform: [{ rotate: '45deg' }],
-  },
-  diag2: {
-    position: 'absolute',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0,0,0,0.4)',
-    transform: [{ rotate: '-45deg' }],
   },
   river: {
-    position: 'absolute', left: 0, width: (COLS - 1) * CELL + CELL,
+    position: 'absolute', left: 0, width: COLS * CELL,
     textAlign: 'center', color: 'rgba(0,0,0,0.25)', fontSize: 16,
     fontWeight: '600', letterSpacing: 8,
   },
@@ -543,4 +856,29 @@ const s = StyleSheet.create({
   helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
   helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
   helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  modeContainer: { flex: 1, paddingHorizontal: 16, paddingTop: 8 },
+  modeTitle: { fontSize: 22, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 20 },
+  modeCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 16,
+    padding: 20, borderRadius: 16, marginBottom: 12,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
+  },
+  modeEmoji: { fontSize: 36 },
+  modeName: { fontSize: 18, fontWeight: '600', color: '#333', marginBottom: 4 },
+  modeDesc: { fontSize: 14, color: '#888' },
+  lanGuide: {
+    marginTop: 20, backgroundColor: '#f5f5f5', borderRadius: 12, padding: 16,
+  },
+  lanGuideTitle: { fontSize: 15, fontWeight: '600', color: '#555', marginBottom: 8 },
+  lanGuideText: { fontSize: 13, color: '#777', lineHeight: 22 },
+  waitingContainer: {
+    flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16,
+  },
+  waitingText: { fontSize: 16, fontWeight: '600', color: '#555', marginTop: 8 },
+  cancelBtn: {
+    marginTop: 16, backgroundColor: '#e0e0e0', paddingHorizontal: 24,
+    paddingVertical: 10, borderRadius: 20,
+  },
+  cancelBtnText: { color: '#666', fontSize: 15, fontWeight: '600' },
 });

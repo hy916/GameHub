@@ -86,7 +86,8 @@ wss.on('connection', (ws) => {
         if (room.turn && ws.myColor !== room.turn) return;
         room.turn = ws.myColor === 'black' ? 'white' : 'black';
 
-        send(opponent.ws, { type: 'move', row: data.row, col: data.col });
+        // 转发所有字段（兼容五子棋row/col和斗兽棋fromRow/fromCol/toRow/toCol）
+        send(opponent.ws, { ...data });
         if (data.win) {
           room.turn = null;
           send(opponent.ws, { type: 'game_over', winner: ws.myColor });

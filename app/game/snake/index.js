@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Modal,
@@ -9,17 +10,16 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import * as Haptics from 'expo-haptics';
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const GRID_SIZE = 20;
@@ -27,8 +27,8 @@ const CELL_SIZE = Math.floor((width - 32) / GRID_SIZE);
 const GRID_WIDTH = CELL_SIZE * GRID_SIZE;
 const BOARD_TOP = 80;
 const BOARD_HEIGHT = CELL_SIZE * 25;
-const INITIAL_SPEED = 150;
-const BTN = width >= 768 ? 72 : 56;
+const INITIAL_SPEED = 250; // 基础速度更快
+const BTN = width >= 768 ? 80 : 64; // 按键加大
 
 const DIR = {
   UP: { x: 0, y: -1 },
@@ -91,7 +91,12 @@ export default function SnakeGame() {
     const newHead = { x: head.x + curDir.x, y: head.y + curDir.y };
 
     // Wall collision
-    if (newHead.x < 0 || newHead.x >= GRID_SIZE || newHead.y < 0 || newHead.y >= 25) {
+    if (
+      newHead.x < 0 ||
+      newHead.x >= GRID_SIZE ||
+      newHead.y < 0 ||
+      newHead.y >= 25
+    ) {
       setGameOver(true);
       return;
     }
@@ -113,9 +118,9 @@ export default function SnakeGame() {
       const newScore = scoreRef.current + 10;
       setScore(newScore);
       setFood(randomFood(newSnake));
-      // Speed up every 50 points
-      if (newScore % 50 === 0 && speedRef.current > 50) {
-        const newSpeed = Math.max(50, speedRef.current - 10);
+      // Speed up every 30 points
+      if (newScore % 30 === 0 && speedRef.current > 40) {
+        const newSpeed = Math.max(40, speedRef.current - 10);
         setSpeed(newSpeed);
       }
     } else {
@@ -147,7 +152,8 @@ export default function SnakeGame() {
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
       onPanResponderRelease: (_, g) => {
         const { dx, dy } = g;
         if (Math.abs(dx) > Math.abs(dy)) {
@@ -185,16 +191,34 @@ export default function SnakeGame() {
   }));
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
+        >
           <Text style={styles.backText}>← 返回</Text>
         </TouchableOpacity>
         <Text style={styles.title}>贪吃蛇</Text>
-        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+        <TouchableOpacity
+          style={s.helpBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowHelp(true);
+          }}
+        >
           <Text style={s.helpBtnText}>?</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+        <TouchableOpacity
+          style={styles.restartBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            restartGame();
+          }}
+        >
           <Text style={styles.restartText}>↻</Text>
         </TouchableOpacity>
       </View>
@@ -203,7 +227,9 @@ export default function SnakeGame() {
         <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
           得分：{score}
         </Animated.Text>
-        <Text style={styles.speedText}>速度：{Math.round((INITIAL_SPEED - speed) / 10 + 1)}</Text>
+        <Text style={styles.speedText}>
+          速度：{Math.round((INITIAL_SPEED - speed) / 10 + 1)}
+        </Text>
       </View>
 
       {!gameStarted && !gameOver && (
@@ -250,26 +276,38 @@ export default function SnakeGame() {
       <View style={styles.dpad}>
         <TouchableOpacity
           style={[styles.dpadBtn, styles.dpadUp]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.UP); }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            changeDirection(DIR.UP);
+          }}
         >
           <Text style={styles.dpadText}>▲</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.dpadBtn, styles.dpadLeft]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.LEFT); }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            changeDirection(DIR.LEFT);
+          }}
         >
           <Text style={styles.dpadText}>◀</Text>
         </TouchableOpacity>
         <View style={styles.dpadCenter} />
         <TouchableOpacity
           style={[styles.dpadBtn, styles.dpadRight]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.RIGHT); }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            changeDirection(DIR.RIGHT);
+          }}
         >
           <Text style={styles.dpadText}>▶</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.dpadBtn, styles.dpadDown]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.DOWN); }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            changeDirection(DIR.DOWN);
+          }}
         >
           <Text style={styles.dpadText}>▼</Text>
         </TouchableOpacity>
@@ -281,12 +319,21 @@ export default function SnakeGame() {
             <Text style={styles.overlayEmoji}>💥</Text>
             <Text style={styles.overlayTitle}>游戏结束</Text>
             <Text style={styles.overlayScore}>最终得分：{score}</Text>
-            <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+            <TouchableOpacity
+              style={styles.overlayBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                restartGame();
+              }}
+            >
               <Text style={styles.overlayBtnText}>再来一局</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.overlayBackBtn}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
             >
               <Text style={styles.overlayBackText}>返回首页</Text>
             </TouchableOpacity>
@@ -298,9 +345,14 @@ export default function SnakeGame() {
           <View style={s.helpCard}>
             <ScrollView style={{ maxHeight: height * 0.6 }}>
               <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>滑动屏幕或点击方向键控制贪吃蛇移动。吃到红色食物得分并增长身体。撞到墙壁或自己的身体游戏结束。速度会随得分增加而加快，挑战最高分！</Text>
+              <Text style={s.helpText}>
+                滑动屏幕或点击方向键控制贪吃蛇移动。吃到红色食物得分并增长身体。撞到墙壁或自己的身体游戏结束。速度会随得分增加而加快，挑战最高分！
+              </Text>
             </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
+            <TouchableOpacity
+              style={s.helpCloseBtn}
+              onPress={() => setShowHelp(false)}
+            >
               <Text style={s.helpCloseText}>知道了</Text>
             </TouchableOpacity>
           </View>
@@ -311,138 +363,182 @@ export default function SnakeGame() {
 }
 
 const s = StyleSheet.create({
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  helpBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#ddd",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
+  helpOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  helpCard: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 24,
+    marginHorizontal: 24,
+    maxHeight: height * 0.7,
+  },
+  helpTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
+  helpCloseBtn: {
+    marginTop: 16,
+    backgroundColor: "#42a5f5",
+    borderRadius: 20,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
+  container: { flex: 1, backgroundColor: "#fdf6e3" },
   topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 16,
     marginTop: 10,
   },
   backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
+  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
   restartBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#42a5f5',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#42a5f5",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
   scoreRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
     gap: 20,
     paddingVertical: 8,
   },
-  scoreText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  speedText: { fontSize: 14, color: '#888' },
-  hintWrap: { alignItems: 'center', paddingVertical: 8 },
-  hintText: { fontSize: 14, color: '#aaa', fontWeight: '600' },
+  scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
+  speedText: { fontSize: 14, color: "#888" },
+  hintWrap: { alignItems: "center", paddingVertical: 8 },
+  hintText: { fontSize: 14, color: "#aaa", fontWeight: "600" },
   boardWrap: {
-    alignItems: 'center',
+    alignItems: "center",
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   board: {
     width: GRID_WIDTH,
     height: BOARD_HEIGHT,
-    backgroundColor: '#2c3e50',
+    backgroundColor: "#2c3e50",
     borderRadius: 12,
-    overflow: 'hidden',
+    overflow: "hidden",
     borderWidth: 2,
-    borderColor: '#1a252f',
+    borderColor: "#1a252f",
   },
   food: {
-    position: 'absolute',
-    backgroundColor: '#e74c3c',
+    position: "absolute",
+    backgroundColor: "#e74c3c",
     borderRadius: 4,
   },
   segment: {
-    position: 'absolute',
-    backgroundColor: '#27ae60',
+    position: "absolute",
+    backgroundColor: "#27ae60",
     borderRadius: 4,
   },
   head: {
-    backgroundColor: '#2ecc71',
+    backgroundColor: "#2ecc71",
     borderRadius: 6,
     zIndex: 2,
   },
   dpad: {
     width: BTN * 3,
     height: BTN * 3,
-    alignSelf: 'center',
+    alignSelf: "center",
     marginBottom: 20,
   },
   dpadBtn: {
-    position: 'absolute',
+    position: "absolute",
     width: BTN,
     height: BTN,
     borderRadius: BTN / 2,
-    backgroundColor: '#e8e0cc',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#e8e0cc",
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: '#d5cda8',
+    borderColor: "#d5cda8",
   },
   dpadUp: { top: 0, left: BTN },
   dpadLeft: { top: BTN, left: 0 },
   dpadRight: { top: BTN, left: BTN * 2 },
   dpadDown: { top: BTN * 2, left: BTN },
   dpadCenter: {
-    position: 'absolute',
+    position: "absolute",
     top: BTN,
     left: BTN,
     width: BTN,
     height: BTN,
     borderRadius: BTN / 2,
-    backgroundColor: '#d5cda8',
+    backgroundColor: "#d5cda8",
   },
-  dpadText: { fontSize: BTN >= 72 ? 22 : 18, color: '#666', fontWeight: 'bold' },
+  dpadText: {
+    fontSize: BTN >= 72 ? 26 : 22,
+    color: "#666",
+    fontWeight: "bold",
+  },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 100,
   },
   overlayCard: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 24,
     padding: 36,
-    alignItems: 'center',
+    alignItems: "center",
     minWidth: 260,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
     elevation: 10,
   },
   overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  overlayScore: { fontSize: 18, color: '#ff4578', fontWeight: '600', marginBottom: 24 },
+  overlayTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#333",
+    marginBottom: 8,
+  },
+  overlayScore: {
+    fontSize: 18,
+    color: "#ff4578",
+    fontWeight: "600",
+    marginBottom: 24,
+  },
   overlayBtn: {
-    backgroundColor: '#42a5f5',
+    backgroundColor: "#42a5f5",
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 24,
     marginBottom: 10,
   },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
+  overlayBackText: { color: "#888", fontSize: 14 },
 });
