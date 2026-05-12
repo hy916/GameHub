@@ -5,142 +5,140 @@ const PORT = process.env.PORT || 3001;
 
 const server = http.createServer((_req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end('Gomoku Server Running\n');
+  res.end('GameHub Server Running\n');
 });
 
 const wss = new WebSocketServer({ server });
 
-const waitingQueue = [];
-
+const waitingQueues = {};
 const rooms = new Map();
 let roomIdCounter = 0;
 
-function broadcast(ws, msg) {
+function send(ws, msg) {
   if (ws.readyState === ws.OPEN) {
     ws.send(JSON.stringify(msg));
   }
 }
 
 wss.on('connection', (ws) => {
-  let myRoom = null;
-  let myColor = null;
-
   ws.on('message', (raw) => {
     let data;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      return;
-    }
+    try { data = JSON.parse(raw); } catch { return; }
 
     switch (data.type) {
       case 'find_match': {
-        if (myRoom) {
-          broadcast(ws, { type: 'error', message: '已在对局中' });
-          return;
-        }
+        const room = rooms.get(ws.roomId);
+        if (room) { send(ws, { type: 'error', message: '已在对局中' }); return; }
 
-        const opponent = waitingQueue.shift();
-        if (opponent && opponent.readyState === opponent.OPEN) {
+        const game = data.game || 'gomoku';
+
+        if (!waitingQueues[game]) waitingQueues[game] = [];
+        const queue = waitingQueues[game];
+
+        const oppIdx = queue.findIndex((w) => w !== ws && w.readyState === w.OPEN);
+
+        if (oppIdx >= 0) {
+          const opponent = queue.splice(oppIdx, 1)[0];
           const roomId = ++roomIdCounter;
-          const room = {
+          const newRoom = {
             id: roomId,
+            game,
             players: [
               { ws: opponent, color: 'black', restart: false },
               { ws, color: 'white', restart: false },
             ],
           };
-          rooms.set(roomId, room);
-          opponent.roomId = roomId;
-          ws.roomId = roomId;
-          opponent.myColor = 'black';
-          ws.myColor = 'white';
-          myRoom = room;
-          myColor = 'white';
+          rooms.set(roomId, newRoom);
 
-          broadcast(opponent, { type: 'game_start', color: 'black' });
-          broadcast(ws, { type: 'game_start', color: 'white' });
+          // Store room and color on BOTH ws objects
+          opponent.roomId = roomId;
+          opponent.myColor = 'black';
+          ws.roomId = roomId;
+          ws.myColor = 'white';
+
+          send(opponent, { type: 'game_start', color: 'black', game });
+          send(ws, { type: 'game_start', color: 'white', game });
         } else {
-          waitingQueue.push(ws);
-          broadcast(ws, { type: 'waiting' });
+          queue.push(ws);
+          send(ws, { type: 'waiting', game });
+        }
+        break;
+      }
+
+      case 'phrase': {
+        const room = rooms.get(ws.roomId);
+        if (!room) return;
+        const opponent = room.players.find((p) => p.ws !== ws);
+        if (opponent && opponent.ws.readyState === opponent.ws.OPEN) {
+          send(opponent.ws, { type: 'phrase', key: data.key });
         }
         break;
       }
 
       case 'move': {
-        if (!myRoom) {
-          broadcast(ws, { type: 'error', message: '未在对局中' });
-          return;
-        }
-        const opponent = myRoom.players.find((p) => p.ws !== ws);
+        const room = rooms.get(ws.roomId);
+        if (!room) return;
+
+        const opponent = room.players.find((p) => p.ws !== ws);
         if (!opponent || opponent.ws.readyState !== opponent.ws.OPEN) return;
 
-        const expectedColor = myRoom.turn;
-        if (expectedColor && myColor !== expectedColor) return;
+        // Validate turn
+        if (room.turn && ws.myColor !== room.turn) return;
+        room.turn = ws.myColor === 'black' ? 'white' : 'black';
 
-        myRoom.turn = myColor === 'black' ? 'white' : 'black';
-
-        broadcast(opponent.ws, {
-          type: 'move',
-          row: data.row,
-          col: data.col,
-        });
-
+        send(opponent.ws, { type: 'move', row: data.row, col: data.col });
         if (data.win) {
-          myRoom.turn = null;
-          broadcast(opponent.ws, { type: 'game_over', winner: myColor });
+          room.turn = null;
+          send(opponent.ws, { type: 'game_over', winner: ws.myColor });
         }
         break;
       }
 
       case 'restart_offer': {
-        if (!myRoom) return;
-        const me = myRoom.players.find((p) => p.ws === ws);
+        const room = rooms.get(ws.roomId);
+        if (!room) return;
+        const me = room.players.find((p) => p.ws === ws);
         if (me) me.restart = true;
-
-        const opponent = myRoom.players.find((p) => p.ws !== ws);
-        broadcast(opponent.ws, { type: 'restart_offer' });
+        const opponent = room.players.find((p) => p.ws !== ws);
+        send(opponent.ws, { type: 'restart_offer' });
         break;
       }
 
       case 'restart_accept': {
-        if (!myRoom) return;
-        const me = myRoom.players.find((p) => p.ws === ws);
+        const room = rooms.get(ws.roomId);
+        if (!room) return;
+        const me = room.players.find((p) => p.ws === ws);
         if (me) me.restart = true;
-
-        const bothReady = myRoom.players.every((p) => p.restart);
+        const bothReady = room.players.every((p) => p.restart);
         if (bothReady) {
-          myRoom.players.forEach((p) => {
-            p.restart = false;
-          });
-          myRoom.turn = 'black';
-          myRoom.players.forEach((p) => {
-            broadcast(p.ws, { type: 'restart_accepted' });
-          });
+          room.players.forEach((p) => { p.restart = false; });
+          room.turn = 'black';
+          room.players.forEach((p) => send(p.ws, { type: 'restart_accepted' }));
         }
         break;
       }
 
       case 'cancel_match': {
-        const idx = waitingQueue.indexOf(ws);
-        if (idx !== -1) {
-          waitingQueue.splice(idx, 1);
+        for (const [game, queue] of Object.entries(waitingQueues)) {
+          const idx = queue.indexOf(ws);
+          if (idx >= 0) { queue.splice(idx, 1); break; }
         }
-        broadcast(ws, { type: 'match_cancelled' });
+        send(ws, { type: 'match_cancelled' });
         break;
       }
 
       case 'leave': {
-        if (myRoom) {
-          const opponent = myRoom.players.find((p) => p.ws !== ws);
+        const room = rooms.get(ws.roomId);
+        if (room) {
+          const opponent = room.players.find((p) => p.ws !== ws);
           if (opponent && opponent.ws.readyState === opponent.ws.OPEN) {
-            broadcast(opponent.ws, { type: 'opponent_left' });
-            opponent.roomId = null;
-            opponent.myColor = null;
+            send(opponent.ws, { type: 'opponent_left' });
+            opponent.ws.roomId = null;
+            opponent.ws.myColor = null;
           }
-          rooms.delete(myRoom.id);
-          myRoom = null;
-          myColor = null;
+          rooms.delete(room.id);
+          ws.roomId = null;
+          ws.myColor = null;
         }
         break;
       }
@@ -148,18 +146,18 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
-    const idx = waitingQueue.indexOf(ws);
-    if (idx !== -1) {
-      waitingQueue.splice(idx, 1);
+    for (const [game, queue] of Object.entries(waitingQueues)) {
+      const idx = queue.indexOf(ws);
+      if (idx >= 0) { queue.splice(idx, 1); break; }
     }
 
     const room = rooms.get(ws.roomId);
     if (room) {
       const opponent = room.players.find((p) => p.ws !== ws);
       if (opponent && opponent.ws.readyState === opponent.ws.OPEN) {
-        broadcast(opponent.ws, { type: 'opponent_left' });
-        opponent.roomId = null;
-        opponent.myColor = null;
+        send(opponent.ws, { type: 'opponent_left' });
+        opponent.ws.roomId = null;
+        opponent.ws.myColor = null;
       }
       rooms.delete(room.id);
     }
@@ -169,5 +167,5 @@ wss.on('connection', (ws) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Gomoku server running on port ${PORT}`);
+  console.log(`GameHub server running on port ${PORT}`);
 });
