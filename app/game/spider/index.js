@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
@@ -36,7 +36,7 @@ const availW = Math.min(width - 16, isTablet ? 900 : width - 8);
 const CARD_W = Math.max(Math.floor((availW - cardGap * (COLS - 1)) / COLS), MIN_TOUCH);
 const CARD_H = Math.floor(CARD_W * 1.42);
 const FACE_OVERLAP = Math.floor(CARD_H * 0.22);
-const BACK_OVERLAP = Math.floor(CARD_H * 0.15);
+const BACK_OVERLAP = Math.floor(CARD_H * 0.16);
 
 function createDeck(numSuits) {
   const deck = [];
@@ -311,58 +311,68 @@ export default function SpiderSolitaireGame() {
         </TouchableOpacity>
       </View>
 
-      {/* 牌列：水平滚动 + 垂直滚动 */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.boardScroll}>
-        <ScrollView
-          nestedScrollEnabled
-          showsVerticalScrollIndicator={false}
-          style={{ maxHeight: height * 0.72 }}
-          contentContainerStyle={{ flexGrow: 1 }}
-        >
-          <View style={[st.tableauRow, { minHeight: height * 0.72 }]}>
-          {game.tableau.map((pile, pi) => (
-            <View key={`col-${pi}`} style={[st.col, { width: CARD_W + 4 }]}>
-              {/* 空列占位 */}
-              {pile.length === 0 ? (
-                <TouchableOpacity style={[st.emptyCol, { width: CARD_W, height: CARD_H }]} onPress={() => selected && selectPile(pi, 0)} activeOpacity={0.7}>
-                  <Text style={st.emptyText}>+</Text>
-                </TouchableOpacity>
-              ) : (
-                pile.map((card, ci) => {
-                  const faceUp = card.faceUp;
-                  const isSelected = selected && selected.col === pi && ci >= selected.fromIdx;
-                  return (
-                    <TouchableOpacity
-                      key={card.id}
-                      onPress={() => selectPile(pi, ci)}
-                      activeOpacity={0.8}
-                      style={{ marginTop: ci === 0 ? 0 : (faceUp ? FACE_OVERLAP : BACK_OVERLAP) }}
-                    >
-                      <View style={[
-                        st.card,
-                        { width: CARD_W, height: CARD_H },
-                        faceUp ? st.cardFace : st.cardBack,
-                        isSelected && st.cardSelected,
-                        animCol === pi && st.cardGlow,
-                      ]}>
-                        {faceUp ? (
-                          <>
-                            <Text style={[st.cardCorner, { color: COLORS[card.suit], left: 3, top: 2 }]}>{RANKS[card.rank]}</Text>
-                            <Text style={[st.cardSuit, { color: COLORS[card.suit] }]}>{card.suit}</Text>
-                            <Text style={[st.cardCorner, { color: COLORS[card.suit], right: 3, bottom: 2 }]}>{RANKS[card.rank]}</Text>
-                          </>
-                        ) : (
-                          <Text style={st.backPattern}>{'♠'}</Text>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })
-              )}
-            </View>
-          ))}
+      {/* 牌列：水平滚动 */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ maxHeight: height * 0.75 }}
+        contentContainerStyle={st.boardScroll}
+      >
+        {game.tableau.map((pile, pi) => {
+          let pileHeight = CARD_H;
+          for (let i = 1; i < pile.length; i++) {
+            pileHeight += pile[i].faceUp ? FACE_OVERLAP : BACK_OVERLAP;
+          }
+          return (
+          <View key={`col-${pi}`} style={[st.col, { width: CARD_W + 4, height: Math.max(pileHeight, CARD_H) + 8 }]}>
+            {pile.length === 0 ? (
+              <TouchableOpacity style={[st.emptyCol, { width: CARD_W, height: CARD_H }]} onPress={() => selected && selectPile(pi, 0)} activeOpacity={0.7}>
+                <Text style={st.emptyText}>+</Text>
+              </TouchableOpacity>
+            ) : (
+              pile.map((card, ci) => {
+                const faceUp = card.faceUp;
+                const isSelected = selected && selected.col === pi && ci >= selected.fromIdx;
+                let top = 0;
+                for (let i = 0; i < ci; i++) {
+                  top += pile[i].faceUp ? FACE_OVERLAP : BACK_OVERLAP;
+                }
+                return (
+                  <TouchableOpacity
+                    key={card.id}
+                    onPress={() => selectPile(pi, ci)}
+                    activeOpacity={0.8}
+                    style={[{ position: 'absolute', top, left: 0 }]}
+                  >
+                    <View style={[
+                      st.card,
+                      { width: CARD_W, height: CARD_H },
+                      faceUp ? st.cardFace : st.cardBack,
+                      isSelected && st.cardSelected,
+                      animCol === pi && st.cardGlow,
+                    ]}>
+                      {faceUp ? (
+                        <>
+                          <View style={[st.cardCorner, { left: 4, top: 3 }]}>
+                            <Text style={[st.cornerRank, { color: COLORS[card.suit] }]}>{RANKS[card.rank]}</Text>
+                            <Text style={[st.cornerSuit, { color: COLORS[card.suit] }]}>{card.suit}</Text>
+                          </View>
+                          <Text style={[st.cardSuit, { color: COLORS[card.suit] }]}>{card.suit}</Text>
+                          <View style={[st.cardCorner, { right: 4, bottom: 3 }]}>
+                            <Text style={[st.cornerRank, { color: COLORS[card.suit] }]}>{RANKS[card.rank]}</Text>
+                            <Text style={[st.cornerSuit, { color: COLORS[card.suit] }]}>{card.suit}</Text>
+                          </View>
+                        </>
+                      ) : (
+                        <Text style={st.backPattern}>♠</Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
-        </ScrollView>
+        )})}
       </ScrollView>
 
       {winner && (
@@ -433,21 +443,19 @@ const st = StyleSheet.create({
   dealBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   disabled: { opacity: 0.3 },
 
-  boardScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 4, paddingBottom: 30, paddingTop: 4 },
-  tableauRow: { flexDirection: 'row', gap: cardGap, alignSelf: 'center' },
-  col: { alignItems: 'center', minHeight: CARD_H },
+  boardScroll: { paddingHorizontal: 4, paddingBottom: 10, paddingTop: 4, alignItems: 'flex-start' },
+  col: { alignItems: 'center', marginRight: cardGap },
 
-  card: { borderRadius: 5, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)' },
-  cardBack: {
-    backgroundColor: '#1a237e',
-    backgroundImage: 'linear-gradient(135deg, #1a237e 0%, #283593 50%, #1a237e 100%)',
-  },
-  backPattern: { fontSize: 20, color: 'rgba(255,255,255,0.15)', fontWeight: '900' },
+  card: { borderRadius: 6, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.12)' },
+  cardBack: { backgroundColor: '#1a237e' },
+  backPattern: { fontSize: 16, color: 'rgba(255,255,255,0.12)', fontWeight: '900' },
   cardFace: { backgroundColor: '#fafafa' },
-  cardSelected: { borderColor: '#ffa726', borderWidth: 2.5, transform: [{ translateY: -4 }], shadowColor: '#ffa726', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+  cardSelected: { borderColor: '#ffa726', borderWidth: 2.5, transform: [{ translateY: -2 }], shadowColor: '#ffa726', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 6, elevation: 8, zIndex: 10 },
   cardGlow: { borderColor: '#4caf50', borderWidth: 2, backgroundColor: '#e8f5e9' },
-  cardCorner: { position: 'absolute', fontSize: 13, fontWeight: '700' },
-  cardSuit: { fontSize: 22, fontWeight: '400' },
+  cardCorner: { position: 'absolute', alignItems: 'center' },
+  cornerRank: { fontSize: 13, fontWeight: '700', lineHeight: 14 },
+  cornerSuit: { fontSize: 9 },
+  cardSuit: { fontSize: 22 },
 
   emptyCol: { borderRadius: 5, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)', borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center' },
   emptyText: { color: 'rgba(255,255,255,0.3)', fontSize: 22, fontWeight: '300' },

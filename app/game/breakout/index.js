@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Modal,
@@ -9,38 +10,50 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import * as Haptics from 'expo-haptics';
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const BTN = width >= 768 ? 72 : 56;
 const PADDLE_WIDTH = Math.floor(80 * scale);
-const PADDLE_HEIGHT = 14;
-const PADDLE_Y_RATIO = 0.85;
+const PADDLE_HEIGHT = 16;
+const PADDLE_Y_RATIO = 0.7;
 const BALL_SIZE = Math.floor(12 * scale);
-const BRICK_ROWS = 6;
 const BRICK_COLS = 7;
-const BRICK_W = Math.floor((width - 20) / BRICK_COLS);
-const BRICK_H = 22;
 const BRICK_GAP = 2;
-const BRICK_TOP = 90;
-const INITIAL_SPEED = 5;
+const BRICK_W = Math.floor((width - 20) / BRICK_COLS);
+const BRICK_LEFT_OFFSET = (width - BRICK_W * BRICK_COLS) / 2;
+const BRICK_H = 22;
+const BRICK_TOP = 70;
+const GAME_FPS = 90;
 
-const BRICK_COLORS = ['#ff6b6b', '#ff9f43', '#feca57', '#54a0ff', '#5f27cd', '#ff4578'];
+const DIFFICULTIES = [
+  { label: "简单", rows: 4, speed: 3, desc: "砖块较少 · 球速慢" },
+  { label: "适中", rows: 6, speed: 5, desc: "标准难度" },
+  { label: "困难", rows: 8, speed: 7, desc: "砖块多 · 球速快" },
+];
 
-function createBricks(level) {
+const BRICK_COLORS = [
+  "#ff6b6b",
+  "#ff9f43",
+  "#feca57",
+  "#54a0ff",
+  "#5f27cd",
+  "#ff4578",
+];
+
+function createBricks(level, rows) {
   const bricks = [];
   const hpMax = Math.min(3, 1 + Math.floor(level / 2));
-  for (let r = 0; r < BRICK_ROWS; r++) {
+  for (let r = 0; r < rows; r++) {
     for (let c = 0; c < BRICK_COLS; c++) {
       const hp = Math.floor(Math.random() * hpMax) + 1;
       bricks.push({
@@ -57,8 +70,9 @@ function createBricks(level) {
 }
 
 export default function BreakoutGame() {
+  const [difficulty, setDifficulty] = useState(null);
   const [paddleX, setPaddleX] = useState(width / 2 - PADDLE_WIDTH / 2);
-  const [bricks, setBricks] = useState(() => createBricks(1));
+  const [bricks, setBricks] = useState([]);
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [level, setLevel] = useState(1);
@@ -67,12 +81,39 @@ export default function BreakoutGame() {
   const [running, setRunning] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
 
+  const diffRef = useRef(difficulty);
+  diffRef.current = difficulty;
+
   const ballRef = useRef({
     x: width / 2,
     y: height * PADDLE_Y_RATIO - 30,
-    vx: INITIAL_SPEED * (Math.random() > 0.5 ? 1 : -1),
-    vy: -INITIAL_SPEED,
+    vx: 0,
+    vy: 0,
   });
+
+  const initBall = (speed) => {
+    ballRef.current.x = width / 2;
+    ballRef.current.y = height * PADDLE_Y_RATIO - 30;
+    ballRef.current.vx = speed * (Math.random() > 0.5 ? 1 : -1);
+    ballRef.current.vy = -speed;
+    ballX.value = width / 2;
+    ballY.value = height * PADDLE_Y_RATIO - 30;
+  };
+
+  const startGame = (diff) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setDifficulty(diff);
+    setScore(0);
+    setLives(3);
+    setLevel(1);
+    setGameOver(false);
+    setGameWon(false);
+    setRunning(false);
+    setBricks(createBricks(1, diff.rows));
+    setPaddleX(width / 2 - PADDLE_WIDTH / 2);
+    initBall(diff.speed);
+    overlayOpacity.value = 0;
+  };
 
   const ballX = useSharedValue(width / 2);
   const ballY = useSharedValue(height * PADDLE_Y_RATIO - 30);
@@ -98,14 +139,12 @@ export default function BreakoutGame() {
   const ballScale = useSharedValue(1);
 
   useEffect(() => {
-    if (gameOver || gameWon) overlayOpacity.value = withTiming(1, { duration: 300 });
+    if (gameOver || gameWon)
+      overlayOpacity.value = withTiming(1, { duration: 300 });
   }, [gameOver, gameWon]);
 
   const gameLoop = useCallback(() => {
-    if (!runningRef.current) {
-      loopRef.current = requestAnimationFrame(gameLoop);
-      return;
-    }
+    if (!runningRef.current) return;
 
     const ball = ballRef.current;
     const curPaddleX = paddleXRef.current;
@@ -151,11 +190,11 @@ export default function BreakoutGame() {
 
     // Brick collision
     let brickHit = false;
-    const newBricks = curBricks.map(b => ({ ...b }));
+    const newBricks = curBricks.map((b) => ({ ...b }));
     for (let i = 0; i < newBricks.length; i++) {
       const b = newBricks[i];
       if (!b.alive) continue;
-      const bx = b.col * BRICK_W;
+      const bx = BRICK_LEFT_OFFSET + b.col * BRICK_W;
       const by = BRICK_TOP + b.row * BRICK_H;
 
       if (
@@ -192,16 +231,14 @@ export default function BreakoutGame() {
     }
     if (brickHit) {
       setBricks(newBricks);
-      const remaining = newBricks.filter(b => b.alive);
+      const remaining = newBricks.filter((b) => b.alive);
       if (remaining.length === 0) {
-        setLevel(l => l + 1);
-        const newBrickSet = createBricks(levelRef.current + 1);
+        const curDiff = diffRef.current;
+        setLevel((l) => l + 1);
+        const newBrickSet = createBricks(levelRef.current + 1, curDiff.rows);
         setBricks(newBrickSet);
         setRunning(false);
-        ball.x = width / 2;
-        ball.y = height * PADDLE_Y_RATIO - 30;
-        ball.vx = INITIAL_SPEED * (Math.random() > 0.5 ? 1 : -1);
-        ball.vy = -INITIAL_SPEED;
+        initBall(curDiff.speed);
         setPaddleX(width / 2 - PADDLE_WIDTH / 2);
         setGameWon(true);
       }
@@ -216,22 +253,19 @@ export default function BreakoutGame() {
         setRunning(false);
       } else {
         setRunning(false);
-        ball.x = width / 2;
-        ball.y = height * PADDLE_Y_RATIO - 30;
-        ball.vx = INITIAL_SPEED * (Math.random() > 0.5 ? 1 : -1);
-        ball.vy = -INITIAL_SPEED;
+        initBall(diffRef.current.speed);
       }
     }
 
     ballX.value = ball.x;
     ballY.value = ball.y;
-    loopRef.current = requestAnimationFrame(gameLoop);
   }, []);
 
   useEffect(() => {
-    loopRef.current = requestAnimationFrame(gameLoop);
+    const interval = 1000 / GAME_FPS;
+    loopRef.current = setInterval(gameLoop, interval);
     return () => {
-      if (loopRef.current) cancelAnimationFrame(loopRef.current);
+      if (loopRef.current) clearInterval(loopRef.current);
     };
   }, [gameLoop]);
 
@@ -240,7 +274,10 @@ export default function BreakoutGame() {
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderMove: (_, g) => {
-        const newX = Math.max(0, Math.min(width - PADDLE_WIDTH, g.moveX - PADDLE_WIDTH / 2));
+        const newX = Math.max(
+          0,
+          Math.min(width - PADDLE_WIDTH, g.moveX - PADDLE_WIDTH / 2),
+        );
         setPaddleX(newX);
       },
       onPanResponderRelease: () => {
@@ -252,42 +289,32 @@ export default function BreakoutGame() {
   ).current;
 
   const restartGame = useCallback(() => {
+    const curDiff = difficulty;
+    if (!curDiff) return;
     setScore(0);
     setLives(3);
     setLevel(1);
     setGameOver(false);
     setGameWon(false);
     setRunning(false);
-    setBricks(createBricks(1));
+    setBricks(createBricks(1, curDiff.rows));
     setPaddleX(width / 2 - PADDLE_WIDTH / 2);
-    ballRef.current = {
-      x: width / 2,
-      y: height * PADDLE_Y_RATIO - 30,
-      vx: INITIAL_SPEED * (Math.random() > 0.5 ? 1 : -1),
-      vy: -INITIAL_SPEED,
-    };
-    ballX.value = width / 2;
-    ballY.value = height * PADDLE_Y_RATIO - 30;
+    initBall(curDiff.speed);
     overlayOpacity.value = 0;
-  }, []);
+  }, [difficulty]);
 
   const nextLevel = useCallback(() => {
+    const curDiff = difficulty;
+    if (!curDiff) return;
     setGameWon(false);
     setRunning(false);
     setPaddleX(width / 2 - PADDLE_WIDTH / 2);
-    ballRef.current = {
-      x: width / 2,
-      y: height * PADDLE_Y_RATIO - 30,
-      vx: INITIAL_SPEED * (Math.random() > 0.5 ? 1 : -1),
-      vy: -INITIAL_SPEED,
-    };
-    ballX.value = width / 2;
-    ballY.value = height * PADDLE_Y_RATIO - 30;
+    initBall(curDiff.speed);
     overlayOpacity.value = 0;
-  }, []);
+  }, [difficulty]);
 
   const ballAnimStyle = useAnimatedStyle(() => ({
-    position: 'absolute',
+    position: "absolute",
     left: ballX.value - BALL_SIZE / 2,
     top: ballY.value - BALL_SIZE / 2,
     width: BALL_SIZE,
@@ -303,17 +330,70 @@ export default function BreakoutGame() {
     transform: [{ scale: ballScale.value === 1 ? 1 : ballScale.value }],
   }));
 
+  // 难度选择界面
+  if (!difficulty) {
+    return (
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+          >
+            <Text style={styles.backText}>← 返回</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>打砖块</Text>
+          <View style={{ width: 50 }} />
+        </View>
+        <View style={s.modeWrap}>
+          <Text style={s.modeTitle}>选择难度</Text>
+          {DIFFICULTIES.map((d) => (
+            <TouchableOpacity
+              key={d.label}
+              style={s.modeBtn}
+              onPress={() => startGame(d)}
+              activeOpacity={0.7}
+            >
+              <Text style={s.modeLabel}>{d.label}</Text>
+              <Text style={s.modeDesc}>{d.desc}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setDifficulty(null);
+          }}
+        >
           <Text style={styles.backText}>← 返回</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>打砖块</Text>
-        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+        <Text style={styles.title}>打砖块 {difficulty.label}</Text>
+        <TouchableOpacity
+          style={s.helpBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowHelp(true);
+          }}
+        >
           <Text style={s.helpBtnText}>?</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+        <TouchableOpacity
+          style={styles.restartBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            restartGame();
+          }}
+        >
           <Text style={styles.restartText}>↻</Text>
         </TouchableOpacity>
       </View>
@@ -323,9 +403,7 @@ export default function BreakoutGame() {
           得分：{score}
         </Animated.Text>
         <Text style={styles.levelText}>Lv.{level}</Text>
-        <Text style={styles.livesText}>
-          {'❤️'.repeat(Math.max(0, lives))}
-        </Text>
+        <Text style={styles.livesText}>{"❤️".repeat(Math.max(0, lives))}</Text>
       </View>
 
       <View style={styles.gameArea} {...panResponder.panHandlers}>
@@ -337,7 +415,7 @@ export default function BreakoutGame() {
               style={[
                 styles.brick,
                 {
-                  left: b.col * BRICK_W,
+                  left: BRICK_LEFT_OFFSET + b.col * BRICK_W,
                   top: BRICK_TOP + b.row * BRICK_H,
                   width: BRICK_W - BRICK_GAP,
                   height: BRICK_H - BRICK_GAP,
@@ -346,9 +424,7 @@ export default function BreakoutGame() {
                 },
               ]}
             >
-              {b.maxHp > 1 && (
-                <Text style={styles.brickHp}>{b.hp}</Text>
-              )}
+              {b.maxHp > 1 && <Text style={styles.brickHp}>{b.hp}</Text>}
             </View>
           ) : null,
         )}
@@ -378,12 +454,21 @@ export default function BreakoutGame() {
             <Text style={styles.overlayEmoji}>💥</Text>
             <Text style={styles.overlayTitle}>游戏结束</Text>
             <Text style={styles.overlayScore}>最终得分：{score}</Text>
-            <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+            <TouchableOpacity
+              style={styles.overlayBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                restartGame();
+              }}
+            >
               <Text style={styles.overlayBtnText}>再来一局</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.overlayBackBtn}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
             >
               <Text style={styles.overlayBackText}>返回首页</Text>
             </TouchableOpacity>
@@ -397,12 +482,21 @@ export default function BreakoutGame() {
             <Text style={styles.overlayEmoji}>🎉</Text>
             <Text style={styles.overlayTitle}>第{level}关通过！</Text>
             <Text style={styles.overlayScore}>得分：{score}</Text>
-            <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); nextLevel(); }}>
+            <TouchableOpacity
+              style={styles.overlayBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                nextLevel();
+              }}
+            >
               <Text style={styles.overlayBtnText}>下一关</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.overlayBackBtn}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
             >
               <Text style={styles.overlayBackText}>返回首页</Text>
             </TouchableOpacity>
@@ -414,9 +508,14 @@ export default function BreakoutGame() {
           <View style={s.helpCard}>
             <ScrollView style={{ maxHeight: height * 0.6 }}>
               <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>拖拽屏幕左右移动球拍反弹小球。击碎砖块得分，砖块上的数字表示剩余击打次数。小球落到底部会失去一条命。清空所有砖块进入下一关，挑战更高难度！</Text>
+              <Text style={s.helpText}>
+                拖拽屏幕左右移动球拍反弹小球。击碎砖块得分，砖块上的数字表示剩余击打次数。小球落到底部会失去一条命。清空所有砖块进入下一关，挑战更高难度！
+              </Text>
             </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
+            <TouchableOpacity
+              style={s.helpCloseBtn}
+              onPress={() => setShowHelp(false)}
+            >
               <Text style={s.helpCloseText}>知道了</Text>
             </TouchableOpacity>
           </View>
@@ -427,120 +526,182 @@ export default function BreakoutGame() {
 }
 
 const s = StyleSheet.create({
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  helpBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#ddd",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
+  helpOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  helpCard: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 24,
+    marginHorizontal: 24,
+    maxHeight: height * 0.7,
+  },
+  helpTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
+  helpCloseBtn: {
+    marginTop: 16,
+    backgroundColor: "#42a5f5",
+    borderRadius: 20,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 50 },
+  modeTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#333",
+    textAlign: "center",
+    marginBottom: 30,
+  },
+  modeBtn: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "rgba(66,165,245,0.1)",
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderRadius: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "rgba(66,165,245,0.2)",
+  },
+  modeLabel: { fontSize: 20, fontWeight: "700", color: "#333" },
+  modeDesc: { fontSize: 14, color: "#888", fontWeight: "500" },
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
+  container: { flex: 1, backgroundColor: "#fdf6e3" },
   topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 16,
     marginTop: 10,
   },
   backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
+  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
   restartBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#42a5f5',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#42a5f5",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
   infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
     gap: 16,
     paddingVertical: 6,
   },
-  scoreText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  levelText: { fontSize: 14, fontWeight: '600', color: '#42a5f5' },
+  scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
+  levelText: { fontSize: 14, fontWeight: "600", color: "#42a5f5" },
   livesText: { fontSize: 16 },
   gameArea: { flex: 1 },
   brick: {
-    position: 'absolute',
+    position: "absolute",
     borderRadius: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: "rgba(255,255,255,0.3)",
   },
-  brickHp: { fontSize: 10, fontWeight: 'bold', color: '#fff' },
+  brickHp: { fontSize: 10, fontWeight: "bold", color: "#fff" },
   ball: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: BALL_SIZE / 2,
     borderWidth: 2,
-    borderColor: '#ff4578',
-    shadowColor: '#ff4578',
+    borderColor: "#ff4578",
+    shadowColor: "#ff4578",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
     shadowRadius: 4,
     elevation: 5,
   },
   paddle: {
-    position: 'absolute',
+    position: "absolute",
     width: PADDLE_WIDTH,
     height: PADDLE_HEIGHT,
-    backgroundColor: '#42a5f5',
+    backgroundColor: "#42a5f5",
     borderRadius: PADDLE_HEIGHT / 2,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 4,
   },
   tapHint: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 40,
-    alignSelf: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignSelf: "center",
+    backgroundColor: "rgba(0,0,0,0.6)",
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 16,
   },
-  tapHintText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  tapHintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 100,
   },
   overlayCard: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 24,
     padding: 36,
-    alignItems: 'center',
+    alignItems: "center",
     minWidth: 260,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
     elevation: 10,
   },
   overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  overlayScore: { fontSize: 18, color: '#ff4578', fontWeight: '600', marginBottom: 24 },
+  overlayTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#333",
+    marginBottom: 8,
+  },
+  overlayScore: {
+    fontSize: 18,
+    color: "#ff4578",
+    fontWeight: "600",
+    marginBottom: 24,
+  },
   overlayBtn: {
-    backgroundColor: '#42a5f5',
+    backgroundColor: "#42a5f5",
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 24,
     marginBottom: 10,
   },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
+  overlayBackText: { color: "#888", fontSize: 14 },
 });
