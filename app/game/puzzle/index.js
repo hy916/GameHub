@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   Dimensions,
@@ -10,11 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width: SW, height: SH } = Dimensions.get('window');
@@ -107,9 +102,6 @@ export default function Puzzle() {
   const [moves, setMoves] = useState(0);
   const [solved, setSolved] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [startTime] = useState(Date.now());
-  const isTablet = SW >= 768;
-  const scale = Math.min(SW / 390, SH / 844, isTablet ? 1.3 : 1.15);
   const MIN_BTN = SW >= 768 ? 64 : 48;
 
   const cellSize = Math.floor((SW - 48) / size);
@@ -163,13 +155,6 @@ export default function Puzzle() {
     },
     [],
   );
-
-  const formatTime = (start) => {
-    const elapsed = Math.floor((Date.now() - start) / 1000);
-    const m = Math.floor(elapsed / 60);
-    const s = elapsed % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

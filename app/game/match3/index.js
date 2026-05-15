@@ -14,9 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
-const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const BTN = width >= 768 ? 72 : 56;
 const ROWS = 8;
 const COLS = 8;
 const GEM_COLORS = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff922b', '#cc5de8'];

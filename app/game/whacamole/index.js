@@ -21,7 +21,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const BTN = width >= 768 ? 72 : 56;
 const GAME_DURATION = 30;
 const COL_COUNT = 3;
 const ROW_COUNT = 3;
@@ -36,7 +35,7 @@ export default function WhackAMoleGame() {
   const [timeLeft, setTimeLeft] = useState(GAME_DURATION);
   const [gameOver, setGameOver] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
-  const [speed, setSpeed] = useState(1000);
+  const [, setSpeed] = useState(1000);
   const [bestScore, setBestScore] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
 
@@ -60,7 +59,7 @@ export default function WhackAMoleGame() {
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver]);
+  }, [gameOver, overlayOpacity]);
 
   const spawnMole = useCallback(() => {
     if (gameOverRef.current || !gameStartedRef.current) return;
@@ -80,6 +79,15 @@ export default function WhackAMoleGame() {
         return n;
       });
     }, hideTime);
+  }, []);
+
+  const endGame = useCallback(() => {
+    setGameOver(true);
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
+    if (scoreRef.current > bestScoreRef.current) {
+      setBestScore(scoreRef.current);
+    }
   }, []);
 
   const startGame = useCallback(() => {
@@ -107,16 +115,7 @@ export default function WhackAMoleGame() {
       moleTimerRef.current = setTimeout(scheduleMole, newSpeed);
     };
     moleTimerRef.current = setTimeout(scheduleMole, 300);
-  }, [spawnMole]);
-
-  const endGame = useCallback(() => {
-    setGameOver(true);
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
-    if (scoreRef.current > bestScoreRef.current) {
-      setBestScore(scoreRef.current);
-    }
-  }, []);
+  }, [endGame, overlayOpacity, spawnMole]);
 
   const whack = useCallback(
     (idx) => {
@@ -136,7 +135,7 @@ export default function WhackAMoleGame() {
         scoreScale.value = withSpring(1);
       });
     },
-    [],
+    [scoreScale],
   );
 
   const restartGame = useCallback(() => {

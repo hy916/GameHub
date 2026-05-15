@@ -1,372 +1,341 @@
-import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import {
-  Dimensions,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const { width, height } = Dimensions.get('window');
-const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const SIZE = 8;
-const PAD = 12;
-const BOARD_W = width - PAD * 2;
-const CELL = Math.floor(BOARD_W / (SIZE + 0.5));
-const DISC_R = CELL * 0.4;
-const BOARD_PX = CELL * (SIZE + 1);
+const SOUND_PLACE = require('../../../assets/audio/yinxiao.mp3');
 
-const EMPTY = 0;
-const BLACK = 1;
-const WHITE = 2;
+import { useOnline } from '../../../contexts/OnlineContext';
+import {
+  GameOverlay,
+  HelpModal,
+  ModeSelect,
+  OnlineWaiting,
+  OthelloBoard,
+  StatusPanel,
+  TopBar,
+} from './components';
+import { BLACK, MODE, WHITE } from './constants';
+import {
+  advanceTurn,
+  applyMove,
+  countPieces,
+  createNewGame,
+  getAIMove,
+  getOpponent,
+  playMove,
+} from './gameLogic';
+import { styles } from './styles';
 
-const DIRS = [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+const ONLINE_GAME_TYPE = 'othello';
 
-function initBoard() {
-  const b = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
-  b[3][3] = WHITE; b[3][4] = BLACK;
-  b[4][3] = BLACK; b[4][4] = WHITE;
-  return b;
-}
-
-function inBounds(r, c) {
-  return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
-}
-
-// Find pieces to flip if placing at (r,c) for given side
-function getFlips(board, r, c, side) {
-  if (board[r][c] !== EMPTY) return [];
-  const opp = side === BLACK ? WHITE : BLACK;
-  const allFlips = [];
-
-  for (const [dr, dc] of DIRS) {
-    const line = [];
-    let cr = r + dr, cc = c + dc;
-    while (inBounds(cr, cc) && board[cr][cc] === opp) {
-      line.push([cr, cc]);
-      cr += dr; cc += dc;
-    }
-    if (line.length > 0 && inBounds(cr, cc) && board[cr][cc] === side) {
-      allFlips.push(...line);
-    }
-  }
-  return allFlips;
-}
-
-// Get all valid moves for side
-function getValidMoves(board, side) {
-  const moves = [];
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (getFlips(board, r, c, side).length > 0) {
-        moves.push([r, c]);
-      }
-    }
-  }
-  return moves;
-}
-
-function countPieces(board) {
-  let black = 0, white = 0;
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (board[r][c] === BLACK) black++;
-      else if (board[r][c] === WHITE) white++;
-    }
-  }
-  return { black, white };
+function onlineColorToPlayer(color) {
+  if (color === 'black') return BLACK;
+  if (color === 'white') return WHITE;
+  return null;
 }
 
 export default function OthelloGame() {
-  const [board, setBoard] = useState(initBoard);
-  const [turn, setTurn] = useState(BLACK);
-  const [winner, setWinner] = useState(null);
+  const [mode, setMode] = useState(MODE.SELECT);
+  const [game, setGame] = useState(createNewGame);
   const [showHelp, setShowHelp] = useState(false);
-  const [validMoves, setValidMoves] = useState(() => getValidMoves(initBoard(), BLACK));
-  const [lastMove, setLastMove] = useState(null);
 
-  const placeDisc = useCallback((r, c) => {
-    if (winner) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const flips = getFlips(board, r, c, turn);
-    if (flips.length === 0) return;
+  const {
+    status: onlineStatus,
+    myColor,
+    opponentLeft,
+    restartOffered,
+    restartSent,
+    joinGame,
+    cancelMatch: cancelOnlineMatch,
+    sendMsg,
+    leaveGame,
+    offerRestart,
+    acceptRestart,
+  } = useOnline();
 
-    const nb = board.map(row => [...row]);
-    nb[r][c] = turn;
-    for (const [fr, fc] of flips) {
-      nb[fr][fc] = turn;
-    }
-    setBoard(nb);
-    setLastMove([r, c]);
+  const gameRef = useRef(game);
+  const modeRef = useRef(mode);
+  const soundRef = useRef(null);
+  gameRef.current = game;
+  modeRef.current = mode;
 
-    // Check next player
-    const next = turn === BLACK ? WHITE : BLACK;
-    const nextMoves = getValidMoves(nb, next);
-
-    if (nextMoves.length > 0) {
-      setTurn(next);
-      setValidMoves(nextMoves);
-    } else {
-      // Check if current player can still move
-      const curMoves = getValidMoves(nb, turn);
-      if (curMoves.length > 0) {
-        setValidMoves(curMoves);
-        // Same player continues
-      } else {
-        // Game over
-        const { black, white } = countPieces(nb);
-        if (black > white) setWinner(BLACK);
-        else if (white > black) setWinner(WHITE);
-        else setWinner('draw');
-        setValidMoves([]);
+  useEffect(() => {
+    let mounted = true;
+    Audio.Sound.createAsync(SOUND_PLACE, { volume: 0.6 }).then(({ sound }) => {
+      if (mounted) soundRef.current = sound;
+    });
+    return () => {
+      mounted = false;
+      if (soundRef.current) {
+        soundRef.current.unloadAsync();
+        soundRef.current = null;
       }
-    }
-  }, [board, turn, winner]);
+    };
+  }, []);
 
-  const pass = useCallback(() => {
-    if (winner) return;
+  const counts = useMemo(() => countPieces(game.board), [game.board]);
+  const myOnlinePlayer = onlineColorToPlayer(myColor);
+  const isMyOnlineTurn = mode === MODE.ONLINE &&
+    onlineStatus === 'playing' &&
+    myOnlinePlayer === game.turn &&
+    !game.winner;
+
+  const canPlace = useMemo(() => {
+    if (game.winner) return false;
+    if (mode === MODE.LOCAL) return true;
+    if (mode === MODE.AI) return game.turn === BLACK;
+    if (mode === MODE.ONLINE) return isMyOnlineTurn;
+    return false;
+  }, [game.turn, game.winner, isMyOnlineTurn, mode]);
+  const restartLabel = useMemo(() => {
+    if (mode !== MODE.ONLINE) return '再来一局';
+    if (restartOffered) return '同意再来一局';
+    if (restartSent) return '已发送邀请';
+    return '邀请再来一局';
+  }, [mode, restartOffered, restartSent]);
+
+  const restartLocalGame = useCallback(() => {
+    setGame(createNewGame());
+  }, []);
+
+  const restart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const next = turn === BLACK ? WHITE : BLACK;
-    const nextMoves = getValidMoves(board, next);
-    if (nextMoves.length > 0) {
-      setTurn(next);
-      setValidMoves(nextMoves);
-    } else {
-      // Both cannot move - game over
-      const { black, white } = countPieces(board);
-      if (black > white) setWinner(BLACK);
-      else if (white > black) setWinner(WHITE);
-      else setWinner('draw');
-      setValidMoves([]);
-    }
-  }, [board, turn, winner]);
+    restartLocalGame();
+  }, [restartLocalGame]);
 
-  const restart = () => {
+  const goBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const b = initBoard();
-    setBoard(b);
-    setTurn(BLACK);
-    setWinner(null);
-    setValidMoves(getValidMoves(b, BLACK));
-    setLastMove(null);
-  };
+    if (modeRef.current === MODE.ONLINE) leaveGame();
+    if (modeRef.current !== MODE.SELECT) {
+      setMode(MODE.SELECT);
+      setGame(createNewGame());
+      return;
+    }
+    router.back();
+  }, [leaveGame]);
 
-  const isMove = (r, c) => validMoves.some(([mr, mc]) => mr === r && mc === c);
-  const { black, white } = countPieces(board);
+  const applyMoveToState = useCallback((row, col) => {
+    const result = playMove(gameRef.current, row, col);
+    if (!result.isValid) return null;
+    setGame(result.game);
+    return result;
+  }, []);
+
+  const applyRemoteMove = useCallback((data) => {
+    const player = data.player || onlineColorToPlayer(data.color);
+    if (!player) return;
+
+    const current = gameRef.current;
+    const move = applyMove(current.board, data.row, data.col, player);
+    if (!move.isValid) return;
+
+    const next = advanceTurn(move.board, getOpponent(player));
+    setGame({
+      ...next,
+      lastMove: {
+        row: data.row,
+        col: data.col,
+        player,
+        flipped: move.flips.length,
+      },
+    });
+  }, []);
+
+  const placeDisc = useCallback((row, col) => {
+    if (!canPlace) return;
+
+    const result = applyMoveToState(row, col);
+    if (!result) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (soundRef.current) {
+      soundRef.current.replayAsync();
+    }
+
+    if (modeRef.current === MODE.ONLINE) {
+      sendMsg({
+        type: 'move',
+        row,
+        col,
+        player: result.game.lastMove.player,
+      });
+    }
+  }, [applyMoveToState, canPlace, sendMsg]);
+
+  useEffect(() => {
+    if (mode !== MODE.AI || game.winner || game.turn !== WHITE) return;
+
+    const timer = setTimeout(() => {
+      const move = getAIMove(gameRef.current.board, WHITE);
+      if (!move) {
+        setGame((current) => ({
+          ...advanceTurn(current.board, BLACK),
+          lastMove: current.lastMove,
+        }));
+        return;
+      }
+
+      const result = playMove(gameRef.current, move.row, move.col);
+      if (result.isValid) {
+        setGame(result.game);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [game.turn, game.winner, mode]);
+
+  useEffect(() => {
+    if (modeRef.current === MODE.ONLINE && opponentLeft) {
+      Alert.alert('对手已离开', '本局已结束，已返回模式选择。');
+      leaveGame();
+      setMode(MODE.SELECT);
+      setGame(createNewGame());
+    }
+  }, [leaveGame, opponentLeft]);
+
+  const enterOnline = useCallback(() => {
+    if (onlineStatus === 'idle') {
+      Alert.alert('请先连接联机服务器', '在游戏列表右上角连接服务器后，再进入联机对战。');
+      return;
+    }
+
+    if (onlineStatus === 'connecting') {
+      Alert.alert('服务器连接中', '连接成功后再进入联机对战。');
+      return;
+    }
+
+    if (onlineStatus === 'matching') {
+      Alert.alert('正在匹配中', '请先取消当前匹配，再重新进入联机对战。');
+      return;
+    }
+
+    if (onlineStatus === 'playing') {
+      Alert.alert('已有联机对局', '请先结束当前联机对局。');
+      return;
+    }
+
+    setMode(MODE.ONLINE);
+    setGame(createNewGame());
+    const joined = joinGame(ONLINE_GAME_TYPE, {
+      onMove: applyRemoteMove,
+      onGameStart: () => {
+        setGame(createNewGame());
+        setMode(MODE.ONLINE);
+      },
+    });
+    if (!joined) {
+      setMode(MODE.SELECT);
+      Alert.alert('进入联机失败', '请确认服务器已连接后重试。');
+    }
+  }, [applyRemoteMove, joinGame, onlineStatus]);
+
+  const selectMode = useCallback((nextMode) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (nextMode === MODE.ONLINE) {
+      enterOnline();
+      return;
+    }
+
+    setMode(nextMode);
+    setGame(createNewGame());
+  }, [enterOnline]);
+
+  const cancelOnlineMode = useCallback(() => {
+    cancelOnlineMatch();
+    setMode(MODE.SELECT);
+    setGame(createNewGame());
+  }, [cancelOnlineMatch]);
+
+  const handleRestart = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (mode === MODE.ONLINE) {
+      if (restartOffered) {
+        acceptRestart();
+        restartLocalGame();
+      } else if (!restartSent) {
+        offerRestart();
+      }
+      return;
+    }
+
+    restartLocalGame();
+  }, [acceptRestart, mode, offerRestart, restartLocalGame, restartOffered, restartSent]);
+
+  if (mode === MODE.SELECT) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <TopBar
+          onBack={goBack}
+          onHelp={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowHelp(true);
+          }}
+          onRestart={restart}
+        />
+        <ModeSelect onSelect={selectMode} />
+        <HelpModal visible={showHelp} onClose={() => setShowHelp(false)} />
+      </SafeAreaView>
+    );
+  }
+
+  if (mode === MODE.ONLINE && onlineStatus !== 'playing') {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <TopBar
+          onBack={cancelOnlineMode}
+          onHelp={() => setShowHelp(true)}
+          onRestart={restart}
+        />
+        <OnlineWaiting onCancel={cancelOnlineMode} />
+        <HelpModal visible={showHelp} onClose={() => setShowHelp(false)} />
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={s.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={s.title}>黑白棋</Text>
-        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={s.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.restartBtn} onPress={restart}>
-          <Text style={s.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <TopBar
+        onBack={goBack}
+        onHelp={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setShowHelp(true);
+        }}
+        onRestart={handleRestart}
+      />
 
-      <View style={s.statusBar}>
-        {winner ? (
-          <Text style={s.winText}>
-            {winner === 'draw' ? '平局！' : winner === BLACK ? '黑棋获胜！' : '白棋获胜！'}
-          </Text>
-        ) : (
-          <Text style={s.turnText}>
-            当前：{turn === BLACK ? '⚫ 黑棋' : '⚪ 白棋'}
-          </Text>
-        )}
-        <Text style={s.scoreText}>⚫ {black}  -  ⚪ {white}</Text>
-      </View>
+      <StatusPanel
+        winner={game.winner}
+        turn={game.turn || BLACK}
+        skippedPlayer={game.skippedPlayer}
+        counts={counts}
+        mode={mode}
+        myOnlineColor={myOnlinePlayer}
+        isMyOnlineTurn={isMyOnlineTurn}
+      />
 
-      <ScrollView horizontal contentContainerStyle={s.scrollH} showsHorizontalScrollIndicator={false}>
-        <ScrollView contentContainerStyle={s.scrollV} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-          <View style={s.boardWrap}>
-            <View style={s.board}>
-              {/* Grid background */}
-              {Array.from({ length: SIZE }, (_, r) =>
-                Array.from({ length: SIZE }, (_, c) => (
-                  <TouchableOpacity
-                    key={`cell-${r}-${c}`}
-                    style={[s.cell, {
-                      left: c * CELL + CELL * 0.5 - CELL / 2,
-                      top: r * CELL + CELL * 0.5 - CELL / 2,
-                      backgroundColor: '#2e7d32',
-                      borderColor: '#1b5e20',
-                    }]}
-                    onPress={() => placeDisc(r, c)}
-                    activeOpacity={0.6}
-                  />
-                ))
-              )}
-
-              {/* Valid move indicators */}
-              {validMoves.map(([r, c], i) => (
-                <View key={`mv-${i}`} style={[s.validDot, {
-                  left: c * CELL + CELL * 0.5 - 6,
-                  top: r * CELL + CELL * 0.5 - 6,
-                }]} />
-              ))}
-
-              {/* Discs */}
-              {board.map((row, ri) =>
-                row.map((cell, ci) =>
-                  cell !== EMPTY ? (
-                    <View
-                      key={`disc-${ri}-${ci}`}
-                      style={[s.disc, {
-                        left: ci * CELL + CELL * 0.5 - DISC_R,
-                        top: ri * CELL + CELL * 0.5 - DISC_R,
-                        backgroundColor: cell === BLACK ? '#212121' : '#fafafa',
-                        borderColor: cell === BLACK ? '#111' : '#ddd',
-                      }]}
-                    />
-                  ) : null
-                )
-              )}
-
-              {/* Last move marker */}
-              {lastMove && (
-                <View style={[s.lastMark, {
-                  left: lastMove[1] * CELL + CELL * 0.5 - 3,
-                  top: lastMove[0] * CELL + CELL * 0.5 - 3,
-                  backgroundColor: board[lastMove[0]][lastMove[1]] === BLACK ? '#fff' : '#333',
-                }]} />
-              )}
-            </View>
-          </View>
-        </ScrollView>
+      <ScrollView contentContainerStyle={styles.boardScroll} showsVerticalScrollIndicator={false}>
+        <OthelloBoard
+          board={game.board}
+          validMoves={canPlace ? game.validMoves : []}
+          lastMove={game.lastMove}
+          onCellPress={placeDisc}
+        />
       </ScrollView>
 
-      {!winner && validMoves.length === 0 && (
-        <View style={s.actionBar}>
-          <TouchableOpacity style={s.passBtn} onPress={pass}>
-            <Text style={s.passText}>跳过 (无法落子)</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {winner && (
-        <View style={s.overlay}>
-          <View style={s.overlayCard}>
-            <Text style={s.overlayEmoji}>{winner === 'draw' ? '🤝' : '🎉'}</Text>
-            <Text style={s.overlayTitle}>
-              {winner === 'draw' ? '平局！' : winner === BLACK ? '黑棋获胜！' : '白棋获胜！'}
-            </Text>
-            <Text style={s.overlaySub}>⚫ {black} - ⚪ {white}</Text>
-            <TouchableOpacity style={s.overlayBtn} onPress={restart}>
-              <Text style={s.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-              <Text style={s.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>黑白棋在8x8棋盘上进行，黑方先行。在空格落子时，必须夹住对方至少一子（横竖斜均可），被夹住的棋子会翻转为己方颜色。双方轮流落子，无合法落子时需跳过。双方都无法落子时游戏结束，棋子多者获胜。</Text>
-            </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <GameOverlay
+        winner={game.winner}
+        counts={counts}
+        onRestart={handleRestart}
+        onBack={goBack}
+        restartLabel={restartLabel}
+      />
+      <HelpModal visible={showHelp} onClose={() => setShowHelp(false)} />
     </SafeAreaView>
   );
 }
-
-const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  statusBar: { alignItems: 'center', paddingVertical: 6 },
-  winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  turnText: { fontSize: 16, fontWeight: '600', color: '#555' },
-  scoreText: { fontSize: 14, color: '#888', marginTop: 2 },
-  scrollH: { alignItems: 'center', justifyContent: 'center' },
-  scrollV: { alignItems: 'center', justifyContent: 'center' },
-  boardWrap: { padding: CELL * 0.5 },
-  board: {
-    width: BOARD_PX, height: BOARD_PX,
-    backgroundColor: '#388e3c', borderRadius: 8,
-    position: 'relative',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2, shadowRadius: 12, elevation: 6,
-  },
-  cell: {
-    position: 'absolute', width: CELL - 1, height: CELL - 1,
-    borderWidth: 0.5, borderRadius: 2,
-  },
-  validDot: {
-    position: 'absolute', width: 12, height: 12, borderRadius: 6,
-    backgroundColor: 'rgba(255,255,255,0.4)', zIndex: 2,
-  },
-  disc: {
-    position: 'absolute', width: DISC_R * 2, height: DISC_R * 2,
-    borderRadius: DISC_R, borderWidth: 1.5,
-    shadowColor: '#000', shadowOffset: { width: 1, height: 1 },
-    shadowOpacity: 0.3, shadowRadius: 2, elevation: 3,
-    zIndex: 3,
-  },
-  lastMark: {
-    position: 'absolute', width: 6, height: 6, borderRadius: 3, zIndex: 5,
-  },
-  actionBar: { alignItems: 'center', paddingVertical: 10 },
-  passBtn: {
-    backgroundColor: '#e8e0cc', paddingHorizontal: 20, paddingVertical: 10,
-    borderRadius: 20,
-  },
-  passText: { fontSize: 14, color: '#666', fontWeight: '600' },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 260,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 4 },
-  overlaySub: { fontSize: 16, color: '#888', marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});

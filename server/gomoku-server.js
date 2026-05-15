@@ -43,6 +43,7 @@ wss.on('connection', (ws) => {
           const newRoom = {
             id: roomId,
             game,
+            turn: 'black',
             players: [
               { ws: opponent, color: 'black', restart: false },
               { ws, color: 'white', restart: false },
@@ -82,9 +83,12 @@ wss.on('connection', (ws) => {
         const opponent = room.players.find((p) => p.ws !== ws);
         if (!opponent || opponent.ws.readyState !== opponent.ws.OPEN) return;
 
-        // Validate turn
-        if (room.turn && ws.myColor !== room.turn) return;
-        room.turn = ws.myColor === 'black' ? 'white' : 'black';
+        // Validate turn for simple alternating board games. Othello can skip turns,
+        // and blackjack carries its own action/state protocol inside move messages.
+        if (room.game !== 'othello' && room.game !== 'blackjack') {
+          if (room.turn && ws.myColor !== room.turn) return;
+          room.turn = ws.myColor === 'black' ? 'white' : 'black';
+        }
 
         // 转发所有字段（兼容五子棋row/col和斗兽棋fromRow/fromCol/toRow/toCol）
         send(opponent.ws, { ...data });
@@ -120,7 +124,7 @@ wss.on('connection', (ws) => {
       }
 
       case 'cancel_match': {
-        for (const [game, queue] of Object.entries(waitingQueues)) {
+        for (const queue of Object.values(waitingQueues)) {
           const idx = queue.indexOf(ws);
           if (idx >= 0) { queue.splice(idx, 1); break; }
         }
@@ -147,7 +151,7 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
-    for (const [game, queue] of Object.entries(waitingQueues)) {
+    for (const queue of Object.values(waitingQueues)) {
       const idx = queue.indexOf(ws);
       if (idx >= 0) { queue.splice(idx, 1); break; }
     }

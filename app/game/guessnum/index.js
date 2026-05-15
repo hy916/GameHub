@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   Alert,
@@ -41,13 +41,11 @@ function calcHint(guess, secret) {
 }
 
 export default function GuessNumber() {
-  const [secret] = useState(generateSecret);
+  const [secret, setSecret] = useState(generateSecret);
   const [input, setInput] = useState('');
   const [guesses, setGuesses] = useState([]);
   const [gameOver, setGameOver] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const isTablet = width >= 768;
-  const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
   const MIN_BTN = width >= 768 ? 64 : 48;
 
   const submitGuess = useCallback(() => {
@@ -80,8 +78,7 @@ export default function GuessNumber() {
   }, [input, guesses, gameOver, secret]);
 
   const reset = useCallback(() => {
-    const s = generateSecret();
-    Object.assign(secret, s);
+    setSecret(generateSecret());
     setInput('');
     setGuesses([]);
     setGameOver(false);

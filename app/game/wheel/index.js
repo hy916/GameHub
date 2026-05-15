@@ -26,7 +26,6 @@ const { width: SW, height: SH } = Dimensions.get('window');
 const WHEEL_SIZE = SW - 64;
 const CENTER = WHEEL_SIZE / 2;
 const RADIUS = CENTER - 6;
-const isTablet = SW >= 768;
 
 const COLOR_PRESETS = [
   '#e53935', '#fdd835', '#8e24aa', '#e91e63', '#1e88e5',

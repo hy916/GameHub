@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Dimensions,
   Modal,
@@ -16,27 +16,10 @@ const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
 const BTN = width >= 768 ? 72 : 56;
 
-// 验证欧拉路径：连通 + 奇点数 0 或 2
 function getDegrees(nodes, edges) {
   const deg = Array(nodes.length).fill(0);
   for (const [a, b] of edges) { deg[a]++; deg[b]++; }
   return deg;
-}
-
-function isConnected(nodes, edges) {
-  if (edges.length === 0) return true;
-  const adj = Array.from({ length: nodes.length }, () => []);
-  for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
-  const visited = Array(nodes.length).fill(false);
-  const q = [edges[0][0]]; visited[edges[0][0]] = true;
-  let head = 0;
-  while (head < q.length) {
-    for (const nb of adj[q[head++]]) {
-      if (!visited[nb]) { visited[nb] = true; q.push(nb); }
-    }
-  }
-  const deg = getDegrees(nodes, edges);
-  return deg.every((d, i) => d === 0 || visited[i]);
 }
 
 // 所有关卡均通过 BFS 连通性 + 欧拉奇点验证
@@ -96,8 +79,6 @@ export default function Game() {
   const [won, setWon] = useState(false);
   const [error, setError] = useState('');
   const [showHelp, setShowHelp] = useState(false);
-
-  const allEdgesVisited = visitedEdges.size === level.edges.length;
 
   const handleNodePress = useCallback((nodeIdx) => {
     if (won) return;

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   Dimensions,
@@ -15,7 +15,6 @@ import Animated, {
   useSharedValue,
   withTiming,
   withSequence,
-  withDelay,
   Easing,
   runOnJS,
 } from 'react-native-reanimated';
@@ -45,15 +44,26 @@ export default function SlotMachine() {
   const [showOverlay, setShowOverlay] = useState(false);
   const [lastWin, setLastWin] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
-  const isTablet = SW >= 768;
-  const scale = Math.min(SW / 390, SH / 844, isTablet ? 1.3 : 1.15);
   const MIN_BTN = SW >= 768 ? 64 : 48;
 
-  const reelPositions = [
-    useSharedValue(0),
-    useSharedValue(0),
-    useSharedValue(0),
-  ];
+  const reel0 = useSharedValue(0);
+  const reel1 = useSharedValue(0);
+  const reel2 = useSharedValue(0);
+  const reelPositions = useMemo(() => [reel0, reel1, reel2], [reel0, reel1, reel2]);
+
+  const onSpinComplete = useCallback((results) => {
+    const combo = results.map((i) => SYMBOLS[i]).join('');
+    const winAmount = PAYOUT[combo] ? PAYOUT[combo] * bet : 0;
+    if (winAmount > 0) {
+      setCredits((c) => c + winAmount);
+      setLastWin(winAmount);
+      setShowOverlay(true);
+      setMessage(`🎉 中奖！赢得 ${winAmount} 积分`);
+    } else {
+      setMessage('未中奖，再试试吧！');
+      setLastWin(0);
+    }
+  }, [bet]);
 
   const spin = useCallback(() => {
     if (spinning) return;
@@ -72,7 +82,6 @@ export default function SlotMachine() {
       results[i] = Math.floor(Math.random() * SYMBOLS.length);
     }
 
-    const delayPerReel = 300;
     let allStopped = false;
 
     setReels(results);
@@ -96,21 +105,7 @@ export default function SlotMachine() {
         }),
       );
     }
-  }, [spinning, credits, bet]);
-
-  const onSpinComplete = useCallback((results) => {
-    const combo = results.map((i) => SYMBOLS[i]).join('');
-    const winAmount = PAYOUT[combo] ? PAYOUT[combo] * bet : 0;
-    if (winAmount > 0) {
-      setCredits((c) => c + winAmount);
-      setLastWin(winAmount);
-      setShowOverlay(true);
-      setMessage(`🎉 中奖！赢得 ${winAmount} 积分`);
-    } else {
-      setMessage('未中奖，再试试吧！');
-      setLastWin(0);
-    }
-  }, [bet]);
+  }, [spinning, credits, bet, reelPositions, onSpinComplete]);
 
   const Reel = ({ reelIdx, result }) => {
     const animStyle = useAnimatedStyle(() => ({
@@ -151,7 +146,7 @@ export default function SlotMachine() {
     setLastWin(0);
     setReels([0, 0, 0]);
     reelPositions.forEach((r) => { r.value = 0; });
-  }, []);
+  }, [reelPositions]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

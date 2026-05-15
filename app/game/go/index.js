@@ -13,10 +13,10 @@ import {
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { getAIMove } from './go-ai';
 
 const { width, height } = Dimensions.get('window');
 const SIZE = 19;
-const MARGIN = 0.5; // 棋盘边距（格子的一半）
 const CELL = Math.floor((width * 1.75) / SIZE); // 格子加大，棋盘超出屏幕可滚动
 const STONE_R = CELL * 0.42; // 棋子直径 = 84% 格子，交叉点清晰可见
 const BOARD_PX = CELL * SIZE; // 19 格等宽，四周边距对称
@@ -27,7 +27,7 @@ const EMPTY = 0;
 const BLACK = 1;
 const WHITE = 2;
 
-const MODE = { SELECT: 'select', LOCAL: 'local', ONLINE: 'online' };
+const MODE = { SELECT: 'select', LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
 const DIRS = [[0,1],[0,-1],[1,0],[-1,0]];
 
 // 19×19 标准星位
@@ -139,7 +139,6 @@ export default function GoGame() {
     restartSent,
     joinGame,
     sendMove: ctxSendMove,
-    sendPhrase,
     leaveGame,
     offerRestart,
     acceptRestart,
@@ -165,19 +164,31 @@ export default function GoGame() {
     return () => { mounted = false; if (soundRef.current) { soundRef.current.unloadAsync(); soundRef.current = null; } };
   }, []);
 
-  const playSound = () => { if (soundRef.current) { try { soundRef.current.replayAsync(); } catch {} } };
-
-  // Online opponent left
-  useEffect(() => {
-    if (gameMode === MODE.ONLINE && opponentLeft) {
-      alert('对手已离开');
-      restart();
-      setGameMode(MODE.SELECT);
+  const playSound = useCallback(() => {
+    if (soundRef.current) {
+      try { soundRef.current.replayAsync(); } catch {}
     }
-  }, [opponentLeft]);
+  }, []);
+
+  const restart = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setBoard(createBoard());
+    setTurn(BLACK);
+    setPassCount(0);
+    setWinner(null);
+    setCapturedBlack(0);
+    setCapturedWhite(0);
+    setPrevBoard(null);
+    setLastMove(null);
+  }, []);
 
   const placeStone = useCallback((r, c) => {
     if (winner || boardRef.current[r][c] !== EMPTY) return;
+    if (gameModeRef.current === MODE.ONLINE) {
+      const myStone = myColorRef.current === 'black' ? BLACK : WHITE;
+      if (turnRef.current !== myStone || onlineStatus !== 'playing') return;
+    }
+    if (gameModeRef.current === MODE.AI && turnRef.current !== BLACK) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     const curTurn = turnRef.current;
@@ -213,10 +224,12 @@ export default function GoGame() {
 
     playSound();
     setTurn(curTurn === BLACK ? WHITE : BLACK);
-  }, [winner, prevBoard]);
+  }, [winner, prevBoard, onlineStatus, ctxSendMove, playSound]);
 
   const pass = useCallback(() => {
     if (winner) return;
+    if (gameModeRef.current === MODE.ONLINE && !isMyOnlineTurn) return;
+    if (gameModeRef.current === MODE.AI && turnRef.current !== BLACK) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const pc = passCount + 1;
     setPassCount(pc);
@@ -231,19 +244,66 @@ export default function GoGame() {
     } else {
       setTurn(turnRef.current === BLACK ? WHITE : BLACK);
     }
-  }, [passCount, winner, capturedWhite, capturedBlack]);
+  }, [passCount, winner, capturedWhite, capturedBlack, isMyOnlineTurn]);
 
-  const restart = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setBoard(createBoard());
-    setTurn(BLACK);
-    setPassCount(0);
-    setWinner(null);
-    setCapturedBlack(0);
-    setCapturedWhite(0);
-    setPrevBoard(null);
-    setLastMove(null);
-  }, []);
+  // Online opponent left
+  useEffect(() => {
+    if (gameMode === MODE.ONLINE && opponentLeft) {
+      alert('对手已离开');
+      restart();
+      setGameMode(MODE.SELECT);
+    }
+  }, [gameMode, opponentLeft, restart]);
+
+  // AI 回合
+  useEffect(() => {
+    if (gameMode !== MODE.AI || winner || turn !== WHITE) return;
+    const timer = setTimeout(() => {
+      const curBoard = boardRef.current.map((row) => [...row]);
+      const result = getAIMove(curBoard, prevBoard);
+      if (!result) {
+        // AI passes
+        const pc = passCount + 1;
+        setPassCount(pc);
+        setLastMove(null);
+        if (pc >= 2) {
+          const territory = scoreTerritory(curBoard);
+          const blackScore = territory.black + capturedWhite;
+          const whiteScore = territory.white + capturedBlack + 6.5;
+          if (blackScore > whiteScore) setWinner(BLACK);
+          else if (whiteScore > blackScore) setWinner(WHITE);
+          else setWinner('draw');
+        } else {
+          setTurn(BLACK);
+        }
+        return;
+      }
+      const [r, c] = result;
+      const nb = curBoard.map((row) => [...row]);
+      nb[r][c] = WHITE;
+
+      const captured = findCaptured(nb);
+      if (captured.length === 0) {
+        const ownGroup = getGroup(nb, r, c);
+        if (getLiberties(nb, ownGroup) === 0) return; // shouldn't happen with valid moves
+      }
+
+      let capCount = 0;
+      for (const [cr, cc] of captured) {
+        nb[cr][cc] = EMPTY;
+        capCount++;
+      }
+
+      setPrevBoard(curBoard);
+      setBoard(nb);
+      setLastMove([r, c]);
+      setPassCount(0);
+      setCapturedBlack((c) => c + capCount);
+      playSound();
+      setTurn(BLACK);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [gameMode, turn, winner, prevBoard, passCount, capturedWhite, capturedBlack, playSound]);
 
   // Online restart
   const handleOnlineRestart = useCallback(() => {
@@ -271,7 +331,7 @@ export default function GoGame() {
       onGameStart: () => restart(),
       onGameOver: (data) => setWinner(data.winner === 'black' ? BLACK : WHITE),
     });
-  }, [onlineStatus, joinGame, restart]);
+  }, [onlineStatus, joinGame, restart, playSound]);
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) leaveGame();
@@ -292,6 +352,9 @@ export default function GoGame() {
           <Text style={ss.modeTitle}>选择模式</Text>
           <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#FFF8ED' }]} onPress={() => { restart(); setGameMode(MODE.LOCAL); }}>
             <Text style={ss.modeEmoji}>👥</Text><View><Text style={ss.modeName}>本地双人</Text><Text style={ss.modeDesc}>两位玩家同机对弈</Text></View>
+          </TouchableOpacity>
+          <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#EEF4FF' }]} onPress={() => { restart(); setGameMode(MODE.AI); }}>
+            <Text style={ss.modeEmoji}>🤖</Text><View><Text style={ss.modeName}>人机对战</Text><Text style={ss.modeDesc}>与 AI 机器人对弈</Text></View>
           </TouchableOpacity>
           <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={enterOnline}>
             <Text style={ss.modeEmoji}>🌐</Text><View><Text style={ss.modeName}>联机对战</Text><Text style={ss.modeDesc}>在线匹配其他玩家</Text></View>
@@ -341,7 +404,9 @@ export default function GoGame() {
             <Text style={ss.turnText}>
               {gameMode === MODE.ONLINE
                 ? (isMyOnlineTurn ? '轮到你' : '等待对手落子') + `（你执${myColor === 'black' ? '黑棋' : '白棋'}）`
-                : `当前：${turn === BLACK ? '黑棋' : '白棋'}`}
+                : gameMode === MODE.AI
+                  ? turn === BLACK ? '当前：黑棋（你）' : 'AI 思考中...'
+                  : `当前：${turn === BLACK ? '黑棋' : '白棋'}`}
             </Text>
           </View>
         )}

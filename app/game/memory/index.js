@@ -20,7 +20,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const PAD = 12;
 
 const EMOJIS = ['🍎','🍋','🍇','🍒','🌟','🎵','🔥','💎','🍕','🎸','🐶','🐱','🦊','🐼','🐨','🐸','🍉','🥝','🍓','🥑','⚡','🌈','❄️','🍀'];
@@ -69,7 +68,7 @@ function FlipCard({ card, onPress, disabled, tileSize }) {
 
   useEffect(() => {
     rotateY.value = withTiming(card.flipped || card.matched ? 180 : 0, { duration: 250 });
-  }, [card.flipped, card.matched]);
+  }, [card.flipped, card.matched, rotateY]);
 
   const frontStyle = useAnimatedStyle(() => ({
     transform: [{ rotateY: `${rotateY.value}deg` }],

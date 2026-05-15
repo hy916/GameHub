@@ -23,7 +23,6 @@ const { width, height } = Dimensions.get('window');
 const COLS = 10;
 const ROWS = 20;
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const SIDE_W = isTablet ? 90 : 68;
 const MAX_BOARD_H = height * 0.6;
 const CELL_SIZE = Math.min(
@@ -112,7 +111,8 @@ export default function TetrisGame() {
   levelRef.current = level;
   const linesRef = useRef(lines);
   linesRef.current = lines;
-  const lockDelayRef = useRef(null);
+  const nextPieceRef = useRef(nextPiece);
+  nextPieceRef.current = nextPiece;
 
   const rowClearAnim = useSharedValue(0);
   const overlayOpacity = useSharedValue(0);
@@ -120,7 +120,7 @@ export default function TetrisGame() {
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver]);
+  }, [gameOver, overlayOpacity]);
 
   const collides = useCallback((board, shape, posRow, posCol) => {
     for (let r = 0; r < shape.length; r++) {
@@ -137,7 +137,7 @@ export default function TetrisGame() {
   }, []);
 
   const spawnPiece = useCallback(() => {
-    const p = nextPiece || randomPiece();
+    const p = nextPieceRef.current || randomPiece();
     setNextPiece(randomPiece());
     const col = Math.floor((COLS - p.shape[0].length) / 2);
     const curBoard = boardRef.current;
@@ -149,7 +149,7 @@ export default function TetrisGame() {
     setPiece(p);
     setPiecePos({ row: 0, col });
     return p;
-  }, [collides, nextPiece]);
+  }, [collides]);
 
   const placePiece = useCallback(() => {
     const curBoard = boardRef.current.map(r => [...r]);
@@ -201,7 +201,7 @@ export default function TetrisGame() {
     setScore(newScore);
 
     spawnPiece();
-  }, [spawnPiece]);
+  }, [spawnPiece, rowClearAnim]);
 
   const moveDown = useCallback(() => {
     if (gameOverRef.current || pausedRef.current) return;
@@ -298,7 +298,8 @@ export default function TetrisGame() {
         if (Math.abs(dy) > Math.abs(dx) && dy > 40) {
           hardDrop();
         } else if (Math.abs(dx) > Math.abs(dy)) {
-          dx > 0 ? moveRight() : moveLeft();
+          if (dx > 0) moveRight();
+          else moveLeft();
         }
       },
     }),
@@ -313,7 +314,7 @@ export default function TetrisGame() {
   // Initialize
   useEffect(() => {
     spawnPiece();
-  }, []);
+  }, [spawnPiece]);
 
   const restartGame = useCallback(() => {
     setBoard(createBoard());
@@ -328,7 +329,7 @@ export default function TetrisGame() {
     const col = Math.floor((COLS - p.shape[0].length) / 2);
     setPiece(p);
     setPiecePos({ row: 0, col });
-  }, []);
+  }, [overlayOpacity]);
 
   const rowAnimStyle = useAnimatedStyle(() => ({
     opacity: rowClearAnim.value * 0.5 + 0.5,

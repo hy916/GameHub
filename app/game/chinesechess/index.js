@@ -11,11 +11,12 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { getAIMove } from './chinesechess-ai';
 
 const { width, height } = Dimensions.get('window');
-const isTablet = width >= 768;
 const COLS = 9;
 const ROWS = 10;
 const PAD = 2;
@@ -30,7 +31,6 @@ const PCX = 4.5 * CELL; // palace center X
 const BPCY = 1.5 * CELL; // black palace center Y (rows 0-2)
 const RPCY = 8.5 * CELL; // red palace center Y (rows 7-9)
 
-const EMPTY = 0;
 const RED = 1;
 const BLACK = 2;
 
@@ -43,7 +43,7 @@ const ROOK = 'rook';
 const CANNON = 'cannon';
 const PAWN = 'pawn';
 
-const MODE = { SELECT: 'select', LOCAL: 'local', ONLINE: 'online' };
+const MODE = { SELECT: 'select', LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
 
 function initBoard() {
   const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -278,7 +278,7 @@ function boardHash(board) {
   return h;
 }
 
-function ModeSelect({ onSelect, onlineStatus }) {
+function ModeSelect({ onSelect }) {
   return (
     <ScrollView style={s.modeContainer} contentContainerStyle={{ paddingBottom: 40 }}>
       <Text style={s.modeTitle}>选择模式</Text>
@@ -292,6 +292,18 @@ function ModeSelect({ onSelect, onlineStatus }) {
         <View>
           <Text style={s.modeName}>本地双人</Text>
           <Text style={s.modeDesc}>两位玩家同机对弈</Text>
+        </View>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[s.modeCard, { backgroundColor: '#EEF4FF' }]}
+        onPress={() => onSelect(MODE.AI)}
+        activeOpacity={0.7}
+      >
+        <Text style={s.modeEmoji}>🤖</Text>
+        <View>
+          <Text style={s.modeName}>人机对战</Text>
+          <Text style={s.modeDesc}>与 AI 机器人对弈</Text>
         </View>
       </TouchableOpacity>
 
@@ -342,6 +354,59 @@ export default function ChineseChessGame() {
   const [winner, setWinner] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
   const [lastMove, setLastMove] = useState(null);
+  const moveSoundRef = useRef(null);
+  const captureSoundRef = useRef(null);
+
+  useEffect(() => {
+    const loadSounds = async () => {
+      try {
+        const { sound: moveSound } = await Audio.Sound.createAsync(
+          require('../../../assets/audio/xqluozi.mp3'),
+        );
+        moveSoundRef.current = moveSound;
+        const { sound: captureSound } = await Audio.Sound.createAsync(
+          require('../../../assets/audio/xqchizi.mp3'),
+        );
+        captureSoundRef.current = captureSound;
+      } catch (e) {
+        // ignore audio loading errors
+      }
+    };
+    loadSounds();
+    return () => {
+      if (moveSoundRef.current) moveSoundRef.current.unloadAsync();
+      if (captureSoundRef.current) captureSoundRef.current.unloadAsync();
+    };
+  }, []);
+
+  // AI 回合
+  useEffect(() => {
+    if (gameMode !== MODE.AI || winner || turn !== BLACK) return;
+    const timer = setTimeout(() => {
+      const curBoard = boardRef.current.map((row) => [...row]);
+      const result = getAIMove(curBoard);
+      if (!result) return;
+      const [fromR, fromC, toR, toC] = result;
+      const isCapture = curBoard[toR][toC] !== null;
+      curBoard[toR][toC] = curBoard[fromR][fromC];
+      curBoard[fromR][fromC] = null;
+      if (isCapture) {
+        captureSoundRef.current?.replayAsync();
+      } else {
+        moveSoundRef.current?.replayAsync();
+      }
+      setBoard(curBoard);
+      setLastMove({ from: [fromR, fromC], to: [toR, toC] });
+      setSelected(null);
+      setMoves([]);
+      if (!hasValidMoves(curBoard, RED)) {
+        setWinner(BLACK);
+        return;
+      }
+      setTurn(RED);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [gameMode, turn, winner]);
 
   // Perpetual check tracking
   const checkCountRef = useRef({ [RED]: 0, [BLACK]: 0 });
@@ -377,7 +442,9 @@ export default function ChineseChessGame() {
     ? false
     : gameMode === MODE.ONLINE
       ? isMyOnlineTurn && onlineStatus === 'playing'
-      : true;
+      : gameMode === MODE.AI
+        ? turn === RED
+        : true;
 
   // Track perpetual check
   const trackCheck = useCallback((nb, side, fromR, fromC, toR, toC) => {
@@ -415,8 +482,15 @@ export default function ChineseChessGame() {
     if (selected) {
       if (moves.some(([tr, tc]) => tr === r && tc === c)) {
         const nb = curBoard.map(row => [...row]);
+        const isCapture = nb[r][c] !== null;
         nb[r][c] = nb[selected[0]][selected[1]];
         nb[selected[0]][selected[1]] = null;
+        // Play sound
+        if (isCapture) {
+          captureSoundRef.current?.replayAsync();
+        } else {
+          moveSoundRef.current?.replayAsync();
+        }
         setBoard(nb);
         setLastMove({ from: [selected[0], selected[1]], to: [r, c] });
         const curTurn = turnRef.current;
@@ -549,7 +623,6 @@ export default function ChineseChessGame() {
     if (s === BLACK) return '黑方';
     return '';
   };
-  const isMove = (r, c) => moves.some(([mr, mc]) => mr === r && mc === c);
 
   // Mode select screen
   if (gameMode === MODE.SELECT) {
@@ -626,7 +699,11 @@ export default function ChineseChessGame() {
             )}
           </View>
         ) : (
-          <Text style={s.turnText}>当前：{sideName(turn)}</Text>
+          <Text style={s.turnText}>
+            {gameMode === MODE.AI
+              ? turn === RED ? '当前：红方（你）' : 'AI 思考中...'
+              : `当前：${sideName(turn)}`}
+          </Text>
         )}
       </View>
 

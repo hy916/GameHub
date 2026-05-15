@@ -22,7 +22,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const BTN = width >= 768 ? 72 : 56;
 const PADDLE_WIDTH = Math.floor(80 * scale);
 const PADDLE_HEIGHT = 16;
 const PADDLE_Y_RATIO = 0.7;
@@ -90,17 +89,22 @@ export default function BreakoutGame() {
     vx: 0,
     vy: 0,
   });
+  const ballX = useSharedValue(width / 2);
+  const ballY = useSharedValue(height * PADDLE_Y_RATIO - 30);
+  const overlayOpacity = useSharedValue(0);
+  const paddleScale = useSharedValue(1);
+  const ballScale = useSharedValue(1);
 
-  const initBall = (speed) => {
+  const initBall = useCallback((speed) => {
     ballRef.current.x = width / 2;
     ballRef.current.y = height * PADDLE_Y_RATIO - 30;
     ballRef.current.vx = speed * (Math.random() > 0.5 ? 1 : -1);
     ballRef.current.vy = -speed;
     ballX.value = width / 2;
     ballY.value = height * PADDLE_Y_RATIO - 30;
-  };
+  }, [ballX, ballY]);
 
-  const startGame = (diff) => {
+  const startGame = useCallback((diff) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setDifficulty(diff);
     setScore(0);
@@ -113,10 +117,7 @@ export default function BreakoutGame() {
     setPaddleX(width / 2 - PADDLE_WIDTH / 2);
     initBall(diff.speed);
     overlayOpacity.value = 0;
-  };
-
-  const ballX = useSharedValue(width / 2);
-  const ballY = useSharedValue(height * PADDLE_Y_RATIO - 30);
+  }, [initBall, overlayOpacity]);
 
   const paddleXRef = useRef(paddleX);
   paddleXRef.current = paddleX;
@@ -134,14 +135,11 @@ export default function BreakoutGame() {
   gameOverRef.current = gameOver;
 
   const loopRef = useRef(null);
-  const overlayOpacity = useSharedValue(0);
-  const paddleScale = useSharedValue(1);
-  const ballScale = useSharedValue(1);
 
   useEffect(() => {
     if (gameOver || gameWon)
       overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver, gameWon]);
+  }, [gameOver, gameWon, overlayOpacity]);
 
   const gameLoop = useCallback(() => {
     if (!runningRef.current) return;
@@ -259,7 +257,7 @@ export default function BreakoutGame() {
 
     ballX.value = ball.x;
     ballY.value = ball.y;
-  }, []);
+  }, [ballScale, ballX, ballY, initBall, paddleScale]);
 
   useEffect(() => {
     const interval = 1000 / GAME_FPS;
@@ -301,7 +299,7 @@ export default function BreakoutGame() {
     setPaddleX(width / 2 - PADDLE_WIDTH / 2);
     initBall(curDiff.speed);
     overlayOpacity.value = 0;
-  }, [difficulty]);
+  }, [difficulty, initBall, overlayOpacity]);
 
   const nextLevel = useCallback(() => {
     const curDiff = difficulty;
@@ -311,7 +309,7 @@ export default function BreakoutGame() {
     setPaddleX(width / 2 - PADDLE_WIDTH / 2);
     initBall(curDiff.speed);
     overlayOpacity.value = 0;
-  }, [difficulty]);
+  }, [difficulty, initBall, overlayOpacity]);
 
   const ballAnimStyle = useAnimatedStyle(() => ({
     position: "absolute",

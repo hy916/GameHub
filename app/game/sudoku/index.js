@@ -14,7 +14,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const BTN = width >= 768 ? 72 : 56;
 const PAD = 8;
 const CELL = Math.floor((width - PAD * 2) / 9);
@@ -107,8 +106,7 @@ export default function Game() {
   const [conflicts, setConflicts] = useState(new Set());
   const [completed, setCompleted] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const noteModeRef = useRef(false);
-  const [notes, setNotes] = useState(
+  const [, setNotes] = useState(
     Array.from({ length: 9 }, () => Array(9).fill(null))
   );
 
@@ -125,12 +123,12 @@ export default function Game() {
     setConflicts(allConflicts);
   }, []);
 
-  const isComplete = (b) => {
+  const isComplete = useCallback((b) => {
     for (let r = 0; r < 9; r++)
       for (let c = 0; c < 9; c++)
         if (b[r][c] === 0) return false;
     return conflicts.size === 0;
-  };
+  }, [conflicts.size]);
 
   const handleCellPress = (row, col) => {
     if (given.has(`${row},${col}`)) return;
@@ -146,7 +144,7 @@ export default function Game() {
     setBoard(newBoard);
     updateConflicts(newBoard, row, col, num);
     if (isComplete(newBoard)) setCompleted(true);
-  }, [selected, board, given, updateConflicts, conflicts]);
+  }, [selected, board, given, updateConflicts, isComplete]);
 
   const restart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

@@ -15,202 +15,225 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
 
-// ─── Standard Sokoban Tile Encoding ───────────────────────────────
+// 0 = 空地, 1 = 墙壁, 2 = 目标点, 3 = 玩家, 4 = 箱子,
+// 5 = 箱子在目标点上, 6 = 玩家在目标点上
 const TILE = {
   EMPTY: 0,
   WALL: 1,
-  BOX: 2,
-  TARGET: 3,
-  PLAYER: 4,
+  TARGET: 2,
+  PLAYER: 3,
+  BOX: 4,
   BOX_ON_TARGET: 5,
   PLAYER_ON_TARGET: 6,
 };
 
-// ─── Level Builder (semantic lists → standard 2D array) ───────────
-function buildLevel(walls, boxes, targets, player, w, h) {
-  const map = Array.from({ length: h }, () => Array(w).fill(TILE.EMPTY));
-  walls.forEach(([r, c]) => { map[r][c] = TILE.WALL; });
-  targets.forEach(([r, c]) => { map[r][c] = TILE.TARGET; });
-  boxes.forEach(([r, c]) => { map[r][c] = TILE.BOX; });
-  return { map, player, cols: w, rows: h };
-}
+const DIRECTIONS = {
+  up: [-1, 0],
+  down: [1, 0],
+  left: [0, -1],
+  right: [0, 1],
+};
 
-// ─── 10 Verified Levels ───────────────────────────────────────────
-const LEVELS = [
-  (() => {
-    const walls = [
-      [0,2],[0,3],[0,4],[0,5],
-      [1,0],[1,1],[1,2],[1,6],[1,7],
-      [2,0],[2,7],
-      [3,0],[3,3],[3,7],
-      [4,0],[4,3],[4,6],[4,7],
-      [5,0],[5,1],[5,6],[5,7],
-      [6,2],[6,3],[6,4],[6,5],
-    ];
-    const boxes = [[2,2],[3,2],[4,5]];
-    const targets = [[4,1],[4,4],[5,4]];
-    return buildLevel(walls, boxes, targets, [5,2], 8, 7);
-  })(),
-  (() => {
-    const walls = [
-      [0,0],[0,1],[0,2],[0,3],[0,4],[0,5],
-      [1,0],[1,5],
-      [2,0],[2,5],
-      [3,0],[3,5],
-      [4,0],[4,5],
-      [5,0],[5,5],
-      [6,0],[6,1],[6,2],[6,3],[6,4],[6,5],
-    ];
-    const boxes = [[2,2],[3,3],[4,2]];
-    const targets = [[1,3],[2,4],[5,3]];
-    return buildLevel(walls, boxes, targets, [3,1], 6, 7);
-  })(),
-  (() => {
-    const walls = [
-      [0,2],[0,3],[0,4],[0,5],[0,6],
-      [1,2],[1,6],
-      [2,2],[2,4],[2,6],
-      [3,2],[3,6],
-      [4,2],[4,6],
-      [5,2],[5,3],[5,4],[5,5],[5,6],
-    ];
-    const boxes = [[2,3],[3,4],[4,3],[4,5]];
-    const targets = [[1,4],[2,5],[3,3],[4,4]];
-    return buildLevel(walls, boxes, targets, [3,1], 7, 6);
-  })(),
-  (() => {
-    const walls = [
-      [0,3],[0,4],[0,5],[0,6],
-      [1,3],[1,6],
-      [2,3],[2,6],
-      [3,0],[3,1],[3,3],[3,6],
-      [4,0],[4,3],[4,6],
-      [5,0],[5,3],[5,6],
-      [6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],
-    ];
-    const boxes = [[1,4],[2,5],[4,4],[5,5]];
-    const targets = [[2,4],[1,5],[5,4],[4,5]];
-    return buildLevel(walls, boxes, targets, [4,1], 7, 7);
-  })(),
-  (() => {
-    const walls = [
-      [0,2],[0,3],[0,4],[0,5],
-      [1,2],[1,6],
-      [2,2],[2,4],[2,6],
-      [3,2],[3,3],[3,6],
-      [4,6],
-      [5,2],[5,5],[5,6],
-      [6,2],[6,3],[6,4],[6,5],[6,6],
-    ];
-    const boxes = [[1,4],[2,5],[3,4],[4,4],[5,3]];
-    const targets = [[1,5],[2,3],[3,5],[4,3],[5,4]];
-    return buildLevel(walls, boxes, targets, [6,0], 7, 7);
-  })(),
-  (() => {
-    const walls = [
-      [0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],
-      [1,0],[1,3],[1,7],
-      [2,0],[2,3],[2,7],
-      [3,0],[3,3],[3,5],[3,7],
-      [4,0],[4,3],[4,7],
-      [5,0],[5,3],[5,5],[5,7],
-      [6,0],[6,3],[6,7],
-      [7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],
-    ];
-    const boxes = [[1,4],[2,5],[3,6],[4,4],[6,5]];
-    const targets = [[1,6],[3,4],[4,6],[5,4],[6,6]];
-    return buildLevel(walls, boxes, targets, [6,1], 8, 8);
-  })(),
-  (() => {
-    const walls = [
-      [0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],
-      [1,0],[1,6],
-      [2,0],[2,2],[2,6],
-      [3,0],[3,6],
-      [4,0],[4,2],[4,6],
-      [5,0],[5,6],
-      [6,0],[6,6],
-      [7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],
-    ];
-    const boxes = [[1,3],[2,4],[3,2],[4,5],[5,3],[6,4]];
-    const targets = [[1,5],[2,3],[3,5],[4,3],[5,5],[6,2]];
-    return buildLevel(walls, boxes, targets, [3,1], 7, 8);
-  })(),
-  (() => {
-    const walls = [
-      [0,2],[0,3],[0,4],[0,5],[0,6],[0,7],
-      [1,2],[1,7],
-      [2,0],[2,1],[2,2],[2,5],[2,7],
-      [3,0],[3,3],[3,5],[3,7],
-      [4,0],[4,5],[4,7],
-      [5,0],[5,3],[5,5],[5,7],
-      [6,0],[6,7],
-      [7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],
-    ];
-    const boxes = [[1,4],[2,6],[3,4],[4,6],[5,4],[6,6]];
-    const targets = [[1,6],[2,4],[3,6],[4,4],[5,6],[6,4]];
-    return buildLevel(walls, boxes, targets, [6,1], 8, 8);
-  })(),
-  (() => {
-    const walls = [
-      [0,3],[0,4],[0,5],[0,6],
-      [1,3],[1,6],
-      [2,3],[2,4],[2,6],
-      [3,0],[3,1],[3,3],[3,6],
-      [4,0],[4,3],[4,6],
-      [5,0],[5,3],[5,6],
-      [6,0],[6,3],[6,6],
-      [7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],
-    ];
-    const boxes = [[1,4],[2,5],[3,4],[4,5],[5,4],[5,5],[6,2],[6,5]];
-    const targets = [[1,5],[2,2],[3,5],[4,2],[4,4],[5,2],[6,4],[6,6]];
-    return buildLevel(walls, boxes, targets, [5,1], 7, 8);
-  })(),
-  (() => {
-    const walls = [
-      [0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],
-      [1,0],[1,7],
-      [2,0],[2,4],[2,7],
-      [3,0],[3,7],
-      [4,0],[4,3],[4,7],
-      [5,0],[5,7],
-      [6,0],[6,4],[6,7],
-      [7,0],[7,7],
-      [8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],
-    ];
-    const boxes = [[1,3],[2,5],[3,2],[4,5],[5,3],[5,5],[6,2],[7,4]];
-    const targets = [[1,5],[2,2],[3,5],[4,2],[5,4],[5,6],[6,5],[7,2]];
-    return buildLevel(walls, boxes, targets, [7,1], 8, 9);
-  })(),
+const SWIPE_MIN_DISTANCE = 18;
+const SWIPE_AXIS_LOCK_RATIO = 1.8;
+
+const LEVEL_LAYOUTS = [
+  {
+    name: '第 1 关 · 单箱入门',
+    rows: [
+      '#####',
+      '#@$.#',
+      '#####',
+    ],
+  },
+  {
+    name: '第 2 关 · 双箱直线',
+    rows: [
+      '#######',
+      '#@ $. #',
+      '#  $. #',
+      '#######',
+    ],
+  },
+  {
+    name: '第 3 关 · 双箱走廊',
+    rows: [
+      '########',
+      '#@     #',
+      '#  $ . #',
+      '#  $ . #',
+      '#      #',
+      '########',
+    ],
+  },
+  {
+    name: '第 4 关 · 三箱并行',
+    rows: [
+      '#########',
+      '#@      #',
+      '#  $  . #',
+      '#  $  . #',
+      '#  $  . #',
+      '#########',
+    ],
+  },
+  {
+    name: '第 5 关 · 三箱隔墙',
+    rows: [
+      '#########',
+      '#@      #',
+      '#  $ .  #',
+      '# ## ## #',
+      '#  $ .  #',
+      '#  $ .  #',
+      '#########',
+    ],
+  },
+  {
+    name: '第 6 关 · 四箱仓库',
+    rows: [
+      '##########',
+      '#@       #',
+      '#  $   . #',
+      '#  $   . #',
+      '#  $   . #',
+      '#  $   . #',
+      '##########',
+    ],
+  },
+  {
+    name: '第 7 关 · 四箱转角',
+    rows: [
+      '##########',
+      '#@       #',
+      '#  $  .  #',
+      '#  $  .  #',
+      '#  ##    #',
+      '#  $  .  #',
+      '#  $  .  #',
+      '##########',
+    ],
+  },
+  {
+    name: '第 8 关 · 五箱长廊',
+    rows: [
+      '###########',
+      '#@        #',
+      '#  $   .  #',
+      '#  $   .  #',
+      '#  $   .  #',
+      '#  $   .  #',
+      '#  $   .  #',
+      '###########',
+    ],
+  },
+  {
+    name: '第 9 关 · 五箱分区',
+    rows: [
+      '###########',
+      '#@        #',
+      '#  $  .   #',
+      '#  $  .   #',
+      '# ### ### #',
+      '#  $  .   #',
+      '#  $  .   #',
+      '#  $  .   #',
+      '###########',
+    ],
+  },
+  {
+    name: '第 10 关 · 五箱终局',
+    rows: [
+      '############',
+      '#@         #',
+      '#  $  .    #',
+      '#  $  .    #',
+      '#  $  .    #',
+      '#  ## ##   #',
+      '#  $  .    #',
+      '#  $  .    #',
+      '############',
+    ],
+  },
 ];
 
-const LEVEL_NAMES = [
-  '第 1 关 · 初入仓库',
-  '第 2 关 · 小试牛刀',
-  '第 3 关 · 渐入佳境',
-  '第 4 关 · 左右为难',
-  '第 5 关 · 步步为营',
-  '第 6 关 · 柳暗花明',
-  '第 7 关 · 仓库迷踪',
-  '第 8 关 · 峰回路转',
-  '第 9 关 · 高手过招',
-  '第 10 关 · 终极挑战',
-];
+const LEVELS = LEVEL_LAYOUTS.map(createLevelFromLayout);
 
-// Validate box-target parity
-LEVELS.forEach((lvl, i) => {
+function createLevelFromLayout(level, levelIdx) {
+  const cols = level.rows[0]?.length ?? 0;
+  let player = null;
   let boxCount = 0;
   let targetCount = 0;
-  lvl.map.forEach((row) => row.forEach((cell) => {
-    if (cell === TILE.BOX) boxCount++;
-    if (cell === TILE.TARGET || cell === TILE.BOX_ON_TARGET) targetCount++;
-  }));
-  if (boxCount !== targetCount) {
-    console.warn(`Level ${i + 1}: box/target mismatch (${boxCount}/${targetCount})`);
-  }
-});
 
-// ─── Helpers ──────────────────────────────────────────────────────
+  if (cols === 0 || level.rows.some((row) => row.length !== cols)) {
+    throw new Error(`Sokoban level ${levelIdx + 1} must be a rectangular map`);
+  }
+
+  const map = level.rows.map((row, rowIdx) =>
+    row.split('').map((char, colIdx) => {
+      switch (char) {
+        case '#':
+          return TILE.WALL;
+        case '.':
+          targetCount += 1;
+          return TILE.TARGET;
+        case '@':
+          player = [rowIdx, colIdx];
+          return TILE.PLAYER;
+        case '+':
+          player = [rowIdx, colIdx];
+          targetCount += 1;
+          return TILE.PLAYER_ON_TARGET;
+        case '$':
+          boxCount += 1;
+          return TILE.BOX;
+        case '*':
+          boxCount += 1;
+          targetCount += 1;
+          return TILE.BOX_ON_TARGET;
+        case ' ':
+          return TILE.EMPTY;
+        default:
+          throw new Error(`Sokoban level ${levelIdx + 1} has invalid tile "${char}" at ${rowIdx},${colIdx}`);
+      }
+    })
+  );
+
+  assertMapIsSealed(map, levelIdx);
+
+  if (!player) {
+    throw new Error(`Sokoban level ${levelIdx + 1} is missing player`);
+  }
+  if (boxCount !== targetCount) {
+    throw new Error(`Sokoban level ${levelIdx + 1} has ${boxCount} boxes but ${targetCount} targets`);
+  }
+
+  return {
+    ...level,
+    map,
+    cols,
+    rowsCount: map.length,
+    boxCount,
+  };
+}
+
+function assertMapIsSealed(map, levelIdx) {
+  const lastRow = map.length - 1;
+  const lastCol = map[0].length - 1;
+
+  for (let row = 0; row < map.length; row++) {
+    for (let col = 0; col < map[row].length; col++) {
+      const isOuterEdge = row === 0 || row === lastRow || col === 0 || col === lastCol;
+      if (isOuterEdge && map[row][col] !== TILE.WALL) {
+        throw new Error(`Sokoban level ${levelIdx + 1} has an open boundary at ${row},${col}`);
+      }
+    }
+  }
+}
+
+function cloneMap(map) {
+  return map.map((row) => [...row]);
+}
 
 function fmtTime(seconds) {
   const m = Math.floor(seconds / 60);
@@ -218,257 +241,279 @@ function fmtTime(seconds) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// Count boxes on targets from map
-function countBoxesOnTarget(map) {
+function findPlayer(map) {
+  for (let row = 0; row < map.length; row++) {
+    for (let col = 0; col < map[row].length; col++) {
+      if (map[row][col] === TILE.PLAYER || map[row][col] === TILE.PLAYER_ON_TARGET) {
+        return [row, col];
+      }
+    }
+  }
+  return null;
+}
+
+function isInside(map, row, col) {
+  return row >= 0 && row < map.length && col >= 0 && col < map[row].length;
+}
+
+function getTile(map, row, col) {
+  return isInside(map, row, col) ? map[row][col] : TILE.WALL;
+}
+
+function isCardinalStep(dr, dc) {
+  return Math.abs(dr) + Math.abs(dc) === 1;
+}
+
+function isBox(tile) {
+  return tile === TILE.BOX || tile === TILE.BOX_ON_TARGET;
+}
+
+function isWalkable(tile) {
+  return tile === TILE.EMPTY || tile === TILE.TARGET;
+}
+
+function restorePlayerCell(tile) {
+  return tile === TILE.PLAYER_ON_TARGET ? TILE.TARGET : TILE.EMPTY;
+}
+
+function restoreBoxCell(tile) {
+  return tile === TILE.BOX_ON_TARGET ? TILE.TARGET : TILE.EMPTY;
+}
+
+function placePlayer(tile) {
+  return tile === TILE.TARGET ? TILE.PLAYER_ON_TARGET : TILE.PLAYER;
+}
+
+function placeBox(tile) {
+  return tile === TILE.TARGET ? TILE.BOX_ON_TARGET : TILE.BOX;
+}
+
+function countBoxesOnTargets(map) {
   let count = 0;
-  for (let r = 0; r < map.length; r++) {
-    for (let c = 0; c < map[r].length; c++) {
-      if (map[r][c] === TILE.BOX_ON_TARGET) count++;
+  for (const row of map) {
+    for (const tile of row) {
+      if (tile === TILE.BOX_ON_TARGET) count += 1;
     }
   }
   return count;
 }
 
-// ─── Game Component ───────────────────────────────────────────────
+function isLevelComplete(map) {
+  for (const row of map) {
+    for (const tile of row) {
+      if (tile === TILE.BOX) return false;
+    }
+  }
+  return true;
+}
+
+function isWall(map, row, col) {
+  return !isInside(map, row, col) || map[row][col] === TILE.WALL;
+}
+
+function hasCornerDeadlock(map) {
+  for (let row = 0; row < map.length; row++) {
+    for (let col = 0; col < map[row].length; col++) {
+      if (map[row][col] !== TILE.BOX) continue;
+      const verticalWall = isWall(map, row - 1, col) || isWall(map, row + 1, col);
+      const horizontalWall = isWall(map, row, col - 1) || isWall(map, row, col + 1);
+      if (verticalWall && horizontalWall) return true;
+    }
+  }
+  return false;
+}
+
+function movePlayer(map, dr, dc) {
+  if (!isCardinalStep(dr, dc)) return null;
+
+  const player = findPlayer(map);
+  if (!player) return null;
+
+  const [playerRow, playerCol] = player;
+  const nextRow = playerRow + dr;
+  const nextCol = playerCol + dc;
+
+  const nextTile = getTile(map, nextRow, nextCol);
+  if (nextTile === TILE.WALL) return null;
+
+  if (isWalkable(nextTile)) {
+    const nextMap = cloneMap(map);
+    nextMap[playerRow][playerCol] = restorePlayerCell(map[playerRow][playerCol]);
+    nextMap[nextRow][nextCol] = placePlayer(nextTile);
+    return { map: nextMap, pushed: false };
+  }
+
+  if (!isBox(nextTile)) return null;
+
+  const boxNextRow = nextRow + dr;
+  const boxNextCol = nextCol + dc;
+
+  const boxNextTile = getTile(map, boxNextRow, boxNextCol);
+  if (!isWalkable(boxNextTile)) return null;
+
+  const nextMap = cloneMap(map);
+  nextMap[boxNextRow][boxNextCol] = placeBox(boxNextTile);
+  nextMap[playerRow][playerCol] = restorePlayerCell(map[playerRow][playerCol]);
+  nextMap[nextRow][nextCol] = placePlayer(restoreBoxCell(nextTile));
+
+  return { map: nextMap, pushed: true };
+}
 
 export default function Game() {
   const [levelIdx, setLevelIdx] = useState(0);
   const level = LEVELS[levelIdx];
-  const { cols, rows } = level;
-
-  // Dynamic tile size
-  const pad = 8;
-  const maxTileW = Math.floor((width - pad * 2) / cols);
-  const maxTileH = Math.floor((height * 0.45) / rows);
-  const TILE_SIZE = Math.min(maxTileW, maxTileH, 52);
-
-  // Game state
-  const [map, setMap] = useState(() => level.map.map((r) => [...r]));
-  const [playerR, setPlayerR] = useState(level.player[0]);
-  const [playerC, setPlayerC] = useState(level.player[1]);
+  const [map, setMap] = useState(() => cloneMap(level.map));
   const [moves, setMoves] = useState(0);
   const [pushes, setPushes] = useState(0);
-  const [boxesOnTarget, setBoxesOnTarget] = useState(() =>
-    countBoxesOnTarget(level.map)
-  );
-  const [won, setWon] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [won, setWon] = useState(false);
+  const [deadlocked, setDeadlocked] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showLevels, setShowLevels] = useState(false);
 
-  // Total box count (constant within a level)
-  const boxCount = useMemo(() => {
-    let count = 0;
-    level.map.forEach((row) => row.forEach((cell) => {
-      if (cell === TILE.BOX || cell === TILE.BOX_ON_TARGET) count++;
-    }));
-    return count;
-  }, [level]);
-
-  // Undo stack
   const undoStack = useRef([]);
-  const timerRef = useRef(null);
+  const swipeRef = useRef(null);
 
-  // Timer
+  const tileSize = useMemo(() => {
+    const horizontal = Math.floor((width - 24) / level.cols);
+    const vertical = Math.floor((height * 0.45) / level.rowsCount);
+    return Math.min(horizontal, vertical, 52);
+  }, [level.cols, level.rowsCount]);
+
+  const boxesOnTargets = useMemo(() => countBoxesOnTargets(map), [map]);
+  const canUndo = undoStack.current.length > 0 && !won;
+  const isLastLevel = levelIdx === LEVELS.length - 1;
+
   useEffect(() => {
-    if (won) {
-      clearInterval(timerRef.current);
-    } else {
-      timerRef.current = setInterval(() => setElapsed((s) => s + 1), 1000);
-    }
-    return () => clearInterval(timerRef.current);
+    if (won) return undefined;
+    const timer = setInterval(() => setElapsed((value) => value + 1), 1000);
+    return () => clearInterval(timer);
   }, [won, levelIdx]);
 
-  // Ref for latest player position
-  const playerRef = useRef([playerR, playerC]);
-  useEffect(() => { playerRef.current = [playerR, playerC]; }, [playerR, playerC]);
-
-  // Initialize a level
-  const initLevel = useCallback((idx) => {
-    const lvl = LEVELS[idx];
-    setMap(lvl.map.map((r) => [...r]));
-    setPlayerR(lvl.player[0]);
-    setPlayerC(lvl.player[1]);
-    playerRef.current = [lvl.player[0], lvl.player[1]];
+  const loadLevel = useCallback((idx) => {
+    const nextLevel = LEVELS[idx];
+    setMap(cloneMap(nextLevel.map));
     setMoves(0);
     setPushes(0);
-    setBoxesOnTarget(countBoxesOnTarget(lvl.map));
-    setWon(false);
     setElapsed(0);
+    setWon(false);
+    setDeadlocked(false);
     undoStack.current = [];
   }, []);
 
-  // Push current state onto undo stack
-  const pushUndo = useCallback(
-    (currentMap, r, c, m, p) => {
-      undoStack.current.push({
-        map: currentMap.map((row) => [...row]),
-        playerR: r,
-        playerC: c,
-        moves: m,
-        pushes: p,
-      });
-    },
-    []
-  );
-
-  // ─── Core Movement Logic (matches doc algorithm) ────────────
-  const move = useCallback(
-    (dr, dc) => {
-      if (won) return;
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-      const [pr, pc] = playerRef.current;
-      const targetR = pr + dr;
-      const targetC = pc + dc;
-
-      // Bounds check
-      if (targetR < 0 || targetR >= rows || targetC < 0 || targetC >= cols) return;
-
-      const targetTile = map[targetR][targetC];
-
-      // Wall — can't move
-      if (targetTile === TILE.WALL) return;
-
-      // Box — try to push
-      if (targetTile === TILE.BOX || targetTile === TILE.BOX_ON_TARGET) {
-        const boxDestR = targetR + dr;
-        const boxDestC = targetC + dc;
-
-        // Box destination bounds check
-        if (
-          boxDestR < 0 || boxDestR >= rows ||
-          boxDestC < 0 || boxDestC >= cols
-        ) return;
-
-        const boxDestTile = map[boxDestR][boxDestC];
-
-        // Can't push if blocked
-        if (
-          boxDestTile === TILE.WALL ||
-          boxDestTile === TILE.BOX ||
-          boxDestTile === TILE.BOX_ON_TARGET
-        ) return;
-
-        // Save for undo
-        pushUndo(map, pr, pc, moves, pushes);
-
-        // Deep-copy map and apply box push
-        const newMap = map.map((row) => [...row]);
-
-        // Place box at destination
-        newMap[boxDestR][boxDestC] =
-          boxDestTile === TILE.TARGET ? TILE.BOX_ON_TARGET : TILE.BOX;
-
-        // Restore box source position
-        newMap[targetR][targetC] =
-          targetTile === TILE.BOX_ON_TARGET ? TILE.TARGET : TILE.EMPTY;
-
-        // Update boxesOnTarget
-        let newBoxesOnTarget = boxesOnTarget;
-        if (targetTile === TILE.BOX_ON_TARGET) newBoxesOnTarget--;
-        if (boxDestTile === TILE.TARGET) newBoxesOnTarget++;
-
-        // Update player position
-        playerRef.current = [targetR, targetC];
-
-        setMap(newMap);
-        setPlayerR(targetR);
-        setPlayerC(targetC);
-        setMoves((m) => m + 1);
-        setPushes((p) => p + 1);
-        setBoxesOnTarget(newBoxesOnTarget);
-
-        // Check win
-        if (newBoxesOnTarget === boxCount) {
-          setWon(true);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }
-        return;
-      }
-
-      // Empty floor or target — walk freely
-      pushUndo(map, pr, pc, moves, pushes);
-      playerRef.current = [targetR, targetC];
-      setPlayerR(targetR);
-      setPlayerC(targetC);
-      setMoves((m) => m + 1);
-    },
-    [won, map, moves, pushes, boxesOnTarget, boxCount, rows, cols, pushUndo]
-  );
-
-  const moveRef = useRef(move);
-  moveRef.current = move;
-
-  // Undo
-  const undo = useCallback(() => {
-    if (won) return;
-    const state = undoStack.current.pop();
-    if (!state) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setMap(state.map);
-    setPlayerR(state.playerR);
-    setPlayerC(state.playerC);
-    playerRef.current = [state.playerR, state.playerC];
-    setMoves(state.moves);
-    setPushes(state.pushes);
-    setBoxesOnTarget(countBoxesOnTarget(state.map));
-  }, [won]);
-
-  // Reset level
   const resetLevel = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    initLevel(levelIdx);
-  }, [levelIdx, initLevel]);
+    loadLevel(levelIdx);
+  }, [levelIdx, loadLevel]);
 
-  // Next level
-  const nextLevel = useCallback(() => {
-    if (levelIdx >= LEVELS.length - 1) return;
+  const selectLevel = useCallback((idx) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setLevelIdx(idx);
+    loadLevel(idx);
+    setShowLevels(false);
+  }, [loadLevel]);
+
+  const goNextLevel = useCallback(() => {
+    if (isLastLevel) return;
+    const nextIdx = levelIdx + 1;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const next = levelIdx + 1;
-    setLevelIdx(next);
-    initLevel(next);
-  }, [levelIdx, initLevel]);
+    setLevelIdx(nextIdx);
+    loadLevel(nextIdx);
+  }, [isLastLevel, levelIdx, loadLevel]);
 
-  // Select level
-  const selectLevel = useCallback(
-    (idx) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setLevelIdx(idx);
-      initLevel(idx);
-      setShowLevels(false);
-    },
-    [initLevel]
-  );
+  const applyMove = useCallback((dr, dc) => {
+    if (won || !isCardinalStep(dr, dc)) return;
+    const result = movePlayer(map, dr, dc);
+    if (!result) return;
 
-  // Go back
-  const goBack = () => {
-    clearInterval(timerRef.current);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    undoStack.current.push({
+      map: cloneMap(map),
+      moves,
+      pushes,
+      elapsed,
+      deadlocked,
+    });
+
+    const complete = isLevelComplete(result.map);
+    setMap(result.map);
+    setMoves((value) => value + 1);
+    setPushes((value) => value + (result.pushed ? 1 : 0));
+    setDeadlocked(!complete && hasCornerDeadlock(result.map));
+
+    if (complete) {
+      setWon(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  }, [deadlocked, elapsed, map, moves, pushes, won]);
+
+  const moveRef = useRef(applyMove);
+  moveRef.current = applyMove;
+
+  const undo = useCallback(() => {
+    if (!canUndo) return;
+    const state = undoStack.current.pop();
+    if (!state) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setMap(state.map);
+    setMoves(state.moves);
+    setPushes(state.pushes);
+    setElapsed(state.elapsed);
+    setDeadlocked(state.deadlocked);
+  }, [canUndo]);
+
+  const goBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.back();
-  };
+  }, []);
 
-  const isLastLevel = levelIdx >= LEVELS.length - 1;
+  const handleSwipeStart = useCallback((event) => {
+    const touch = event.nativeEvent.touches?.[0];
+    if (touch) swipeRef.current = { x: touch.pageX, y: touch.pageY };
+  }, []);
 
-  // Swipe support
-  const swipeRef = useRef(null);
+  const handleSwipeEnd = useCallback((event) => {
+    if (!swipeRef.current) return;
+    const touch = event.nativeEvent.changedTouches?.[0];
+    if (!touch) {
+      swipeRef.current = null;
+      return;
+    }
+
+    const dx = touch.pageX - swipeRef.current.x;
+    const dy = touch.pageY - swipeRef.current.y;
+    swipeRef.current = null;
+
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (Math.max(absX, absY) <= SWIPE_MIN_DISTANCE) return;
+
+    if (absX > absY * SWIPE_AXIS_LOCK_RATIO) {
+      moveRef.current(...(dx > 0 ? DIRECTIONS.right : DIRECTIONS.left));
+    } else if (absY > absX * SWIPE_AXIS_LOCK_RATIO) {
+      moveRef.current(...(dy > 0 ? DIRECTIONS.down : DIRECTIONS.up));
+    }
+  }, []);
 
   return (
     <SafeAreaView style={st.container} edges={['top']}>
-      {/* ── Header ──────────────────────────────────── */}
       <View style={st.header}>
         <TouchableOpacity onPress={goBack} style={st.headerBtn}>
           <Text style={st.backText}>← 返回</Text>
         </TouchableOpacity>
+
         <TouchableOpacity
+          style={st.titleWrap}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setShowLevels(true);
           }}
-          style={st.titleWrap}
         >
-          <Text style={st.title}>{LEVEL_NAMES[levelIdx]}</Text>
+          <Text style={st.title}>{level.name}</Text>
           <Text style={st.titleArrow}>▾</Text>
         </TouchableOpacity>
+
         <View style={st.headerRight}>
           <TouchableOpacity
             style={st.headerSmallBtn}
@@ -485,7 +530,6 @@ export default function Game() {
         </View>
       </View>
 
-      {/* ── Stats Bar ───────────────────────────────── */}
       <View style={st.statsRow}>
         <View style={st.stat}>
           <Text style={st.statLabel}>步数</Text>
@@ -501,175 +545,77 @@ export default function Game() {
         </View>
         <View style={st.stat}>
           <Text style={st.statLabel}>进度</Text>
-          <Text style={st.statValue}>
-            {boxesOnTarget}/{boxCount}
-          </Text>
+          <Text style={st.statValue}>{boxesOnTargets}/{level.boxCount}</Text>
         </View>
         <TouchableOpacity
-          style={[
-            st.undoBtn,
-            undoStack.current.length === 0 && st.undoBtnDisabled,
-          ]}
+          style={[st.undoBtn, !canUndo && st.undoBtnDisabled]}
           onPress={undo}
-          disabled={undoStack.current.length === 0 || won}
+          disabled={!canUndo}
         >
-          <Text
-            style={[
-              st.undoBtnText,
-              undoStack.current.length === 0 && st.undoBtnTextOff,
-            ]}
-          >
-            撤销
-          </Text>
+          <Text style={[st.undoBtnText, !canUndo && st.undoBtnTextOff]}>撤销</Text>
         </TouchableOpacity>
       </View>
 
-      {/* ── Board ────────────────────────────────────── */}
+      {deadlocked && (
+        <View style={st.deadlockBanner}>
+          <Text style={st.deadlockText}>箱子可能已卡入墙角，建议撤销或重置本关</Text>
+        </View>
+      )}
+
       <View style={st.boardWrap}>
         <View
           style={[
             st.board,
-            { width: TILE_SIZE * cols + 4, height: TILE_SIZE * rows + 4 },
+            { width: tileSize * level.cols + 4, height: tileSize * level.rowsCount + 4 },
           ]}
-          onTouchStart={(e) => {
-            const t = e.nativeEvent.touches?.[0];
-            if (t) swipeRef.current = { x: t.pageX, y: t.pageY };
-          }}
-          onTouchEnd={(e) => {
-            if (!swipeRef.current) return;
-            const t = e.nativeEvent.changedTouches?.[0];
-            if (!t) {
-              swipeRef.current = null;
-              return;
-            }
-            const dx = t.pageX - swipeRef.current.x;
-            const dy = t.pageY - swipeRef.current.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) > 15) {
-              if (Math.abs(dx) > Math.abs(dy)) {
-                moveRef.current(0, dx > 0 ? 1 : -1);
-              } else {
-                moveRef.current(dy > 0 ? 1 : -1, 0);
-              }
-            }
-            swipeRef.current = null;
-          }}
+          onTouchStart={handleSwipeStart}
+          onTouchEnd={handleSwipeEnd}
         >
-          {map.map((row, r) =>
-            row.map((cell, c) => {
-              const isPlayer = r === playerR && c === playerC;
-              let bg = st.cellFloor.backgroundColor;
-              let emoji = null;
-
-              if (cell === TILE.WALL) {
-                bg = '#5d4037';
-              } else if (isPlayer) {
-                bg = '#1976d2';
-                emoji = '🧑';
-              } else if (cell === TILE.TARGET) {
-                bg = '#ef9a9a';
-                emoji = '🎯';
-              } else if (cell === TILE.BOX) {
-                bg = '#ff9800';
-                emoji = '📦';
-              } else if (cell === TILE.BOX_ON_TARGET) {
-                bg = '#4caf50';
-                emoji = '✅';
-              }
-
-              return (
-                <View
-                  key={`${r}-${c}`}
-                  style={[
-                    st.cell,
-                    {
-                      width: TILE_SIZE,
-                      height: TILE_SIZE,
-                      backgroundColor: bg,
-                      borderWidth: cell === TILE.WALL ? 2 : 0.5,
-                      borderColor:
-                        cell === TILE.WALL ? '#3e2723' : '#d7ccc8',
-                      borderRadius: cell === TILE.WALL ? 2 : 3,
-                    },
-                  ]}
-                >
-                  {emoji && (
-                    <Text
-                      style={[st.cellEmoji, { fontSize: TILE_SIZE * 0.5 }]}
-                    >
-                      {emoji}
-                    </Text>
-                  )}
-                </View>
-              );
-            })
+          {map.map((row, rowIdx) =>
+            row.map((tile, colIdx) => (
+              <TileCell
+                key={`${rowIdx}-${colIdx}`}
+                tile={tile}
+                size={tileSize}
+              />
+            ))
           )}
         </View>
       </View>
 
-      {/* ── D-Pad Controls ───────────────────────────── */}
       <View style={st.dpad}>
         <View style={st.dpadRow}>
           <View style={st.dpadSpacer} />
-          <TouchableOpacity
-            style={st.dpadBtn}
-            onPress={() => move(-1, 0)}
-            activeOpacity={0.6}
-          >
-            <Text style={st.dpadText}>▲</Text>
-          </TouchableOpacity>
+          <ControlButton label="▲" onPress={() => applyMove(...DIRECTIONS.up)} />
           <View style={st.dpadSpacer} />
         </View>
         <View style={st.dpadRow}>
-          <TouchableOpacity
-            style={st.dpadBtn}
-            onPress={() => move(0, -1)}
-            activeOpacity={0.6}
-          >
-            <Text style={st.dpadText}>◀</Text>
-          </TouchableOpacity>
+          <ControlButton label="◀" onPress={() => applyMove(...DIRECTIONS.left)} />
           <View style={st.dpadSpacer} />
-          <TouchableOpacity
-            style={st.dpadBtn}
-            onPress={() => move(0, 1)}
-            activeOpacity={0.6}
-          >
-            <Text style={st.dpadText}>▶</Text>
-          </TouchableOpacity>
+          <ControlButton label="▶" onPress={() => applyMove(...DIRECTIONS.right)} />
         </View>
         <View style={st.dpadRow}>
           <View style={st.dpadSpacer} />
-          <TouchableOpacity
-            style={st.dpadBtn}
-            onPress={() => move(1, 0)}
-            activeOpacity={0.6}
-          >
-            <Text style={st.dpadText}>▼</Text>
-          </TouchableOpacity>
+          <ControlButton label="▼" onPress={() => applyMove(...DIRECTIONS.down)} />
           <View style={st.dpadSpacer} />
         </View>
       </View>
 
-      {/* ── Win Overlay ──────────────────────────────── */}
       {won && (
         <View style={st.winOverlay}>
           <View style={st.winCard}>
             <Text style={st.winEmoji}>🎉</Text>
-            <Text style={st.winTitle}>通关成功！</Text>
+            <Text style={st.winTitle}>{isLastLevel ? '全部通关！' : '通关成功！'}</Text>
             <Text style={st.winSubtitle}>
               步数 {moves} · 推箱 {pushes} · 用时 {fmtTime(elapsed)}
             </Text>
             {isLastLevel ? (
-              <View style={st.winBtnsColumn}>
-                <Text style={st.allComplete}>
-                  🏆 全部 {LEVELS.length} 关完成！
-                </Text>
-                <TouchableOpacity style={st.winBtn} onPress={resetLevel}>
-                  <Text style={st.winBtnText}>再玩一次</Text>
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity style={st.winBtn} onPress={resetLevel}>
+                <Text style={st.winBtnText}>再玩一次</Text>
+              </TouchableOpacity>
             ) : (
               <View style={st.winBtns}>
-                <TouchableOpacity style={st.winBtn} onPress={nextLevel}>
+                <TouchableOpacity style={st.winBtn} onPress={goNextLevel}>
                   <Text style={st.winBtnText}>下一关 →</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={st.winBtnOutline} onPress={resetLevel}>
@@ -684,100 +630,62 @@ export default function Game() {
         </View>
       )}
 
-      {/* ── Level Select Modal ──────────────────────── */}
       <Modal visible={showLevels} transparent animationType="fade">
         <View style={st.modalOverlay}>
           <View style={st.modalCard}>
             <Text style={st.modalTitle}>选择关卡</Text>
-            <ScrollView
-              style={st.modalScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              {LEVELS.map((_, i) => (
+            <ScrollView style={st.modalScroll} showsVerticalScrollIndicator={false}>
+              {LEVELS.map((item, idx) => (
                 <TouchableOpacity
-                  key={i}
-                  style={[
-                    st.levelItem,
-                    i === levelIdx && st.levelItemActive,
-                  ]}
-                  onPress={() => selectLevel(i)}
+                  key={item.name}
+                  style={[st.levelItem, idx === levelIdx && st.levelItemActive]}
+                  onPress={() => selectLevel(idx)}
                 >
-                  <Text style={st.levelItemNum}>{i + 1}</Text>
-                  <Text
-                    style={[
-                      st.levelItemName,
-                      i === levelIdx && st.levelItemNameActive,
-                    ]}
-                  >
-                    {LEVEL_NAMES[i]}
-                  </Text>
-                  {i === levelIdx && (
-                    <Text style={st.levelItemMark}>当前</Text>
-                  )}
+                  <Text style={st.levelItemNum}>{idx + 1}</Text>
+                  <View style={st.levelItemCopy}>
+                    <Text style={[st.levelItemName, idx === levelIdx && st.levelItemNameActive]}>
+                      {item.name}
+                    </Text>
+                    <Text style={st.levelItemMeta}>{item.boxCount} 个箱子</Text>
+                  </View>
+                  {idx === levelIdx && <Text style={st.levelItemMark}>当前</Text>}
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            <TouchableOpacity
-              style={st.modalCloseBtn}
-              onPress={() => setShowLevels(false)}
-            >
+            <TouchableOpacity style={st.modalCloseBtn} onPress={() => setShowLevels(false)}>
               <Text style={st.modalCloseText}>关闭</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* ── Help Modal ───────────────────────────────── */}
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.modalOverlay}>
           <View style={st.modalCard}>
-            <ScrollView
-              style={st.modalScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              <Text style={st.helpTitle}>📦 推箱子 玩法介绍</Text>
-              <View style={st.helpSection}>
-                <Text style={st.helpSubtitle}>游戏目标</Text>
-                <Text style={st.helpText}>
-                  将所有箱子（📦）推到目标点（🎯）上。箱子和目标点数量相等，当所有箱子都到达目标点时即可通关。
-                </Text>
-              </View>
-              <View style={st.helpSection}>
-                <Text style={st.helpSubtitle}>移动规则</Text>
-                <Text style={st.helpText}>
-                  · 使用方向键或滑动屏幕控制角色移动{'\n'}
-                  · 只能向前推箱子，不能拉箱子{'\n'}
-                  · 一次只能推动一个箱子{'\n'}
-                  · 箱子只能推到空地或目标点上{'\n'}
-                  · 箱子不能推到墙壁或其他箱子上{'\n'}
-                  · 角色不能穿过墙壁
-                </Text>
-              </View>
-              <View style={st.helpSection}>
-                <Text style={st.helpSubtitle}>元素说明</Text>
-                <Text style={st.helpText}>
-                  🧑 玩家（蓝色）{'\n'}
-                  📦 箱子（橙色）{'\n'}
-                  🎯 目标点（粉色）{'\n'}
-                  ✅ 箱子已在目标点上（绿色）{'\n'}
-                  🧱 墙壁（棕色）
-                </Text>
-              </View>
-              <View style={st.helpSection}>
-                <Text style={st.helpSubtitle}>进阶技巧</Text>
-                <Text style={st.helpText}>
-                  1. 提前规划路线，避免将箱子推到死角{'\n'}
-                  2. 善用撤销功能尝试不同策略{'\n'}
-                  3. 优先推动远离目标点的箱子{'\n'}
-                  4. 注意箱子的推动顺序{'\n'}
-                  5. 观察进度指示器（已到位/总数）
-                </Text>
-              </View>
+            <ScrollView style={st.modalScroll} showsVerticalScrollIndicator={false}>
+              <Text style={st.helpTitle}>📦 推箱子玩法</Text>
+              <HelpSection
+                title="目标"
+                text={`把所有箱子推到目标点。当前关卡共有 ${level.boxCount} 个箱子，进度达到 ${level.boxCount}/${level.boxCount} 即可通关。`}
+              />
+              <HelpSection
+                title="移动规则"
+                text={'玩家只能上下左右移动一格。遇到墙壁不能移动，遇到箱子时，只有箱子后方是空地或目标点才可以推动。'}
+              />
+              <HelpSection
+                title="推箱规则"
+                text={'一次只能推动一个箱子，不能连环推，也不能把箱子推进墙壁或另一个箱子里。'}
+              />
+              <HelpSection
+                title="死局处理"
+                text={'箱子被推入非目标墙角时通常无法再归位。游戏会提示可能死局，你可以撤销一步或重置本关。'}
+              />
+              <HelpSection
+                title="图例"
+                text={'🧑 玩家  ·  📦 箱子  ·  🎯 目标点  ·  ✅ 已归位箱子  ·  棕色方块是墙壁'}
+              />
             </ScrollView>
-            <TouchableOpacity
-              style={st.modalCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
+            <TouchableOpacity style={st.modalCloseBtn} onPress={() => setShowHelp(false)}>
               <Text style={st.modalCloseText}>知道了</Text>
             </TouchableOpacity>
           </View>
@@ -787,14 +695,71 @@ export default function Game() {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────
+function ControlButton({ label, onPress }) {
+  return (
+    <TouchableOpacity style={st.dpadBtn} onPress={onPress} activeOpacity={0.65}>
+      <Text style={st.dpadText}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function TileCell({ tile, size }) {
+  const info = getTileInfo(tile);
+  return (
+    <View
+      style={[
+        st.cell,
+        {
+          width: size,
+          height: size,
+          backgroundColor: info.backgroundColor,
+          borderWidth: tile === TILE.WALL ? 2 : 0.5,
+          borderColor: tile === TILE.WALL ? '#3e2723' : '#d7ccc8',
+          borderRadius: tile === TILE.WALL ? 2 : 3,
+        },
+      ]}
+    >
+      {info.label && (
+        <Text style={[st.cellEmoji, { fontSize: size * 0.5 }]}>
+          {info.label}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function getTileInfo(tile) {
+  switch (tile) {
+    case TILE.WALL:
+      return { backgroundColor: '#5d4037', label: null };
+    case TILE.TARGET:
+      return { backgroundColor: '#ef9a9a', label: '🎯' };
+    case TILE.PLAYER:
+      return { backgroundColor: '#1976d2', label: '🧑' };
+    case TILE.PLAYER_ON_TARGET:
+      return { backgroundColor: '#5c9ded', label: '🧑' };
+    case TILE.BOX:
+      return { backgroundColor: '#ff9800', label: '📦' };
+    case TILE.BOX_ON_TARGET:
+      return { backgroundColor: '#4caf50', label: '✅' };
+    default:
+      return { backgroundColor: '#f5f0e1', label: null };
+  }
+}
+
+function HelpSection({ title, text }) {
+  return (
+    <View style={st.helpSection}>
+      <Text style={st.helpSubtitle}>{title}</Text>
+      <Text style={st.helpText}>{text}</Text>
+    </View>
+  );
+}
 
 const BTN_SIZE = Math.min(62, (width - 80) / 3);
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fdf6e3' },
-
-  // Header
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -809,9 +774,11 @@ const st = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
+    flex: 1,
+    justifyContent: 'center',
   },
-  title: { fontSize: 17, fontWeight: '700', color: '#333' },
+  title: { fontSize: 17, fontWeight: '800', color: '#333' },
   titleArrow: { fontSize: 14, color: '#999', marginLeft: 4 },
   headerRight: { flexDirection: 'row', gap: 8 },
   headerSmallBtn: {
@@ -822,9 +789,7 @@ const st = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  headerSmallBtnText: { fontSize: 16, fontWeight: '700', color: '#666' },
-
-  // Stats
+  headerSmallBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -835,7 +800,7 @@ const st = StyleSheet.create({
   },
   stat: { alignItems: 'center' },
   statLabel: { fontSize: 11, color: '#999', fontWeight: '500' },
-  statValue: { fontSize: 18, fontWeight: '700', color: '#333' },
+  statValue: { fontSize: 18, fontWeight: '800', color: '#333' },
   undoBtn: {
     backgroundColor: '#fff3e0',
     paddingHorizontal: 14,
@@ -849,11 +814,20 @@ const st = StyleSheet.create({
     backgroundColor: '#f5f5f5',
     borderColor: '#ddd',
   },
-  undoBtnText: { fontSize: 13, fontWeight: '600', color: '#ff9800' },
+  undoBtnText: { fontSize: 13, fontWeight: '700', color: '#ff9800' },
   undoBtnTextOff: { color: '#ccc' },
-
-  // Board
-  boardWrap: { alignItems: 'center', marginTop: 8, flex: 1 },
+  deadlockBanner: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#fff3cd',
+    borderWidth: 1,
+    borderColor: '#f0c36d',
+  },
+  deadlockText: { color: '#8a6d3b', fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  boardWrap: { alignItems: 'center', marginTop: 8, flex: 1, justifyContent: 'center' },
   board: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -862,14 +836,8 @@ const st = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#d7ccc8',
   },
-  cell: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cellFloor: { backgroundColor: '#f5f0e1' },
+  cell: { justifyContent: 'center', alignItems: 'center' },
   cellEmoji: {},
-
-  // D-Pad
   dpad: { alignItems: 'center', paddingBottom: 30, paddingTop: 12 },
   dpadRow: { flexDirection: 'row', justifyContent: 'center', marginBottom: 6 },
   dpadSpacer: { width: BTN_SIZE },
@@ -889,10 +857,8 @@ const st = StyleSheet.create({
     elevation: 3,
   },
   dpadText: { fontSize: 26, color: '#333' },
-
-  // Win overlay
   winOverlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -910,24 +876,13 @@ const st = StyleSheet.create({
   winTitle: { fontSize: 24, fontWeight: '800', color: '#333', marginBottom: 8 },
   winSubtitle: { fontSize: 14, color: '#666', marginBottom: 20 },
   winBtns: { flexDirection: 'row', gap: 12 },
-  winBtnsColumn: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 12,
-  },
-  allComplete: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#4caf50',
-    marginBottom: 4,
-  },
   winBtn: {
     backgroundColor: '#4caf50',
     paddingHorizontal: 28,
     paddingVertical: 12,
     borderRadius: 24,
   },
-  winBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  winBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
   winBtnOutline: {
     borderWidth: 2,
     borderColor: '#4caf50',
@@ -935,11 +890,9 @@ const st = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 24,
   },
-  winBtnOutlineText: { color: '#4caf50', fontSize: 16, fontWeight: '700' },
+  winBtnOutlineText: { color: '#4caf50', fontSize: 16, fontWeight: '800' },
   winBackBtn: { marginTop: 16, paddingVertical: 8 },
   winBackText: { color: '#999', fontSize: 14 },
-
-  // Modals
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -956,7 +909,7 @@ const st = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#333',
     textAlign: 'center',
     marginBottom: 16,
@@ -969,9 +922,7 @@ const st = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
   },
-  modalCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-
-  // Level select
+  modalCloseText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   levelItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -983,26 +934,26 @@ const st = StyleSheet.create({
   levelItemActive: { backgroundColor: '#e3f2fd' },
   levelItemNum: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#999',
     width: 28,
   },
-  levelItemName: { fontSize: 15, color: '#666', flex: 1 },
-  levelItemNameActive: { color: '#1976d2', fontWeight: '600' },
+  levelItemCopy: { flex: 1 },
+  levelItemName: { fontSize: 15, color: '#666' },
+  levelItemNameActive: { color: '#1976d2', fontWeight: '700' },
+  levelItemMeta: { fontSize: 12, color: '#aaa', marginTop: 2 },
   levelItemMark: {
     fontSize: 12,
     color: '#1976d2',
-    fontWeight: '600',
+    fontWeight: '700',
     backgroundColor: '#bbdefb',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
   },
-
-  // Help
   helpTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#333',
     textAlign: 'center',
     marginBottom: 16,
@@ -1010,7 +961,7 @@ const st = StyleSheet.create({
   helpSection: { marginBottom: 16 },
   helpSubtitle: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#42a5f5',
     marginBottom: 6,
   },

@@ -15,7 +15,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -120,7 +119,7 @@ function canMove(b) {
 // ==== Animated Tile ====
 function Tile({ value, row, col }) {
   const s = useSharedValue(0);
-  useEffect(() => { s.value = withSpring(1, { damping: 14, stiffness: 170 }); }, []);
+  useEffect(() => { s.value = withSpring(1, { damping: 14, stiffness: 170 }); }, [s]);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   const c = COLORS[value] || COLORS[8192];
 
@@ -155,7 +154,7 @@ export default function Game2048() {
     const { board: nb, score: add, moved } = moveBoard(boardRef.current, dir);
     if (!moved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const { board: nb2, added } = addTile(nb);
+    const { board: nb2 } = addTile(nb);
     const ns = scoreRef.current + add;
     setBoard(nb2); setScore(ns);
     if (ns > bestRef.current) setBest(ns);

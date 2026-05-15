@@ -76,14 +76,14 @@ export default function TempleRunGame() {
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver]);
+  }, [gameOver, overlayOpacity]);
 
   useEffect(() => {
     playerTranslateX.value = withSpring(
       LANE_WIDTH / 2 - PLAYER_WIDTH / 2 + LANE_WIDTH * lane,
       { damping: 20, stiffness: 150 },
     );
-  }, [lane]);
+  }, [lane, playerTranslateX]);
 
   const spawnObstacle = useCallback(() => {
     if (gameOverRef.current || !gameStartedRef.current) return;
@@ -100,25 +100,15 @@ export default function TempleRunGame() {
     ]);
   }, []);
 
-  const startGame = useCallback(() => {
-    setGameStarted(true);
-    setLane(1);
-    setObstacles([]);
-    setPlayerState('run');
-    setScore(0);
-    setSpeed(INITIAL_SPEED);
-    setGameOver(false);
-    overlayOpacity.value = 0;
-    playerY.value = PLAYER_Y;
-    playerScale.value = 1;
-    playerTranslateX.value = LANE_WIDTH / 2 - PLAYER_WIDTH / 2 + LANE_WIDTH;
-    isJumpingRef.current = false;
-    jumpVelocityRef.current = 0;
-
-    spawnTimerRef.current = setInterval(spawnObstacle, 1500);
-
-    gameLoopRef.current = requestAnimationFrame(gameLoopFn);
-  }, [spawnObstacle]);
+  const endGame = useCallback(() => {
+    setGameOver(true);
+    gameStartedRef.current = false;
+    if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
+    if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
+    if (scoreRef.current > bestScoreRef.current) {
+      setBestScore(scoreRef.current);
+    }
+  }, []);
 
   const gameLoopFn = useCallback(() => {
     if (gameOverRef.current) return;
@@ -190,17 +180,27 @@ export default function TempleRunGame() {
     }
 
     gameLoopRef.current = requestAnimationFrame(gameLoopFn);
-  }, []);
+  }, [endGame, playerY]);
 
-  const endGame = useCallback(() => {
-    setGameOver(true);
-    gameStartedRef.current = false;
-    if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
-    if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
-    if (scoreRef.current > bestScoreRef.current) {
-      setBestScore(scoreRef.current);
-    }
-  }, []);
+  const startGame = useCallback(() => {
+    setGameStarted(true);
+    setLane(1);
+    setObstacles([]);
+    setPlayerState('run');
+    setScore(0);
+    setSpeed(INITIAL_SPEED);
+    setGameOver(false);
+    overlayOpacity.value = 0;
+    playerY.value = PLAYER_Y;
+    playerScale.value = 1;
+    playerTranslateX.value = LANE_WIDTH / 2 - PLAYER_WIDTH / 2 + LANE_WIDTH;
+    isJumpingRef.current = false;
+    jumpVelocityRef.current = 0;
+
+    spawnTimerRef.current = setInterval(spawnObstacle, 1500);
+
+    gameLoopRef.current = requestAnimationFrame(gameLoopFn);
+  }, [gameLoopFn, overlayOpacity, playerScale, playerTranslateX, playerY, spawnObstacle]);
 
   const jump = useCallback(() => {
     if (!gameStartedRef.current || gameOverRef.current) return;
@@ -209,7 +209,7 @@ export default function TempleRunGame() {
     isJumpingRef.current = true;
     jumpVelocityRef.current = -12;
     playerScale.value = withSpring(0.8, { damping: 10 });
-  }, []);
+  }, [playerScale]);
 
   const slide = useCallback(() => {
     if (!gameStartedRef.current || gameOverRef.current) return;
@@ -222,7 +222,7 @@ export default function TempleRunGame() {
         playerScale.value = withSpring(1, { damping: 10 });
       }
     }, 600);
-  }, []);
+  }, [playerScale]);
 
   const panResponder = useRef(
     PanResponder.create({

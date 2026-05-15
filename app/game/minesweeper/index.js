@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
-  Alert,
   Dimensions,
   Modal,
   ScrollView,
@@ -11,12 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
@@ -83,16 +76,6 @@ export default function MineSweeper() {
   startedRef.current = started;
   const [showHelp, setShowHelp] = useState(false);
 
-  useEffect(() => {
-    startNewGame();
-  }, [modeIndex]);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
-
   const startNewGame = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     const m = MODES[modeIndex];
@@ -105,6 +88,16 @@ export default function MineSweeper() {
     setTimer(0);
     timerRef.current = null;
   }, [modeIndex]);
+
+  useEffect(() => {
+    startNewGame();
+  }, [startNewGame]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const startTimer = useCallback(() => {
     if (timerRef.current) return;
@@ -200,8 +193,6 @@ export default function MineSweeper() {
 
   const wid = Math.min((width - 32) / mode.cols, 40);
   const fontSize = wid * 0.5;
-  const isTablet = width >= 768;
-  const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
   const MIN_BTN = width >= 768 ? 64 : 48;
 
   return (

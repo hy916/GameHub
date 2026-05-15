@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
@@ -70,8 +70,7 @@ export default function DrawGuessGame() {
 
   const {
     status: onlineStatus, myColor, opponentLeft,
-    restartOffered: oppRestart, restartSent,
-    joinGame, sendMsg, leaveGame, offerRestart, acceptRestart,
+    joinGame, sendMsg, leaveGame,
   } = useOnline();
 
   // 获取一个词语
@@ -244,7 +243,12 @@ export default function DrawGuessGame() {
   };
 
   // 对手离开
-  useEffect(() => { if (phase === 'online_playing' && opponentLeft) { alert('对手离开'); setPhase('menu'); } }, [opponentLeft]);
+  useEffect(() => {
+    if (phase === 'online_playing' && opponentLeft) {
+      alert('对手离开');
+      setPhase('menu');
+    }
+  }, [opponentLeft, phase]);
 
   const restart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

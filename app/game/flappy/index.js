@@ -1,5 +1,7 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Modal,
@@ -8,29 +10,37 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import * as Haptics from 'expo-haptics';
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withSpring,
   withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const BTN = width >= 768 ? 72 : 56;
 const BIRD_SIZE = Math.floor(30 * scale);
 const BIRD_X = width * 0.25;
+const BIRD_CRUISE_X = Math.floor(6 * scale);
 const GRAVITY = 0.5;
 const FLAP_VELOCITY = -8;
 const PIPE_WIDTH = Math.floor(60 * scale);
-const PIPE_GAP = Math.floor(150 * scale);
-const PIPE_SPEED = 3;
+const BASE_GAP_MIN = Math.floor(200 * scale);
+const BASE_GAP_MAX = Math.floor(300 * scale);
+const BASE_SPEED = 140; // 像素/秒 — 初始管道速度
+const SPEED_PER_POINT = 6; // 每得 1 分加速 6px/s
+const MAX_SPEED = 380; // 速度上限
 const PIPE_SPAWN_INTERVAL = 2000;
-const GROUND_HEIGHT = Math.floor(80 * scale);
+const GROUND_HEIGHT = Math.floor(150 * scale);
+const PIPE_IMAGE_HEIGHT = Math.floor(PIPE_WIDTH * 5.4);
+
+const TOP_PIPE_IMAGE = require("../../../assets/images/flappy/top-pipe.png");
+const BOTTOM_PIPE_IMAGE = require("../../../assets/images/flappy/bottom-pipe.png");
+const BACKGROUND_IMAGE = require("../../../assets/images/flappy/background.jpg");
 
 export default function FlappyGame() {
   const [birdY, setBirdY] = useState(height / 2);
@@ -59,25 +69,53 @@ export default function FlappyGame() {
 
   const gameLoopRef = useRef(null);
   const spawnTimerRef = useRef(null);
+  const birdCruise = useSharedValue(0);
   const birdRotation = useSharedValue(0);
   const overlayOpacity = useSharedValue(0);
   const scoreScale = useSharedValue(1);
+  const wingFlap = useSharedValue(0);
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver]);
+  }, [gameOver, overlayOpacity]);
+
+  useEffect(() => {
+    if (gameStarted && !gameOver) {
+      birdCruise.value = withRepeat(withTiming(1, { duration: 520 }), -1, true);
+      wingFlap.value = withRepeat(withTiming(1, { duration: 130 }), -1, true);
+      return;
+    }
+
+    birdCruise.value = withTiming(0, { duration: 180 });
+    wingFlap.value = withTiming(0, { duration: 120 });
+  }, [birdCruise, gameOver, gameStarted, wingFlap]);
 
   const spawnPipe = useCallback(() => {
-    const minY = GROUND_HEIGHT + PIPE_GAP / 2;
-    const maxY = height - GROUND_HEIGHT - PIPE_GAP / 2;
+    const gap =
+      BASE_GAP_MIN + Math.random() * (BASE_GAP_MAX - BASE_GAP_MIN);
+    const minY = GROUND_HEIGHT + gap / 2;
+    const maxY = height - GROUND_HEIGHT - gap / 2;
     const gapCenterY = minY + Math.random() * (maxY - minY);
     const newPipe = {
       id: Date.now(),
       x: width + PIPE_WIDTH,
       gapCenterY,
+      gap,
       passed: false,
     };
-    setPipes(p => [...p, newPipe]);
+    setPipes((p) => [...p, newPipe]);
+  }, []);
+
+  const endGame = useCallback(() => {
+    setGameOver(true);
+    if (spawnTimerRef.current) {
+      clearInterval(spawnTimerRef.current);
+      spawnTimerRef.current = null;
+    }
+    if (gameLoopRef.current) {
+      cancelAnimationFrame(gameLoopRef.current);
+      gameLoopRef.current = null;
+    }
   }, []);
 
   const flap = useCallback(() => {
@@ -92,12 +130,17 @@ export default function FlappyGame() {
     setTimeout(() => {
       birdRotation.value = withSpring(0, { damping: 8 });
     }, 200);
-  }, [spawnPipe]);
+  }, [spawnPipe, birdRotation]);
 
   useEffect(() => {
     if (!gameStarted || gameOver) return;
 
-    const loop = () => {
+    let lastTime = performance.now();
+
+    const loop = (now) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05); // 时间增量，上限 50ms
+      lastTime = now;
+
       const vel = birdVelRef.current;
       const y = birdYRef.current;
 
@@ -122,6 +165,13 @@ export default function FlappyGame() {
       setBirdVel(newVel);
       setBirdY(newY);
 
+      // Progressive speed
+      const speed = Math.min(
+        BASE_SPEED + scoreRef.current * SPEED_PER_POINT,
+        MAX_SPEED,
+      );
+      const moveAmount = speed * dt;
+
       // Check pipe collisions
       const curPipes = pipesRef.current;
       const birdLeft = BIRD_X - BIRD_SIZE / 2;
@@ -134,8 +184,9 @@ export default function FlappyGame() {
         const pipeRight = pipe.x + PIPE_WIDTH / 2;
 
         if (birdRight > pipeLeft && birdLeft < pipeRight) {
-          const topPipeBottom = pipe.gapCenterY - PIPE_GAP / 2;
-          const bottomPipeTop = pipe.gapCenterY + PIPE_GAP / 2;
+          const gap = pipe.gap || BASE_GAP_MIN;
+          const topPipeBottom = pipe.gapCenterY - gap / 2;
+          const bottomPipeTop = pipe.gapCenterY + gap / 2;
 
           if (birdTop < topPipeBottom || birdBottom > bottomPipeTop) {
             endGame();
@@ -159,8 +210,8 @@ export default function FlappyGame() {
 
       // Move pipes
       const movedPipes = curPipes
-        .map(p => ({ ...p, x: p.x - PIPE_SPEED }))
-        .filter(p => p.x > -PIPE_WIDTH);
+        .map((p) => ({ ...p, x: p.x - moveAmount }))
+        .filter((p) => p.x > -PIPE_WIDTH);
       setPipes(movedPipes);
 
       gameLoopRef.current = requestAnimationFrame(loop);
@@ -170,19 +221,7 @@ export default function FlappyGame() {
     return () => {
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     };
-  }, [gameStarted, gameOver]);
-
-  const endGame = useCallback(() => {
-    setGameOver(true);
-    if (spawnTimerRef.current) {
-      clearInterval(spawnTimerRef.current);
-      spawnTimerRef.current = null;
-    }
-    if (gameLoopRef.current) {
-      cancelAnimationFrame(gameLoopRef.current);
-      gameLoopRef.current = null;
-    }
-  }, []);
+  }, [gameStarted, gameOver, endGame, scoreScale]);
 
   const restartGame = useCallback(() => {
     if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
@@ -193,32 +232,63 @@ export default function FlappyGame() {
     setScore(0);
     setGameOver(false);
     setGameStarted(false);
+    birdCruise.value = 0;
     overlayOpacity.value = 0;
     birdRotation.value = 0;
     scoreScale.value = 1;
-  }, []);
+    wingFlap.value = 0;
+  }, [birdCruise, birdRotation, overlayOpacity, scoreScale, wingFlap]);
 
   const birdAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${birdRotation.value}deg` }],
+    transform: [
+      { translateX: birdCruise.value * BIRD_CRUISE_X },
+      { rotate: `${birdRotation.value}deg` },
+    ],
   }));
 
   const scoreAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scoreScale.value }],
   }));
 
+  const wingAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -wingFlap.value * 2 },
+      { rotate: `${-16 + wingFlap.value * 32}deg` },
+      { scaleY: 0.85 + wingFlap.value * 0.25 },
+    ],
+  }));
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
+        >
           <Text style={styles.backText}>← 返回</Text>
         </TouchableOpacity>
         <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
           {score}
         </Animated.Text>
-        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+        <TouchableOpacity
+          style={s.helpBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowHelp(true);
+          }}
+        >
           <Text style={s.helpBtnText}>?</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+        <TouchableOpacity
+          style={styles.restartBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            restartGame();
+          }}
+        >
           <Text style={styles.restartText}>↻</Text>
         </TouchableOpacity>
       </View>
@@ -226,42 +296,72 @@ export default function FlappyGame() {
       <TouchableOpacity
         style={styles.gameArea}
         activeOpacity={1}
-        onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); flap(); }}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          flap();
+        }}
       >
-        {/* Sky gradient-like background */}
-        <View style={styles.sky} />
+        <Image
+          source={BACKGROUND_IMAGE}
+          style={styles.backgroundImage}
+          contentFit="cover"
+        />
 
-        {/* Pipes */}
-        {pipes.map(pipe => (
-          <View key={pipe.id}>
-            {/* Top pipe */}
-            <View
-              style={[
-                styles.pipe,
-                styles.pipeTop,
-                {
-                  left: pipe.x - PIPE_WIDTH / 2,
-                  height: pipe.gapCenterY - PIPE_GAP / 2,
-                },
-              ]}
-            />
-            {/* Bottom pipe */}
-            <View
-              style={[
-                styles.pipe,
-                styles.pipeBottom,
-                {
-                  left: pipe.x - PIPE_WIDTH / 2,
-                  top: pipe.gapCenterY + PIPE_GAP / 2,
-                  height: height - GROUND_HEIGHT - (pipe.gapCenterY + PIPE_GAP / 2),
-                },
-              ]}
-            />
-          </View>
-        ))}
+        {pipes.map((pipe) => {
+          const gap = pipe.gap || BASE_GAP_MIN;
+          const topPipeHeight = pipe.gapCenterY - gap / 2;
+          const bottomPipeTop = pipe.gapCenterY + gap / 2;
+          const bottomPipeHeight = height - GROUND_HEIGHT - bottomPipeTop;
+          const pipeLeft = pipe.x - PIPE_WIDTH / 2;
 
-        {/* Ground */}
-        <View style={styles.ground} />
+          return (
+            <View key={pipe.id}>
+              <View
+                style={[
+                  styles.pipeFrame,
+                  styles.pipeTop,
+                  {
+                    left: pipeLeft,
+                    height: topPipeHeight,
+                  },
+                ]}
+              >
+                <Image
+                  source={TOP_PIPE_IMAGE}
+                  style={[
+                    styles.pipeImage,
+                    styles.topPipeImage,
+                    { height: Math.max(topPipeHeight, PIPE_IMAGE_HEIGHT) },
+                  ]}
+                  contentFit="fill"
+                />
+              </View>
+              <View
+                style={[
+                  styles.pipeFrame,
+                  styles.pipeBottom,
+                  {
+                    left: pipeLeft,
+                    top: bottomPipeTop,
+                    height: bottomPipeHeight,
+                  },
+                ]}
+              >
+                <Image
+                  source={BOTTOM_PIPE_IMAGE}
+                  style={[
+                    styles.pipeImage,
+                    styles.bottomPipeImage,
+                    { height: Math.max(bottomPipeHeight, PIPE_IMAGE_HEIGHT) },
+                  ]}
+                  contentFit="fill"
+                />
+              </View>
+            </View>
+          );
+        })}
+
+        <View style={styles.groundHitbox} />
 
         {/* Bird */}
         <Animated.View
@@ -273,7 +373,7 @@ export default function FlappyGame() {
         >
           <View style={styles.birdEye} />
           <View style={styles.birdBeak} />
-          <View style={styles.birdWing} />
+          <Animated.View style={[styles.birdWing, wingAnimStyle]} />
         </Animated.View>
 
         {!gameStarted && !gameOver && (
@@ -292,12 +392,21 @@ export default function FlappyGame() {
             {bestScore > 0 && (
               <Text style={styles.bestScoreText}>最高分：{bestScore}</Text>
             )}
-            <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+            <TouchableOpacity
+              style={styles.overlayBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                restartGame();
+              }}
+            >
               <Text style={styles.overlayBtnText}>再来一局</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.overlayBackBtn}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
             >
               <Text style={styles.overlayBackText}>返回首页</Text>
             </TouchableOpacity>
@@ -309,9 +418,14 @@ export default function FlappyGame() {
           <View style={s.helpCard}>
             <ScrollView style={{ maxHeight: height * 0.6 }}>
               <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>点击屏幕让小鸟飞起，避开上下管道。每安全穿过一根管道得一分。碰到管道、天花板或地面游戏结束。保持节奏，挑战你的最高分！</Text>
+              <Text style={s.helpText}>
+                点击屏幕让小鸟飞起，避开上下管道。每安全穿过一根管道得一分。碰到管道、天花板或地面游戏结束。保持节奏，挑战你的最高分！
+              </Text>
             </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
+            <TouchableOpacity
+              style={s.helpCloseBtn}
+              onPress={() => setShowHelp(false)}
+            >
               <Text style={s.helpCloseText}>知道了</Text>
             </TouchableOpacity>
           </View>
@@ -322,87 +436,119 @@ export default function FlappyGame() {
 }
 
 const s = StyleSheet.create({
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  helpBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#ddd",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
+  helpOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  helpCard: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 24,
+    marginHorizontal: 24,
+    maxHeight: height * 0.7,
+  },
+  helpTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
+  helpCloseBtn: {
+    marginTop: 16,
+    backgroundColor: "#42a5f5",
+    borderRadius: 20,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
+  container: { flex: 1, backgroundColor: "#fdf6e3" },
   topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 16,
     marginTop: 10,
   },
   backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  scoreText: { fontSize: 28, fontWeight: 'bold', color: '#ff4578' },
+  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
+  scoreText: { fontSize: 28, fontWeight: "bold", color: "#ff4578" },
   restartBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#42a5f5',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#42a5f5",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  gameArea: { flex: 1 },
-  sky: {
+  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  gameArea: { flex: 1, overflow: "hidden" },
+  backgroundImage: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#87CEEB',
-    height: height - GROUND_HEIGHT,
+    width: "100%",
+    height: "100%",
   },
-  pipe: {
-    position: 'absolute',
+  pipeFrame: {
+    position: "absolute",
     width: PIPE_WIDTH,
-    backgroundColor: '#2ecc71',
-    borderWidth: 2,
-    borderColor: '#27ae60',
+    overflow: "hidden",
   },
-  pipeTop: { borderBottomWidth: 0 },
-  pipeBottom: { borderTopWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  ground: {
-    position: 'absolute',
+  pipeTop: { top: 0 },
+  pipeBottom: {},
+  pipeImage: {
+    position: "absolute",
+    left: 0,
+    width: PIPE_WIDTH,
+  },
+  topPipeImage: { bottom: 0 },
+  bottomPipeImage: { top: 0 },
+  groundHitbox: {
+    position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     height: GROUND_HEIGHT,
-    backgroundColor: '#deb472',
-    borderTopWidth: 3,
-    borderTopColor: '#c49a3c',
   },
   bird: {
-    position: 'absolute',
+    position: "absolute",
     width: BIRD_SIZE,
     height: BIRD_SIZE,
-    backgroundColor: '#f1c40f',
+    backgroundColor: "#f1c40f",
     borderRadius: BIRD_SIZE / 2,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 10,
     borderWidth: 2,
-    borderColor: '#f39c12',
+    borderColor: "#f39c12",
   },
   birdEye: {
-    position: 'absolute',
+    position: "absolute",
     right: 8,
     top: 7,
     width: 7,
     height: 7,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 4,
     borderWidth: 1.5,
-    borderColor: '#333',
+    borderColor: "#333",
   },
   birdBeak: {
-    position: 'absolute',
+    position: "absolute",
     right: -4,
     top: 12,
     width: 0,
@@ -410,60 +556,75 @@ const styles = StyleSheet.create({
     borderTopWidth: 4,
     borderBottomWidth: 4,
     borderLeftWidth: 6,
-    borderTopColor: 'transparent',
-    borderBottomColor: 'transparent',
-    borderLeftColor: '#e74c3c',
+    borderTopColor: "transparent",
+    borderBottomColor: "transparent",
+    borderLeftColor: "#e74c3c",
   },
   birdWing: {
-    position: 'absolute',
+    position: "absolute",
     left: 4,
     top: 10,
     width: 12,
     height: 8,
-    backgroundColor: '#f39c12',
+    backgroundColor: "#f39c12",
     borderRadius: 4,
   },
   startHint: {
-    position: 'absolute',
-    top: '40%',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    position: "absolute",
+    top: "40%",
+    alignSelf: "center",
+    backgroundColor: "rgba(0,0,0,0.4)",
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 16,
   },
-  startHintText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  startHintText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 100,
   },
   overlayCard: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 24,
     padding: 36,
-    alignItems: 'center',
+    alignItems: "center",
     minWidth: 260,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
     elevation: 10,
   },
   overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  overlayScore: { fontSize: 18, color: '#ff4578', fontWeight: '600', marginBottom: 8 },
-  bestScoreText: { fontSize: 14, color: '#42a5f5', fontWeight: '600', marginBottom: 16 },
+  overlayTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#333",
+    marginBottom: 8,
+  },
+  overlayScore: {
+    fontSize: 18,
+    color: "#ff4578",
+    fontWeight: "600",
+    marginBottom: 8,
+  },
+  bestScoreText: {
+    fontSize: 14,
+    color: "#42a5f5",
+    fontWeight: "600",
+    marginBottom: 16,
+  },
   overlayBtn: {
-    backgroundColor: '#42a5f5',
+    backgroundColor: "#42a5f5",
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 24,
     marginBottom: 10,
   },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
+  overlayBackText: { color: "#888", fontSize: 14 },
 });

@@ -21,7 +21,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const BTN = width >= 768 ? 72 : 56;
 const GROUND_Y = height * 0.7;
 const PLAYER_X = 80;
 const PLAYER_WIDTH = Math.floor(40 * scale);
@@ -69,11 +68,10 @@ export default function RunnerGame() {
   const gameLoopRef = useRef(null);
   const spawnTimerRef = useRef(null);
   const overlayOpacity = useSharedValue(0);
-  const lastTapRef = useRef(0);
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver]);
+  }, [gameOver, overlayOpacity]);
 
   const spawnObstacle = useCallback(() => {
     if (gameOverRef.current || !gameStartedRef.current) return;
@@ -106,25 +104,17 @@ export default function RunnerGame() {
       playerScale.value = withSpring(0.75, { damping: 10 });
       playerRotation.value = withSpring(-30, { damping: 15 });
     }
+  }, [playerRotation, playerScale]);
+
+  const endGame = useCallback(() => {
+    setGameOver(true);
+    gameStartedRef.current = false;
+    if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
+    if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
+    if (scoreRef.current > bestScoreRef.current) {
+      setBestScore(scoreRef.current);
+    }
   }, []);
-
-  const startGame = useCallback(() => {
-    setGameStarted(true);
-    setObstacles([]);
-    setScore(0);
-    setSpeed(INITIAL_SPEED);
-    setGameOver(false);
-    setJumpCount(0);
-    overlayOpacity.value = 0;
-    playerY.value = GROUND_Y - PLAYER_HEIGHT;
-    playerScale.value = 1;
-    playerRotation.value = 0;
-    playerYRef.current = GROUND_Y - PLAYER_HEIGHT;
-    playerVyRef.current = 0;
-
-    spawnTimerRef.current = setInterval(spawnObstacle, 1500);
-    gameLoopRef.current = requestAnimationFrame(gameLoopFn);
-  }, [spawnObstacle]);
 
   const gameLoopFn = useCallback(() => {
     if (gameOverRef.current) return;
@@ -193,17 +183,25 @@ export default function RunnerGame() {
     }
 
     gameLoopRef.current = requestAnimationFrame(gameLoopFn);
-  }, []);
+  }, [endGame, playerRotation, playerScale, playerY]);
 
-  const endGame = useCallback(() => {
-    setGameOver(true);
-    gameStartedRef.current = false;
-    if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
-    if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
-    if (scoreRef.current > bestScoreRef.current) {
-      setBestScore(scoreRef.current);
-    }
-  }, []);
+  const startGame = useCallback(() => {
+    setGameStarted(true);
+    setObstacles([]);
+    setScore(0);
+    setSpeed(INITIAL_SPEED);
+    setGameOver(false);
+    setJumpCount(0);
+    overlayOpacity.value = 0;
+    playerY.value = GROUND_Y - PLAYER_HEIGHT;
+    playerScale.value = 1;
+    playerRotation.value = 0;
+    playerYRef.current = GROUND_Y - PLAYER_HEIGHT;
+    playerVyRef.current = 0;
+
+    spawnTimerRef.current = setInterval(spawnObstacle, 1500);
+    gameLoopRef.current = requestAnimationFrame(gameLoopFn);
+  }, [gameLoopFn, overlayOpacity, playerRotation, playerScale, playerY, spawnObstacle]);
 
   const restartGame = useCallback(() => {
     if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);

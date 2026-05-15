@@ -46,7 +46,6 @@ function randomPipe() {
 
 // DFS 寻找从起点到终点的随机路径
 function dfsPath(startPos, endPos, size) {
-  const startKey = `${startPos[0]},${startPos[1]}`;
   const endKey = `${endPos[0]},${endPos[1]}`;
   const parent = new Map();
   const visited = new Set();

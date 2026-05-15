@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Dimensions,
   Modal,
   ScrollView,
@@ -10,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Audio } from 'expo-av';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -17,12 +19,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useOnline } from '../../../contexts/OnlineContext';
 
 const { width, height } = Dimensions.get('window');
-const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const CELL = Math.floor((width - 60) / 3);
 const MARK_SIZE = CELL * 0.55;
+
+const MODE = { LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
 
 function createBoard() {
   return Array(3).fill(null).map(() => Array(3).fill(null));
@@ -119,7 +122,7 @@ function Mark({ player, index, animate }) {
 }
 
 export default function TicTacToeGame() {
-  const [mode, setMode] = useState(null); // 'ai' | 'local' | null
+  const [gameMode, setGameMode] = useState(null); // null = select, MODE values
   const [board, setBoard] = useState(createBoard);
   const [turn, setTurn] = useState('X');
   const [winner, setWinner] = useState(null);
@@ -127,31 +130,109 @@ export default function TicTacToeGame() {
   const [lastMove, setLastMove] = useState(null);
   const aiThinking = useRef(false);
   const [showHelp, setShowHelp] = useState(false);
+  const clickSoundRef = useRef(null);
+
+  useEffect(() => {
+    const loadSound = async () => {
+      try {
+        const { sound } = await Audio.Sound.createAsync(
+          require('../../../assets/audio/jinziqi.mp3'),
+        );
+        clickSoundRef.current = sound;
+      } catch (e) {
+        // ignore audio loading errors
+      }
+    };
+    loadSound();
+    return () => {
+      if (clickSoundRef.current) clickSoundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const {
+    status: onlineStatus,
+    myColor,
+    opponentLeft,
+    restartOffered: oppRestart,
+    restartSent,
+    joinGame,
+    sendMsg,
+    leaveGame,
+    offerRestart,
+    acceptRestart,
+  } = useOnline();
+
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  const turnRef = useRef(turn);
+  turnRef.current = turn;
+  const winnerRef = useRef(winner);
+  winnerRef.current = winner;
+  const gameModeRef = useRef(gameMode);
+  gameModeRef.current = gameMode;
+
+  const isMyOnlineTurn =
+    gameMode === MODE.ONLINE &&
+    onlineStatus === 'playing' &&
+    ((myColor === 'white' && turn === 'X') || (myColor === 'black' && turn === 'O'));
+
+  const restart = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setBoard(createBoard());
+    setTurn('X');
+    setWinner(null);
+    setWinLine(null);
+    setLastMove(null);
+    aiThinking.current = false;
+  }, []);
+
+  // Opponent left
+  useEffect(() => {
+    if (gameMode === MODE.ONLINE && opponentLeft) {
+      alert('对手已离开');
+      restart();
+      setGameMode(null);
+    }
+  }, [gameMode, opponentLeft, restart]);
 
   const makeMove = useCallback((r, c) => {
-    if (winner || board[r][c] || aiThinking.current) return;
+    if (winnerRef.current || boardRef.current[r][c] || aiThinking.current) return;
+    if (gameModeRef.current === MODE.ONLINE && !isMyOnlineTurn) return;
+    if (gameModeRef.current === MODE.AI && turnRef.current !== 'X') return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const nb = board.map(row => [...row]);
-    nb[r][c] = turn;
+    clickSoundRef.current?.replayAsync();
+    const nb = boardRef.current.map(row => [...row]);
+    nb[r][c] = turnRef.current;
     setBoard(nb);
     setLastMove([r, c]);
 
-    const wl = checkWin(nb, turn);
+    const wl = checkWin(nb, turnRef.current);
     if (wl) {
-      setWinner(turn);
+      setWinner(turnRef.current);
       setWinLine(wl);
+      if (gameModeRef.current === MODE.ONLINE) {
+        sendMsg({ type: 'move', row: r, col: c, win: true });
+      }
       return;
     }
     if (isBoardFull(nb)) {
       setWinner('draw');
+      if (gameModeRef.current === MODE.ONLINE) {
+        sendMsg({ type: 'move', row: r, col: c, win: true });
+      }
       return;
     }
 
-    const next = turn === 'X' ? 'O' : 'X';
+    const next = turnRef.current === 'X' ? 'O' : 'X';
     setTurn(next);
 
+    // Online: send move
+    if (gameModeRef.current === MODE.ONLINE) {
+      sendMsg({ type: 'move', row: r, col: c, win: false });
+    }
+
     // AI move
-    if (mode === 'ai' && next === 'O') {
+    if (gameModeRef.current === MODE.AI && next === 'O') {
       aiThinking.current = true;
       setTimeout(() => {
         const aiBoard = nb.map(row => [...row]);
@@ -171,21 +252,56 @@ export default function TicTacToeGame() {
         aiThinking.current = false;
       }, 300);
     }
-  }, [board, turn, winner, mode]);
+  }, [isMyOnlineTurn, sendMsg]);
 
-  const restart = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setBoard(createBoard());
-    setTurn('X');
-    setWinner(null);
-    setWinLine(null);
-    setLastMove(null);
-    aiThinking.current = false;
-  };
+  const enterOnline = useCallback(() => {
+    if (onlineStatus === 'idle') { alert('请先在游戏列表右上角连接联机服务器'); return; }
+    if (onlineStatus === 'playing') { alert('当前已有对局进行中'); return; }
+    setGameMode(MODE.ONLINE);
+    joinGame('tictactoe', {
+      onMove: (data) => {
+        const curBoard = boardRef.current.map(row => [...row]);
+        curBoard[data.row][data.col] = turnRef.current === 'X' ? 'O' : 'X';
+        setBoard(curBoard);
+        setLastMove([data.row, data.col]);
+        const wl = checkWin(curBoard, curBoard[data.row][data.col]);
+        if (wl) {
+          setWinner(curBoard[data.row][data.col]);
+          setWinLine(wl);
+        } else if (isBoardFull(curBoard)) {
+          setWinner('draw');
+        } else {
+          setTurn(turnRef.current === 'X' ? 'O' : 'X');
+        }
+      },
+      onGameStart: () => restart(),
+      onGameOver: (data) => {
+        setWinner(data.winner === 'white' ? 'X' : 'O');
+      },
+    });
+  }, [onlineStatus, joinGame, restart]);
+
+  const cancelMatch = useCallback(() => {
+    leaveGame();
+    setGameMode(null);
+  }, [leaveGame]);
+
+  const handleBack = useCallback(() => {
+    if (gameMode === MODE.ONLINE) leaveGame();
+    setGameMode(null);
+    restart();
+  }, [gameMode, leaveGame, restart]);
+
+  const handleOnlineRestart = useCallback(() => {
+    if (gameMode !== MODE.ONLINE) return;
+    if (oppRestart) { acceptRestart(); restart(); }
+    else if (!restartSent) offerRestart();
+  }, [gameMode, oppRestart, restartSent, acceptRestart, offerRestart, restart]);
 
   const isWinCell = (r, c) => winLine && winLine.some(([wr, wc]) => wr === r && wc === c);
 
-  if (!mode) {
+  // Mode selection
+  if (!gameMode) {
     return (
       <SafeAreaView style={st.container} edges={['top']}>
         <View style={st.topBar}>
@@ -196,13 +312,39 @@ export default function TicTacToeGame() {
           <View style={{ width: 36 }} />
         </View>
         <View style={st.menu}>
-          <TouchableOpacity style={st.menuBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMode('local'); }}>
+          <TouchableOpacity style={st.menuBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); setGameMode(MODE.LOCAL); }}>
             <Text style={st.menuEmoji}>👥</Text>
             <Text style={st.menuLabel}>双人对战</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={st.menuBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMode('ai'); }}>
+          <TouchableOpacity style={st.menuBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); setGameMode(MODE.AI); }}>
             <Text style={st.menuEmoji}>🤖</Text>
             <Text style={st.menuLabel}>人机对战</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={st.menuBtn} onPress={enterOnline}>
+            <Text style={st.menuEmoji}>🌐</Text>
+            <Text style={st.menuLabel}>联机对战</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Online connecting screen
+  if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
+    return (
+      <SafeAreaView style={st.container} edges={['top']}>
+        <View style={st.topBar}>
+          <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); leaveGame(); setGameMode(null); }}>
+            <Text style={st.backText}>← 返回</Text>
+          </TouchableOpacity>
+          <Text style={st.title}>井字棋</Text>
+          <View style={{ width: 50 }} />
+        </View>
+        <View style={st.waitWrap}>
+          <ActivityIndicator size="large" color="#42a5f5" />
+          <Text style={st.waitText}>正在匹配对手...</Text>
+          <TouchableOpacity style={st.cancelBtn} onPress={cancelMatch}>
+            <Text style={st.cancelBtnText}>取消匹配</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -212,16 +354,23 @@ export default function TicTacToeGame() {
   return (
     <SafeAreaView style={st.container} edges={['top']}>
       <View style={st.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMode(null); restart(); }}>
+        <TouchableOpacity onPress={handleBack}>
           <Text style={st.backText}>← 返回</Text>
         </TouchableOpacity>
         <Text style={st.title}>井字棋</Text>
-        <TouchableOpacity style={st.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={st.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={st.restartBtn} onPress={restart}>
-          <Text style={st.restartText}>↻</Text>
-        </TouchableOpacity>
+        <View style={st.topActions}>
+          <TouchableOpacity style={st.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+            <Text style={st.helpBtnText}>?</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[st.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
+            onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+          >
+            <Text style={st.restartText}>
+              {gameMode === MODE.ONLINE ? (oppRestart ? '✓' : restartSent ? '⏳' : '↻') : '↻'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={st.status}>
@@ -231,9 +380,17 @@ export default function TicTacToeGame() {
           </Text>
         ) : (
           <Text style={st.turnText}>
-            当前：{turn === 'X' ? '❌ X' : '⭕ O'}
-            {mode === 'ai' && turn === 'O' ? '（AI 思考中...）' : ''}
+            {gameMode === MODE.ONLINE
+              ? (isMyOnlineTurn ? '轮到你' : '等待对手') + `（你执${myColor === 'white' ? '❌' : '⭕'}）`
+              : gameMode === MODE.AI && turn === 'O'
+                ? 'AI 思考中...'
+                : `当前：${turn === 'X' ? '❌ X' : '⭕ O'}`}
           </Text>
+        )}
+        {gameMode === MODE.ONLINE && !winner && oppRestart && (
+          <TouchableOpacity style={st.acceptBtn} onPress={handleOnlineRestart}>
+            <Text style={st.acceptBtnText}>同意再来一局</Text>
+          </TouchableOpacity>
         )}
       </View>
 
@@ -275,10 +432,24 @@ export default function TicTacToeGame() {
             <Text style={st.overlayTitle}>
               {winner === 'draw' ? '平局！' : `${winner} 获胜！`}
             </Text>
-            <TouchableOpacity style={st.overlayBtn} onPress={restart}>
-              <Text style={st.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={st.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+            {gameMode === MODE.ONLINE ? (
+              oppRestart ? (
+                <TouchableOpacity style={st.overlayBtn} onPress={handleOnlineRestart}>
+                  <Text style={st.overlayBtnText}>同意再来一局</Text>
+                </TouchableOpacity>
+              ) : restartSent ? (
+                <Text style={st.waitingText}>等待对手同意...</Text>
+              ) : (
+                <TouchableOpacity style={st.overlayBtn} onPress={handleOnlineRestart}>
+                  <Text style={st.overlayBtnText}>再来一局</Text>
+                </TouchableOpacity>
+              )
+            ) : (
+              <TouchableOpacity style={st.overlayBtn} onPress={restart}>
+                <Text style={st.overlayBtnText}>再来一局</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={st.overlayBackBtn} onPress={handleBack}>
               <Text style={st.overlayBackText}>返回首页</Text>
             </TouchableOpacity>
           </View>
@@ -308,6 +479,7 @@ const st = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 16, marginTop: 10,
   },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
   title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
   restartBtn: {
@@ -315,9 +487,15 @@ const st = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  status: { alignItems: 'center', paddingVertical: 10 },
+  status: { alignItems: 'center', paddingVertical: 10, gap: 4 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
   turnText: { fontSize: 16, fontWeight: '600', color: '#555' },
+  acceptBtn: {
+    backgroundColor: '#ff4578', paddingHorizontal: 16, paddingVertical: 6,
+    borderRadius: 14,
+  },
+  acceptBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  waitingText: { fontSize: 14, color: '#888', marginBottom: 16 },
   menu: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 24 },
   menuBtn: {
     backgroundColor: '#fff', paddingVertical: 24, paddingHorizontal: 48,
@@ -367,4 +545,8 @@ const st = StyleSheet.create({
   helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
   helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
   helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  waitWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 },
+  waitText: { fontSize: 18, color: '#666', fontWeight: '600' },
+  cancelBtn: { marginTop: 16, backgroundColor: '#e0e0e0', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 20 },
+  cancelBtnText: { color: '#666', fontSize: 15, fontWeight: '600' },
 });

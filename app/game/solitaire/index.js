@@ -14,15 +14,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const MIN_TOUCH = width >= 768 ? 64 : 48;
-// Card dimensions: large for visibility, icon text stays fixed size
-// Cards wider than 7-across so horizontal scroll kicks in
-const CARD_W = Math.max(Math.floor((width - 64) / 7), 68);
-const CARD_H = CARD_W * 1.45;
-const GAP = 4;
+
+// Card dimensions: match Spider Solitaire exactly
+const MIN_TOUCH = 52;
+const cardGap = 2;
+const COLS = 10;
+const availW = Math.min(width - 16, isTablet ? 900 : width - 8);
+const CARD_W = Math.max(Math.floor((availW - cardGap * (COLS - 1)) / COLS), MIN_TOUCH);
+const CARD_H = Math.floor(CARD_W * 1.42);
+const GAP = cardGap;
 const OVERLAP_FACE = Math.floor(CARD_H * 0.22);
-const OVERLAP_BACK = Math.floor(CARD_H * 0.12);
+const OVERLAP_BACK = Math.floor(CARD_H * 0.16);
 
 const SUITS = ["♠", "♥", "♣", "♦"]; // spade, heart, club, diamond
 const RANKS = [
@@ -95,13 +97,6 @@ function canPlaceOnTableau(card, pile) {
   return isRed(card.suit) !== isRed(top.suit) && top.rank === card.rank + 1;
 }
 
-function getCardDisplay(card) {
-  if (!card.faceUp) return { text: "🂠", color: "#1a237e" };
-  const suitStr = SUITS[card.suit];
-  const rankStr = RANKS[card.rank];
-  const color = isRed(card.suit) ? "#d32f2f" : "#212121";
-  return { text: `${rankStr}${suitStr}`, color };
-}
 
 export default function SolitaireGame() {
   const [game, setGame] = useState(initGame);
@@ -282,16 +277,18 @@ export default function SolitaireGame() {
     return cardIdx === selected.cardIdx;
   };
 
-  const Card = ({ card, source, pileIdx, cardIdx, offsetY, isLast }) => {
+  const Card = ({ card, source, pileIdx, cardIdx, offsetY }) => {
     if (!card.faceUp) {
       return (
         <View style={[st.card, st.cardBack, { marginTop: offsetY || 0 }]}>
-          <Text style={st.cardBackText}>{"🂠"}</Text>
+          <Text style={st.cardBackText}>{"♠"}</Text>
         </View>
       );
     }
 
-    const display = getCardDisplay(card);
+    const suitStr = SUITS[card.suit];
+    const rankStr = RANKS[card.rank];
+    const color = isRed(card.suit) ? "#d32f2f" : "#1a1a1a";
     const sel = isSelected(source, pileIdx, cardIdx);
 
     return (
@@ -299,17 +296,19 @@ export default function SolitaireGame() {
         style={[
           st.card,
           st.cardFace,
-          {
-            marginTop: offsetY || 0,
-            borderColor: sel ? "#ffa726" : "#ccc",
-            borderWidth: sel ? 2.5 : 1,
-            marginLeft: sel ? -2 : 0,
-          },
+          { marginTop: offsetY || 0 },
+          sel && st.cardSelected,
         ]}
       >
-        <Text style={[st.cardCorner, { color: display.color }]}>
-          {display.text}
-        </Text>
+        <View style={[st.cardCorner, { left: 4, top: 3 }]}>
+          <Text style={[st.cornerRank, { color }]}>{rankStr}</Text>
+          <Text style={[st.cornerSuit, { color }]}>{suitStr}</Text>
+        </View>
+        <Text style={[st.cardSuit, { color }]}>{suitStr}</Text>
+        <View style={[st.cardCorner, { right: 4, bottom: 3 }]}>
+          <Text style={[st.cornerRank, { color }]}>{rankStr}</Text>
+          <Text style={[st.cornerSuit, { color }]}>{suitStr}</Text>
+        </View>
       </View>
     );
   };
@@ -357,7 +356,7 @@ export default function SolitaireGame() {
           >
             {game.stock.length > 0 ? (
               <View style={[st.card, st.cardBack, st.smallCard]}>
-                <Text style={st.cardBackText}>{"🂠"}</Text>
+                <Text style={st.cardBackText}>{"♠"}</Text>
               </View>
             ) : (
               <View style={[st.emptySlot, st.smallCard]} />
@@ -371,7 +370,7 @@ export default function SolitaireGame() {
             activeOpacity={0.7}
             style={st.wasteArea}
           >
-            {wasteCards.map((card, i) => (
+            {wasteCards.map((card) => (
               <Card
                 key={card.id}
                 card={card}
@@ -379,7 +378,6 @@ export default function SolitaireGame() {
                 pileIdx={0}
                 cardIdx={game.waste.length - 1}
                 offsetY={0}
-                isLast
               />
             ))}
             {wasteCards.length === 0 && (
@@ -430,41 +428,96 @@ export default function SolitaireGame() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={st.tableauScroll}
+          style={{ maxHeight: height * 0.75 }}
+          contentContainerStyle={st.boardScroll}
         >
-          <View style={st.tableauRow}>
-            {game.tableau.map((pile, pi) => (
-              <View key={`t-${pi}`} style={st.tableauPile}>
-                {pile.map((card, ci) => (
+          {game.tableau.map((pile, pi) => {
+            let pileHeight = CARD_H;
+            for (let i = 1; i < pile.length; i++) {
+              pileHeight += pile[i].faceUp ? OVERLAP_FACE : OVERLAP_BACK;
+            }
+            return (
+              <View
+                key={`t-${pi}`}
+                style={[
+                  st.tableauPile,
+                  { height: Math.max(pileHeight, CARD_H) + 8 },
+                ]}
+              >
+                {pile.length === 0 ? (
                   <TouchableOpacity
-                    key={card.id}
-                    onPress={() => selectCard("tableau", pi, ci)}
-                    activeOpacity={0.7}
-                  >
-                    <Card
-                      card={card}
-                      source="tableau"
-                      pileIdx={pi}
-                      cardIdx={ci}
-                      offsetY={
-                        ci > 0 ? (card.faceUp ? OVERLAP_FACE : OVERLAP_BACK) : 0
-                      }
-                      isLast={ci === pile.length - 1}
-                    />
-                  </TouchableOpacity>
-                ))}
-                {pile.length === 0 && (
-                  <TouchableOpacity
-                    style={[st.emptySlot, st.smallCard]}
+                    style={[st.emptySlot, { width: CARD_W, height: CARD_H }]}
                     onPress={() => {
                       if (selected) selectCard("tableau", pi, 0);
                     }}
                     activeOpacity={0.7}
                   />
+                ) : (
+                  pile.map((card, ci) => {
+                    const faceUp = card.faceUp;
+                    const sel = isSelected("tableau", pi, ci);
+                    let top = 0;
+                    for (let i = 0; i < ci; i++) {
+                      top += pile[i].faceUp ? OVERLAP_FACE : OVERLAP_BACK;
+                    }
+                    const suitStr = SUITS[card.suit];
+                    const rankStr = RANKS[card.rank];
+                    const color = isRed(card.suit)
+                      ? "#d32f2f"
+                      : "#1a1a1a";
+
+                    return (
+                      <TouchableOpacity
+                        key={card.id}
+                        onPress={() => selectCard("tableau", pi, ci)}
+                        activeOpacity={0.8}
+                        style={[{ position: "absolute", top, left: 0 }]}
+                      >
+                        {!faceUp ? (
+                          <View style={[st.card, st.cardBack]}>
+                            <Text style={st.cardBackText}>{"♠"}</Text>
+                          </View>
+                        ) : (
+                          <View
+                            style={[
+                              st.card,
+                              st.cardFace,
+                              sel && st.cardSelected,
+                            ]}
+                          >
+                            <View style={[st.cardCorner, { left: 4, top: 3 }]}>
+                              <Text style={[st.cornerRank, { color }]}>
+                                {rankStr}
+                              </Text>
+                              <Text style={[st.cornerSuit, { color }]}>
+                                {suitStr}
+                              </Text>
+                            </View>
+                            <Text style={[st.cardSuit, { color }]}>
+                              {suitStr}
+                            </Text>
+                            <View
+                              style={[
+                                st.cardCorner,
+                                { right: 4, bottom: 3 },
+                              ]}
+                            >
+                              <Text style={[st.cornerRank, { color }]}>
+                                {rankStr}
+                              </Text>
+                              <Text style={[st.cornerSuit, { color }]}>
+                                {suitStr}
+                              </Text>
+                            </View>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })
                 )}
               </View>
-            ))}
-          </View>
+            );
+          })}
         </ScrollView>
       </ScrollView>
 
@@ -544,46 +597,46 @@ const st = StyleSheet.create({
   card: {
     width: CARD_W,
     height: CARD_H,
-    borderRadius: 5,
+    borderRadius: 6,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.12)",
   },
   smallCard: { width: CARD_W, height: CARD_H },
   cardBack: {
     backgroundColor: "#1a237e",
-    borderWidth: 1,
-    borderColor: "#0d47a1",
   },
-  cardBackText: { fontSize: 16, color: "#fff" },
+  cardBackText: { fontSize: 16, color: "rgba(255,255,255,0.12)", fontWeight: "900" },
   cardFace: {
-    backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+    backgroundColor: "#fafafa",
   },
-  cardCorner: {
-    position: "absolute",
-    top: 3,
-    left: 4,
-    fontSize: 12,
-    fontWeight: "700",
+  cardCorner: { position: "absolute", alignItems: "center" },
+  cornerRank: { fontSize: 13, fontWeight: "700", lineHeight: 14 },
+  cornerSuit: { fontSize: 9 },
+  cardSuit: { fontSize: 22 },
+  cardSelected: {
+    borderColor: "#ffa726",
+    borderWidth: 2.5,
+    transform: [{ translateY: -2 }],
+    shadowColor: "#ffa726",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+    elevation: 8,
+    zIndex: 10,
   },
   emptySlot: {
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.4)",
     borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.3)",
     borderStyle: "dashed",
+    justifyContent: "center",
+    alignItems: "center",
   },
   countText: { fontSize: 10, color: "rgba(255,255,255,0.7)", marginTop: 2 },
-  tableauScroll: { paddingBottom: CARD_H * 0.8 },
-  tableauRow: {
-    flexDirection: "row",
-    marginTop: 12,
-    gap: GAP,
-  },
-  tableauPile: { width: CARD_W + GAP, alignItems: "center" },
+  boardScroll: { paddingHorizontal: 4, paddingBottom: 10, paddingTop: 4, alignItems: "flex-start" },
+  tableauPile: { width: CARD_W + 4, alignItems: "center", marginRight: GAP },
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.6)",

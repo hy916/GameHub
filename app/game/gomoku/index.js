@@ -488,7 +488,7 @@ export default function GomokuGame() {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [gameMode, currentPlayer, winner, moveCount]);
+  }, [gameMode, currentPlayer, winner, moveCount, playPlaceSound]);
 
   const handleMove = useCallback(
     (row, col) => {
@@ -527,7 +527,7 @@ export default function GomokuGame() {
 
       setCurrentPlayer(curPlayer === BLACK ? WHITE : BLACK);
     },
-    [moveCount],
+    [moveCount, ctxSendMove, playPlaceSound],
   );
 
   const undo = useCallback(() => {

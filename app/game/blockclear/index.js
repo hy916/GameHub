@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
-  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,9 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
-const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
-const BTN = width >= 768 ? 72 : 56;
 const GRID_SIZE = 10;
 const CELL_SIZE = Math.floor((width - 32) / GRID_SIZE);
 const BOARD_S = CELL_SIZE * GRID_SIZE;

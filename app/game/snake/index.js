@@ -20,12 +20,9 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width, height } = Dimensions.get("window");
-const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const GRID_SIZE = 20;
 const CELL_SIZE = Math.floor((width - 32) / GRID_SIZE);
 const GRID_WIDTH = CELL_SIZE * GRID_SIZE;
-const BOARD_TOP = 80;
 const BOARD_HEIGHT = CELL_SIZE * 25;
 const INITIAL_SPEED = 250; // 基础速度更快
 const BTN = width >= 768 ? 80 : 64; // 按键加大
@@ -73,15 +70,13 @@ export default function SnakeGame() {
   gameStartedRef.current = gameStarted;
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const loopRef = useRef(null);
-
   const headScale = useSharedValue(1);
   const scoreOpacity = useSharedValue(1);
   const overlayOpacity = useSharedValue(0);
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver]);
+  }, [gameOver, overlayOpacity]);
 
   const tick = useCallback(() => {
     if (gameOverRef.current || !gameStartedRef.current) return;
@@ -128,7 +123,7 @@ export default function SnakeGame() {
     }
 
     setSnake(newSnake);
-  }, [food]);
+  }, [food, headScale]);
 
   useEffect(() => {
     if (gameOver || !gameStarted) return;
@@ -179,7 +174,7 @@ export default function SnakeGame() {
     setGameStarted(false);
     setFood(randomFood(initSnake));
     overlayOpacity.value = 0;
-  }, []);
+  }, [overlayOpacity]);
 
   const headAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: headScale.value }],

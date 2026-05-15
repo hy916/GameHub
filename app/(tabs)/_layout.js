@@ -20,7 +20,6 @@ function OnlineButton() {
     serverPort,
     serverUrl,
     setServerIp,
-    setServerPort,
     connect,
     disconnect,
   } = useOnline();
