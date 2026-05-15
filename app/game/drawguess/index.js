@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Dimensions,
   Modal,
   ScrollView,
@@ -245,8 +246,9 @@ export default function DrawGuessGame() {
   // 对手离开
   useEffect(() => {
     if (phase === 'online_playing' && opponentLeft) {
-      alert('对手离开');
-      setPhase('menu');
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); setPhase('menu'); } },
+      ]);
     }
   }, [opponentLeft, phase]);
 
@@ -305,7 +307,17 @@ export default function DrawGuessGame() {
   return (
     <SafeAreaView style={st.container} edges={['top']}>
       <View style={st.topBar}>
-        <TouchableOpacity onPress={() => { if (phase === 'online_playing') leaveGame(); setPhase('menu'); router.back(); }}>
+        <TouchableOpacity onPress={() => {
+          if (phase === 'online_playing') {
+            Alert.alert('退出对战', '确定要退出当前对局吗？', [
+              { text: '取消', style: 'cancel' },
+              { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); setPhase('menu'); router.back(); } },
+            ]);
+            return;
+          }
+          setPhase('menu');
+          router.back();
+        }}>
           <Text style={st.backText}>← 返回</Text>
         </TouchableOpacity>
         <Text style={st.title}>你画我猜</Text>

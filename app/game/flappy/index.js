@@ -35,13 +35,11 @@ const BASE_SPEED = 140; // 像素/秒 — 初始管道速度
 const SPEED_PER_POINT = 6; // 每得 1 分加速 6px/s
 const MAX_SPEED = 380; // 速度上限
 const PIPE_SPAWN_INTERVAL = 2000;
-const GROUND_HEIGHT = Math.floor(150 * scale);
+const GROUND_HEIGHT = Math.floor(20 * scale);
 const PIPE_IMAGE_HEIGHT = Math.floor(PIPE_WIDTH * 5.4);
 
 const TOP_PIPE_IMAGE = require("../../../assets/images/flappy/top-pipe.png");
 const BOTTOM_PIPE_IMAGE = require("../../../assets/images/flappy/bottom-pipe.png");
-const BACKGROUND_IMAGE = require("../../../assets/images/flappy/background.jpg");
-
 export default function FlappyGame() {
   const [birdY, setBirdY] = useState(height / 2);
   const [birdVel, setBirdVel] = useState(0);
@@ -91,8 +89,7 @@ export default function FlappyGame() {
   }, [birdCruise, gameOver, gameStarted, wingFlap]);
 
   const spawnPipe = useCallback(() => {
-    const gap =
-      BASE_GAP_MIN + Math.random() * (BASE_GAP_MAX - BASE_GAP_MIN);
+    const gap = BASE_GAP_MIN + Math.random() * (BASE_GAP_MAX - BASE_GAP_MIN);
     const minY = GROUND_HEIGHT + gap / 2;
     const maxY = height - GROUND_HEIGHT - gap / 2;
     const gapCenterY = minY + Math.random() * (maxY - minY);
@@ -301,11 +298,18 @@ export default function FlappyGame() {
           flap();
         }}
       >
-        <Image
-          source={BACKGROUND_IMAGE}
-          style={styles.backgroundImage}
-          contentFit="cover"
-        />
+        {/* CSS Sky */}
+        <View style={styles.sky}>
+          {/* Gradient bands */}
+          <View style={styles.skyBand1} />
+          <View style={styles.skyBand2} />
+          <View style={styles.skyBand3} />
+          {/* Clouds */}
+          <View style={[styles.cloud, styles.cloud1]} />
+          <View style={[styles.cloud, styles.cloud2]} />
+          <View style={[styles.cloud, styles.cloud3]} />
+          <View style={[styles.cloud, styles.cloud4]} />
+        </View>
 
         {pipes.map((pipe) => {
           const gap = pipe.gap || BASE_GAP_MIN;
@@ -362,6 +366,12 @@ export default function FlappyGame() {
         })}
 
         <View style={styles.groundHitbox} />
+
+        {/* CSS Ground — 层级高于管道图片 */}
+        <View style={styles.ground}>
+          <View style={styles.grassStrip} />
+          <View style={styles.groundDark} />
+        </View>
 
         {/* Bird */}
         <Animated.View
@@ -498,10 +508,83 @@ const styles = StyleSheet.create({
   },
   restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
   gameArea: { flex: 1, overflow: "hidden" },
-  backgroundImage: {
+  // Sky
+  sky: {
     ...StyleSheet.absoluteFill,
-    width: "100%",
-    height: "100%",
+    backgroundColor: "#7ec8e3",
+  },
+  skyBand1: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: "55%",
+    backgroundColor: "#5bb5d6",
+  },
+  skyBand2: {
+    position: "absolute",
+    top: "10%",
+    left: 0,
+    right: 0,
+    height: "30%",
+    backgroundColor: "#a0ddf0",
+    opacity: 0.6,
+  },
+  skyBand3: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: "25%",
+    backgroundColor: "#c8ecf8",
+    opacity: 0.5,
+  },
+  // Clouds
+  cloud: {
+    position: "absolute",
+    backgroundColor: "#fff",
+    borderRadius: 30,
+    opacity: 0.8,
+  },
+  cloud1: {
+    top: "12%",
+    left: "10%",
+    width: width * 0.18,
+    height: Math.floor(width * 0.07),
+  },
+  cloud2: {
+    top: "8%",
+    right: "12%",
+    width: width * 0.22,
+    height: Math.floor(width * 0.08),
+  },
+  cloud3: {
+    top: "22%",
+    left: "45%",
+    width: width * 0.2,
+    height: Math.floor(width * 0.06),
+  },
+  cloud4: {
+    top: "18%",
+    right: "30%",
+    width: width * 0.14,
+    height: Math.floor(width * 0.055),
+  },
+  // Ground
+  ground: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: GROUND_HEIGHT,
+  },
+  grassStrip: {
+    height: Math.floor(16 * scale),
+    backgroundColor: "#7bc74d",
+  },
+  groundDark: {
+    flex: 1,
+    backgroundColor: "#764f00",
   },
   pipeFrame: {
     position: "absolute",
@@ -523,6 +606,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: GROUND_HEIGHT,
+    backgroundColor: "transparent",
   },
   bird: {
     position: "absolute",

@@ -14,18 +14,36 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import GameBoard from './GameBoard';
 import { generatePuzzle } from './mazeGenerator';
 import { findWaterFlow } from './pathFinder';
+import { getPipesMaxLevel, savePipesMaxLevel } from '@/utils/storage';
 import { LEVELS, COLORS } from './constants';
 
 const { height } = Dimensions.get('window');
 
 export default function Game() {
-  const [levelIndex, setLevelIndex] = useState(1); // 从 5×5 开始
-  const [grid, setGrid] = useState(() => generatePuzzle(LEVELS[1].size).grid);
+  const [maxUnlocked, setMaxUnlocked] = useState(0);
+  const [levelIndex, setLevelIndex] = useState(0);
+  const [grid, setGrid] = useState(() => generatePuzzle(LEVELS[0].size).grid);
   const [startPos, setStartPos] = useState(() => [0, 0]);
-  const [endPos, setEndPos] = useState(() => [LEVELS[1].size - 1, LEVELS[1].size - 1]);
+  const [endPos, setEndPos] = useState(() => [0, LEVELS[0].size - 1]);
   const [moves, setMoves] = useState(0);
   const [won, setWon] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+
+  // 加载已解锁的关卡进度
+  useEffect(() => {
+    getPipesMaxLevel().then((maxCompleted) => {
+      const unlocked = Math.min(maxCompleted + 1, LEVELS.length - 1);
+      if (unlocked > 0) {
+        setMaxUnlocked(unlocked);
+        const size = LEVELS[unlocked].size;
+        const { grid: newGrid, startPos: sp, endPos: ep } = generatePuzzle(size);
+        setLevelIndex(unlocked);
+        setGrid(newGrid);
+        setStartPos(sp);
+        setEndPos(ep);
+      }
+    });
+  }, []);
 
   const gridSize = LEVELS[levelIndex].size;
 
@@ -43,6 +61,16 @@ export default function Game() {
       return () => clearTimeout(timer);
     }
   }, [flowing, endPos, won]);
+
+  // 通关后解锁下一关
+  useEffect(() => {
+    if (!won) return;
+    if (levelIndex + 1 > maxUnlocked) {
+      const newUnlocked = Math.min(levelIndex + 1, LEVELS.length - 1);
+      setMaxUnlocked(newUnlocked);
+      savePipesMaxLevel(levelIndex);
+    }
+  }, [won, levelIndex, maxUnlocked]);
 
   // 点击旋转管道
   const handleCellTap = useCallback(
@@ -95,7 +123,8 @@ export default function Game() {
   };
 
   const handleNextLevel = () => {
-    if (levelIndex < LEVELS.length - 1) changeLevel(levelIndex + 1);
+    if (levelIndex < maxUnlocked && levelIndex < LEVELS.length - 1)
+      changeLevel(levelIndex + 1);
   };
 
   return (
@@ -131,6 +160,7 @@ export default function Game() {
         endPos={endPos}
         moves={moves}
         levelIndex={levelIndex}
+        maxUnlockedLevel={maxUnlocked}
         onCellTap={handleCellTap}
         onPrevLevel={handlePrevLevel}
         onNextLevel={handleNextLevel}

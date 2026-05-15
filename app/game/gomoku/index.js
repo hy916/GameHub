@@ -11,6 +11,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -388,6 +389,8 @@ export default function GomokuGame() {
   gameModeRef.current = gameMode;
   const myColorRef = useRef(myColor);
   myColorRef.current = myColor;
+  const moveCountRef = useRef(moveCount);
+  moveCountRef.current = moveCount;
 
   const canUndo = gameMode === MODE.LOCAL && !winner;
   const isMyOnlineTurn =
@@ -587,11 +590,16 @@ export default function GomokuGame() {
         curBoard[data.row][data.col] = opponentColor;
         setBoard(curBoard);
         setLastMove({ row: data.row, col: data.col });
-        setMoveCount((c) => c + 1);
+        const newCount = moveCountRef.current + 1;
+        setMoveCount(newCount);
         setCurrentPlayer(myColorRef.current === "black" ? BLACK : WHITE);
         try {
           playPlaceSound();
         } catch {}
+        // 检测平局：棋盘下满且无胜负
+        if (newCount >= BOARD_SIZE * BOARD_SIZE) {
+          setWinner("draw");
+        }
       },
       onGameStart: () => {
         restartGame();
@@ -612,16 +620,22 @@ export default function GomokuGame() {
   }, [leaveGame]);
 
   const handleBack = () => {
-    if (gameMode === MODE.ONLINE) leaveGame();
+    if (gameMode === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      ]);
+      return;
+    }
     router.back();
   };
 
   // 联机中对手离开
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
-      alert("对手已离开");
-      leaveGame();
-      setGameMode(MODE.SELECT);
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); setGameMode(MODE.SELECT); } },
+      ]);
     }
   }, [opponentLeft, leaveGame]);
 

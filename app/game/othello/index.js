@@ -108,7 +108,17 @@ export default function OthelloGame() {
 
   const goBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (modeRef.current === MODE.ONLINE) leaveGame();
+    if (modeRef.current === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => {
+          leaveGame();
+          setMode(MODE.SELECT);
+          setGame(createNewGame());
+        }},
+      ]);
+      return;
+    }
     if (modeRef.current !== MODE.SELECT) {
       setMode(MODE.SELECT);
       setGame(createNewGame());
@@ -191,10 +201,9 @@ export default function OthelloGame() {
 
   useEffect(() => {
     if (modeRef.current === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已离开', '本局已结束，已返回模式选择。');
-      leaveGame();
-      setMode(MODE.SELECT);
-      setGame(createNewGame());
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); setMode(MODE.SELECT); setGame(createNewGame()); } },
+      ]);
     }
   }, [leaveGame, opponentLeft]);
 

@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Audio } from 'expo-av';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -83,6 +84,10 @@ const SPACE_ASSET_SLOTS = {
   spreadPowerup: require('../../../assets/images/spaceshooter/powerup-spread.png'),
   shieldPowerup: require('../../../assets/images/spaceshooter/powerup-shield.png'),
 };
+
+const SOUND_EXPLOSION = require('../../../assets/audio/feijibaozha.mp3');
+const SOUND_POWERUP = require('../../../assets/audio/huodedaoju.mp3');
+const SOUND_HIT = require('../../../assets/audio/weidazhong.mp3');
 
 const STAR_FIELD = Array.from({ length: 48 }, (_, index) => ({
   id: `star-${index}`,
@@ -314,6 +319,33 @@ export default function SpaceShooterGame() {
   const playerShake = useSharedValue(0);
   const scoreScale = useSharedValue(1);
 
+  const explosionSoundRef = useRef(null);
+  const powerupSoundRef = useRef(null);
+  const hitSoundRef = useRef(null);
+
+  useEffect(() => {
+    (async () => {
+      try { const { sound } = await Audio.Sound.createAsync(SOUND_EXPLOSION, { volume: 0.45 }); explosionSoundRef.current = sound; } catch {}
+      try { const { sound } = await Audio.Sound.createAsync(SOUND_POWERUP, { volume: 0.5 }); powerupSoundRef.current = sound; } catch {}
+      try { const { sound } = await Audio.Sound.createAsync(SOUND_HIT, { volume: 0.5 }); hitSoundRef.current = sound; } catch {}
+    })();
+    return () => {
+      if (explosionSoundRef.current) explosionSoundRef.current.unloadAsync();
+      if (powerupSoundRef.current) powerupSoundRef.current.unloadAsync();
+      if (hitSoundRef.current) hitSoundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playExplosion = useCallback(() => {
+    if (explosionSoundRef.current) { try { explosionSoundRef.current.replayAsync(); } catch {} }
+  }, []);
+  const playPowerup = useCallback(() => {
+    if (powerupSoundRef.current) { try { powerupSoundRef.current.replayAsync(); } catch {} }
+  }, []);
+  const playHit = useCallback(() => {
+    if (hitSoundRef.current) { try { hitSoundRef.current.replayAsync(); } catch {} }
+  }, []);
+
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
   }, [gameOver, overlayOpacity]);
@@ -375,11 +407,12 @@ export default function SpaceShooterGame() {
     setGameOver(true);
     setGameStarted(false);
     stopTimers();
+    playExplosion();
     if (scoreRef.current > bestScoreRef.current) {
       bestScoreRef.current = scoreRef.current;
       setBestScore(scoreRef.current);
     }
-  }, [stopTimers]);
+  }, [stopTimers, playExplosion]);
 
   const loseLife = useCallback(() => {
     const nextLives = Math.max(0, livesRef.current - 1);
@@ -388,11 +421,12 @@ export default function SpaceShooterGame() {
     playerShake.value = withSpring(10, { damping: 5 }, () => {
       playerShake.value = withSpring(0);
     });
+    playHit();
 
     if (nextLives <= 0) {
       endGame();
     }
-  }, [endGame, playerShake]);
+  }, [endGame, playerShake, playHit]);
 
   const createPlayerBullets = useCallback(() => {
     const arenaHeight = arenaRef.current.height;
@@ -567,6 +601,7 @@ export default function SpaceShooterGame() {
           y: hitEnemy.y + ENEMY_SIZE / 2,
           kind: 'enemy',
         });
+        playExplosion();
       }
     }
 
@@ -594,6 +629,7 @@ export default function SpaceShooterGame() {
       if (rectsOverlap(powerupRect, playerRect)) {
         collectedPowerupIds.add(powerup.id);
         activatePower(powerup.type);
+        playPowerup();
       }
     }
     nextPowerups = nextPowerups.filter((powerup) => !collectedPowerupIds.has(powerup.id));
@@ -617,6 +653,7 @@ export default function SpaceShooterGame() {
           y: enemy.y + ENEMY_SIZE / 2,
           kind: shieldActive ? 'shield' : 'enemy',
         });
+        playExplosion();
         if (!shieldActive) tookDamage = true;
       }
     }
@@ -657,6 +694,8 @@ export default function SpaceShooterGame() {
     createEnemyDrop,
     createPlayerBullets,
     loseLife,
+    playExplosion,
+    playPowerup,
     scoreScale,
     updatePowerClock,
   ]);

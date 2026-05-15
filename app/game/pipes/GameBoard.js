@@ -20,6 +20,7 @@ function GameBoard({
   endPos,
   moves,
   levelIndex,
+  maxUnlockedLevel,
   onCellTap,
   onPrevLevel,
   onNextLevel,
@@ -111,12 +112,14 @@ function GameBoard({
         <TouchableOpacity
           style={[
             st.levelBtn,
-            levelIndex === LEVELS.length - 1 && st.levelBtnDisabled,
+            levelIndex >= maxUnlockedLevel && st.levelBtnLocked,
           ]}
           onPress={onNextLevel}
-          disabled={levelIndex === LEVELS.length - 1}
+          disabled={levelIndex >= maxUnlockedLevel}
         >
-          <Text style={st.levelBtnText}>下一关 ▶</Text>
+          <Text style={st.levelBtnText}>
+            {levelIndex >= maxUnlockedLevel ? '🔒 未解锁' : '下一关 ▶'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -198,6 +201,9 @@ const st = StyleSheet.create({
   },
   levelBtnDisabled: {
     backgroundColor: '#ccc',
+  },
+  levelBtnLocked: {
+    backgroundColor: '#e0e0e0',
   },
   levelBtnText: {
     color: '#fff',

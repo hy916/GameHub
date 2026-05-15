@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   Modal,
   StyleSheet,
@@ -11,6 +11,10 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useOnline } from "../../contexts/OnlineContext";
+import { getEasterEggUnlocked, setEasterEggUnlocked } from "../../utils/storage";
+
+const EasterEggCtx = createContext({ unlocked: false, refresh: () => {} });
+export const useEasterEgg = () => useContext(EasterEggCtx);
 
 function OnlineButton() {
   const [showModal, setShowModal] = useState(false);
@@ -113,56 +117,145 @@ function OnlineButton() {
   );
 }
 
-export default function TabLayout() {
+function EasterEggHeader() {
+  const { refresh } = useEasterEgg();
+  const [showPwd, setShowPwd] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState(false);
+  const clicks = useRef(0);
+  const timer = useRef(null);
+
+  const handleClick = useCallback(() => {
+    clicks.current += 1;
+    if (clicks.current === 1) {
+      timer.current = setTimeout(() => {
+        clicks.current = 0;
+      }, 800);
+    } else if (clicks.current >= 3) {
+      clearTimeout(timer.current);
+      clicks.current = 0;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowPwd(true);
+    }
+  }, []);
+
+  const handleSubmit = useCallback(async () => {
+    if (password === "666") {
+      await setEasterEggUnlocked();
+      setShowPwd(false);
+      setPassword("");
+      setError(false);
+      refresh();
+    } else {
+      setError(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  }, [password, refresh]);
+
+  const handleClose = useCallback(() => {
+    setShowPwd(false);
+    setPassword("");
+    setError(false);
+  }, []);
+
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: "#ff4578",
-        tabBarInactiveTintColor: "#999",
-        tabBarStyle: {
-          backgroundColor: "#fff",
-          borderTopWidth: 0,
-          elevation: 4,
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.06,
-          shadowRadius: 8,
-          height: 56,
-          paddingBottom: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: "600",
-        },
-        headerStyle: { backgroundColor: "#fff" },
-        headerTitleStyle: {
-          fontWeight: "bold",
-          color: "#333",
-        },
-        headerShadowVisible: false,
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "游戏列表",
-          headerRight: () => <OnlineButton />,
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="game-controller" size={size} color={color} />
-          ),
+    <>
+      <TouchableOpacity onPress={handleClick} activeOpacity={0.9}>
+        <Text style={styles.headerTitle}>游戏列表</Text>
+      </TouchableOpacity>
+
+      <Modal visible={showPwd} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={styles.pwdCard}>
+            <Text style={styles.pwdTitle}>🔐 输入密码</Text>
+            <TextInput
+              style={styles.pwdInput}
+              value={password}
+              onChangeText={(t) => { setPassword(t); setError(false); }}
+              placeholder="输入密码"
+              placeholderTextColor="#bbb"
+              keyboardType="number-pad"
+              secureTextEntry
+              autoFocus
+            />
+            <Text style={styles.pwdHint}>扣666</Text>
+            {error && <Text style={styles.pwdError}>密码错误</Text>}
+            <TouchableOpacity style={styles.pwdBtn} onPress={handleSubmit}>
+              <Text style={styles.pwdBtnText}>确定</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.pwdCancelBtn} onPress={handleClose}>
+              <Text style={styles.pwdCancelText}>取消</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+export default function TabLayout() {
+  const [unlocked, setUnlocked] = useState(false);
+
+  useEffect(() => {
+    getEasterEggUnlocked().then(setUnlocked);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const val = await getEasterEggUnlocked();
+    setUnlocked(val);
+  }, []);
+
+  return (
+    <EasterEggCtx.Provider value={{ unlocked, refresh }}>
+      <Tabs
+        screenOptions={{
+          tabBarActiveTintColor: "#ff4578",
+          tabBarInactiveTintColor: "#999",
+          tabBarStyle: {
+            backgroundColor: "#fff",
+            borderTopWidth: 0,
+            elevation: 4,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: -2 },
+            shadowOpacity: 0.06,
+            shadowRadius: 8,
+            height: 56,
+            paddingBottom: 6,
+          },
+          tabBarLabelStyle: {
+            fontSize: 12,
+            fontWeight: "600",
+          },
+          headerStyle: { backgroundColor: "#fff" },
+          headerTitleStyle: {
+            fontWeight: "bold",
+            color: "#333",
+          },
+          headerShadowVisible: false,
         }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          headerShown: false,
-          tabBarLabel: "我的",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
-          ),
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            headerTitle: () => <EasterEggHeader />,
+            headerRight: () => <OnlineButton />,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="game-controller" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{
+            headerShown: false,
+            tabBarLabel: "我的",
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="person" size={size} color={color} />
+            ),
+          }}
+        />
+      </Tabs>
+    </EasterEggCtx.Provider>
   );
 }
 
@@ -186,6 +279,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#999",
+  },
+  headerTitle: {
+    fontWeight: "bold",
+    color: "#333",
+    fontSize: 18,
   },
   overlay: {
     flex: 1,
@@ -267,6 +365,63 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   cancelText: {
+    color: "#999",
+    fontSize: 14,
+  },
+  pwdCard: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 24,
+    width: 300,
+    alignItems: "center",
+  },
+  pwdTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+    marginBottom: 20,
+  },
+  pwdInput: {
+    width: "100%",
+    backgroundColor: "#f5f5f5",
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 18,
+    color: "#333",
+    textAlign: "center",
+    letterSpacing: 4,
+  },
+  pwdHint: {
+    fontSize: 12,
+    color: "#ccc",
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  pwdError: {
+    fontSize: 13,
+    color: "#e53935",
+    marginTop: 4,
+  },
+  pwdBtn: {
+    backgroundColor: "#42a5f5",
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 40,
+    marginTop: 20,
+    width: "100%",
+    alignItems: "center",
+  },
+  pwdBtnText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  pwdCancelBtn: {
+    paddingVertical: 10,
+    marginTop: 4,
+  },
+  pwdCancelText: {
     color: "#999",
     fontSize: 14,
   },

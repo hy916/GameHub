@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   Modal,
   ScrollView,
@@ -449,15 +450,21 @@ export default function Blackjack() {
   }, [leaveGame]);
 
   const handleBack = useCallback(() => {
-    if (gameModeRef.current === MODE.ONLINE) leaveGame();
+    if (gameModeRef.current === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      ]);
+      return;
+    }
     router.back();
   }, [leaveGame]);
 
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
-      alert('对手已离开');
-      leaveGame();
-      setGameMode(MODE.SELECT);
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); setGameMode(MODE.SELECT); } },
+      ]);
     }
   }, [leaveGame, opponentLeft]);
 

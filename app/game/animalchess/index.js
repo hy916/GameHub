@@ -1,4 +1,5 @@
 import * as Haptics from "expo-haptics";
+import { Audio } from "expo-av";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from "react-native";
 import { ANIMAL_IMG, CELL_IMG } from "./constants";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -229,6 +231,44 @@ export default function AnimalChessGame() {
   const myColorRef = useRef(myColor);
   myColorRef.current = myColor;
 
+  const caicaoSoundRef = useRef(null);
+  const caishuiSoundRef = useRef(null);
+
+  // 加载移动音效
+  useEffect(() => {
+    const loadSounds = async () => {
+      try {
+        const { sound: s1 } = await Audio.Sound.createAsync(
+          require("../../../assets/audio/caicao.mp3"),
+          { shouldPlay: false, volume: 0.5 },
+        );
+        caicaoSoundRef.current = s1;
+      } catch (e) {}
+      try {
+        const { sound: s2 } = await Audio.Sound.createAsync(
+          require("../../../assets/audio/caishui.mp3"),
+          { shouldPlay: false, volume: 0.5 },
+        );
+        caishuiSoundRef.current = s2;
+      } catch (e) {}
+    };
+    loadSounds();
+    return () => {
+      if (caicaoSoundRef.current) caicaoSoundRef.current.unloadAsync();
+      if (caishuiSoundRef.current) caishuiSoundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playMoveSound = async (toR, toC) => {
+    const soundRef = isWater(toR, toC) ? caishuiSoundRef : caicaoSoundRef;
+    try {
+      if (soundRef.current) {
+        await soundRef.current.setPositionAsync(0);
+        await soundRef.current.playAsync();
+      }
+    } catch (e) {}
+  };
+
   const isMyTurn =
     gameMode === MODE.ONLINE
       ? (myColor === "black" && turn === RED) ||
@@ -248,11 +288,11 @@ export default function AnimalChessGame() {
   // 对手离开
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
-      alert("对手已离开");
-      restart();
-      setGameMode(MODE.SELECT);
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
+      ]);
     }
-  }, [gameMode, opponentLeft, restart]);
+  }, [gameMode, opponentLeft, restart, leaveGame]);
 
   // AI 回合
   useEffect(() => {
@@ -278,6 +318,7 @@ export default function AnimalChessGame() {
 
   const doMove = useCallback(
     (fromR, fromC, toR, toC) => {
+      playMoveSound(toR, toC);
       const nb = boardRef.current.map((row) => [...row]);
       nb[toR][toC] = nb[fromR][fromC];
       nb[fromR][fromC] = null;
@@ -377,7 +418,13 @@ export default function AnimalChessGame() {
   }, [onlineStatus, joinGame, restart]);
 
   const handleBack = () => {
-    if (gameMode === MODE.ONLINE) leaveGame();
+    if (gameMode === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      ]);
+      return;
+    }
     router.back();
   };
   const sideName = (s) => (s === RED ? "红方" : "蓝方");

@@ -15,6 +15,7 @@ import {
   incrementPlayCount,
   saveFavorites,
 } from "../../utils/storage";
+import { useEasterEgg } from "./_layout";
 
 const { width } = Dimensions.get("window");
 const GAP = 14;
@@ -22,6 +23,37 @@ const PADDING = 16;
 const COL_COUNT = 3;
 const CARD_SIZE =
   Math.floor((width - PADDING * 2 - GAP * (COL_COUNT - 1)) / COL_COUNT) - 2;
+
+const FEATURED_IDS = [
+  "gomoku",
+  "chinesechess",
+  "go",
+  "animalchess",
+  "2048",
+  "spaceshooter",
+  "guessnum",
+];
+
+const EASTER_EGG_GAMES = [
+  {
+    id: "quanbu",
+    name: "拳补高浩睿",
+    desc: "???",
+    route: null,
+    cat: "easter_egg",
+    color: "#CE93D8",
+    icon: require("../../assets/balls/2048.png"),
+  },
+  {
+    id: "renji",
+    name: "人机高浩睿",
+    desc: "???",
+    route: null,
+    cat: "easter_egg",
+    color: "#CE93D8",
+    icon: require("../../assets/balls/2048.png"),
+  },
+];
 
 const CATEGORIES = [
   { key: "board", name: "♟️ 棋类/策略类", color: "#8B7FCA" },
@@ -172,12 +204,20 @@ const GAMES = [
   },
   // ===== 消除类 =====
   {
-    id: "match3",
-    name: "消消乐",
-    desc: "交换三消连锁闯关",
-    route: "/game/match3",
+    id: "popstar",
+    name: "消灭星星",
+    desc: "点击连通块消除闯关",
+    route: "/game/popstar",
     cat: "match",
-    icon: require("../../assets/balls/match3.png"),
+    icon: require("../../assets/balls/popstar.png"),
+  },
+  {
+    id: "brickclear",
+    name: "砖了个砖",
+    desc: "滑动砖块连通消除闯关",
+    route: "/game/brickclear",
+    cat: "match",
+    icon: require("../../assets/balls/popstar.png"),
   },
   {
     id: "bubble",
@@ -396,6 +436,7 @@ export default function GameList() {
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState(new Set());
   const [loaded, setLoaded] = useState(false);
+  const { unlocked: easterEggUnlocked } = useEasterEgg();
 
   useEffect(() => {
     (async () => {
@@ -424,6 +465,11 @@ export default function GameList() {
   const favGames = useMemo(
     () => GAMES.filter((g) => favorites.has(g.id)),
     [favorites],
+  );
+
+  const featuredGames = useMemo(
+    () => GAMES.filter((g) => FEATURED_IDS.includes(g.id)),
+    [],
   );
 
   const filtered = useMemo(() => {
@@ -505,6 +551,50 @@ export default function GameList() {
           )}
         </View>
       )}
+
+      {/* Easter Egg Games */}
+      {easterEggUnlocked && (
+        <View>
+          <View style={styles.catHeader}>
+            <Text style={styles.catTitle}>🥚 彩蛋游戏</Text>
+            <View style={[styles.catBadge, { backgroundColor: "#9C27B0" }]}>
+              <Text style={styles.catBadgeText}>{EASTER_EGG_GAMES.length}</Text>
+            </View>
+          </View>
+          <View style={styles.grid}>
+            {EASTER_EGG_GAMES.map((game) => (
+              <GameCard
+                key={game.id}
+                game={{ ...game, bg: "#f3e5f5" }}
+                isFav={false}
+                onLongPress={() => {}}
+                onPlay={() => {}}
+              />
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* Featured Games */}
+      <View>
+        <View style={styles.catHeader}>
+          <Text style={styles.catTitle}>✨ 精选游戏</Text>
+          <View style={[styles.catBadge, { backgroundColor: "#FF4578" }]}>
+            <Text style={styles.catBadgeText}>{featuredGames.length}</Text>
+          </View>
+        </View>
+        <View style={styles.grid}>
+          {featuredGames.map((game) => (
+            <GameCard
+              key={game.id}
+              game={game}
+              isFav={favorites.has(game.id)}
+              onLongPress={() => toggleFav(game.id)}
+              onPlay={handlePlay}
+            />
+          ))}
+        </View>
+      </View>
 
       {grouped.map((cat) => (
         <View key={cat.key}>

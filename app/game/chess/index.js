@@ -9,6 +9,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
@@ -417,9 +418,9 @@ export default function ChessGame() {
 
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
-      alert('对手已离开');
-      restart();
-      setGameMode(MODE.SELECT);
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
+      ]);
     }
   }, [gameMode, opponentLeft, restart]);
 
@@ -462,7 +463,13 @@ export default function ChessGame() {
   }, [commitMove, joinGame, onlineStatus, restart]);
 
   const handleBack = useCallback(() => {
-    if (gameModeRef.current === MODE.ONLINE) leaveGame();
+    if (gameModeRef.current === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      ]);
+      return;
+    }
     router.back();
   }, [leaveGame]);
 

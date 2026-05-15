@@ -9,6 +9,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -139,6 +140,7 @@ export default function GoGame() {
     restartSent,
     joinGame,
     sendMove: ctxSendMove,
+    sendMsg,
     leaveGame,
     offerRestart,
     acceptRestart,
@@ -148,6 +150,9 @@ export default function GoGame() {
   const turnRef = useRef(turn); turnRef.current = turn;
   const gameModeRef = useRef(gameMode); gameModeRef.current = gameMode;
   const myColorRef = useRef(myColor); myColorRef.current = myColor;
+  const passCountRef = useRef(passCount); passCountRef.current = passCount;
+  const capturedWhiteRef = useRef(capturedWhite); capturedWhiteRef.current = capturedWhite;
+  const capturedBlackRef = useRef(capturedBlack); capturedBlackRef.current = capturedBlack;
 
   const isMyOnlineTurn = (myColor === 'black' && turn === BLACK) || (myColor === 'white' && turn === WHITE);
   const soundRef = useRef(null);
@@ -244,14 +249,18 @@ export default function GoGame() {
     } else {
       setTurn(turnRef.current === BLACK ? WHITE : BLACK);
     }
-  }, [passCount, winner, capturedWhite, capturedBlack, isMyOnlineTurn]);
+    // 联机模式：通知对手 pass
+    if (gameModeRef.current === MODE.ONLINE) {
+      sendMsg({ type: 'move', pass: true });
+    }
+  }, [passCount, winner, capturedWhite, capturedBlack, isMyOnlineTurn, sendMsg]);
 
   // Online opponent left
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
-      alert('对手已离开');
-      restart();
-      setGameMode(MODE.SELECT);
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
+      ]);
     }
   }, [gameMode, opponentLeft, restart]);
 
@@ -321,7 +330,40 @@ export default function GoGame() {
       onMove: (data) => {
         const nb = cloneBoard(boardRef.current);
         const opp = myColorRef.current === 'black' ? WHITE : BLACK;
+
+        // 对手 Pass
+        if (data.pass) {
+          const pc = passCountRef.current + 1;
+          setPassCount(pc);
+          setLastMove(null);
+          if (pc >= 2) {
+            const territory = scoreTerritory(nb);
+            const blackScore = territory.black + capturedWhiteRef.current;
+            const whiteScore = territory.white + capturedBlackRef.current + 6.5;
+            if (blackScore > whiteScore) setWinner(BLACK);
+            else if (whiteScore > blackScore) setWinner(WHITE);
+            else setWinner('draw');
+          } else {
+            setTurn(myColorRef.current === 'black' ? BLACK : WHITE);
+          }
+          return;
+        }
+
         nb[data.row][data.col] = opp;
+
+        // 计算并移除被吃的棋子
+        const captured = findCaptured(nb);
+        let capCount = 0;
+        for (const [cr, cc] of captured) {
+          nb[cr][cc] = EMPTY;
+          capCount++;
+        }
+        if (opp === BLACK) {
+          setCapturedWhite(c => c + capCount);
+        } else {
+          setCapturedBlack(c => c + capCount);
+        }
+
         setBoard(nb);
         setLastMove([data.row, data.col]);
         setPassCount(0);
@@ -334,7 +376,13 @@ export default function GoGame() {
   }, [onlineStatus, joinGame, restart, playSound]);
 
   const handleBack = () => {
-    if (gameMode === MODE.ONLINE) leaveGame();
+    if (gameMode === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      ]);
+      return;
+    }
     router.back();
   };
 

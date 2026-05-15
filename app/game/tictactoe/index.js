@@ -9,6 +9,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
@@ -189,9 +190,9 @@ export default function TicTacToeGame() {
   // Opponent left
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
-      alert('对手已离开');
-      restart();
-      setGameMode(null);
+      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
+        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(null); } },
+      ]);
     }
   }, [gameMode, opponentLeft, restart]);
 
@@ -287,7 +288,13 @@ export default function TicTacToeGame() {
   }, [leaveGame]);
 
   const handleBack = useCallback(() => {
-    if (gameMode === MODE.ONLINE) leaveGame();
+    if (gameMode === MODE.ONLINE) {
+      Alert.alert('退出对战', '确定要退出当前对局吗？', [
+        { text: '取消', style: 'cancel' },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); setGameMode(null); restart(); } },
+      ]);
+      return;
+    }
     setGameMode(null);
     restart();
   }, [gameMode, leaveGame, restart]);
