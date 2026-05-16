@@ -436,7 +436,7 @@ export default function GameList() {
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState(new Set());
   const [loaded, setLoaded] = useState(false);
-  const { unlocked: easterEggUnlocked } = useEasterEgg();
+  const { unlocked: easterEggUnlocked, visible: easterEggVisible } = useEasterEgg();
 
   useEffect(() => {
     (async () => {
@@ -553,7 +553,7 @@ export default function GameList() {
       )}
 
       {/* Easter Egg Games */}
-      {easterEggUnlocked && (
+      {easterEggUnlocked && easterEggVisible && (
         <View>
           <View style={styles.catHeader}>
             <Text style={styles.catTitle}>🥚 彩蛋游戏</Text>

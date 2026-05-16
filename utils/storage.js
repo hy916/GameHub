@@ -134,3 +134,18 @@ export async function getPopstarMaxLevel() {
 export async function savePopstarMaxLevel(level) {
   await AsyncStorage.setItem(POPSTAR_MAX_LEVEL_KEY, String(level));
 }
+
+const SPOTDIFF_MAX_LEVEL_KEY = "@gamehub/spotdiff_max_level";
+
+export async function getSpotdiffMaxLevel() {
+  try {
+    const raw = await AsyncStorage.getItem(SPOTDIFF_MAX_LEVEL_KEY);
+    return raw !== null ? parseInt(raw, 10) : -1;
+  } catch {
+    return -1;
+  }
+}
+
+export async function saveSpotdiffMaxLevel(level) {
+  await AsyncStorage.setItem(SPOTDIFF_MAX_LEVEL_KEY, String(level));
+}

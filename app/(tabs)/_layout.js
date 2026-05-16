@@ -13,7 +13,7 @@ import * as Haptics from "expo-haptics";
 import { useOnline } from "../../contexts/OnlineContext";
 import { getEasterEggUnlocked, setEasterEggUnlocked } from "../../utils/storage";
 
-const EasterEggCtx = createContext({ unlocked: false, refresh: () => {} });
+const EasterEggCtx = createContext({ unlocked: false, visible: false, refresh: () => {}, toggleVisible: () => {} });
 export const useEasterEgg = () => useContext(EasterEggCtx);
 
 function OnlineButton() {
@@ -118,7 +118,7 @@ function OnlineButton() {
 }
 
 function EasterEggHeader() {
-  const { refresh } = useEasterEgg();
+  const { unlocked, refresh, toggleVisible } = useEasterEgg();
   const [showPwd, setShowPwd] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
@@ -134,10 +134,15 @@ function EasterEggHeader() {
     } else if (clicks.current >= 3) {
       clearTimeout(timer.current);
       clicks.current = 0;
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setShowPwd(true);
+      if (unlocked) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        toggleVisible();
+      } else {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setShowPwd(true);
+      }
     }
-  }, []);
+  }, [unlocked, toggleVisible]);
 
   const handleSubmit = useCallback(async () => {
     if (password === "666") {
@@ -195,18 +200,27 @@ function EasterEggHeader() {
 
 export default function TabLayout() {
   const [unlocked, setUnlocked] = useState(false);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    getEasterEggUnlocked().then(setUnlocked);
+    getEasterEggUnlocked().then((v) => {
+      setUnlocked(v);
+      setVisible(v);
+    });
   }, []);
 
   const refresh = useCallback(async () => {
     const val = await getEasterEggUnlocked();
     setUnlocked(val);
+    setVisible(val);
+  }, []);
+
+  const toggleVisible = useCallback(() => {
+    setVisible((v) => !v);
   }, []);
 
   return (
-    <EasterEggCtx.Provider value={{ unlocked, refresh }}>
+    <EasterEggCtx.Provider value={{ unlocked, visible, refresh, toggleVisible }}>
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: "#ff4578",
