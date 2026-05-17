@@ -33,6 +33,17 @@ const BOARD_WIDTH = CELL_SIZE * COLS;
 const BOARD_HEIGHT = CELL_SIZE * ROWS;
 const BTN = Math.min(60, Math.floor((width - 16) / 5.5));
 
+const DIFFICULTY = {
+  easy: { label: "简单", desc: "下落较慢，适合新手", baseDrop: 1000, speedDecrement: 50, minDrop: 200 },
+  medium: { label: "中等", desc: "速度适中，有一定挑战", baseDrop: 800, speedDecrement: 70, minDrop: 80 },
+  hard: { label: "困难", desc: "速度很快，高手来战", baseDrop: 600, speedDecrement: 90, minDrop: 40 },
+};
+
+const CONTROL_MODE = [
+  { key: "swipe", label: "滑动控制", desc: "滑动屏幕控制方块" },
+  { key: "buttons", label: "按键控制", desc: "使用底部按钮控制" },
+];
+
 const COLORS = [
   '#00f0f0', // I - cyan
   '#f0f000', // O - yellow
@@ -84,6 +95,9 @@ function randomPiece() {
 }
 
 export default function TetrisGame() {
+  const [screen, setScreen] = useState("select");
+  const [difficulty, setDifficulty] = useState("medium");
+  const [controlMode, setControlMode] = useState("swipe");
   const [board, setBoard] = useState(createBoard);
   const [piece, setPiece] = useState(null);
   const [piecePos, setPiecePos] = useState({ row: 0, col: 3 });
@@ -113,10 +127,15 @@ export default function TetrisGame() {
   linesRef.current = lines;
   const nextPieceRef = useRef(nextPiece);
   nextPieceRef.current = nextPiece;
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
+  const controlModeRef = useRef(controlMode);
+  controlModeRef.current = controlMode;
 
   const rowClearAnim = useSharedValue(0);
   const overlayOpacity = useSharedValue(0);
-  const dropSpeed = Math.max(50, 800 - (level - 1) * 70);
+  const cfg = DIFFICULTY[difficulty];
+  const dropSpeed = Math.max(cfg.minDrop, cfg.baseDrop - (level - 1) * cfg.speedDecrement);
 
   useEffect(() => {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
@@ -295,7 +314,10 @@ export default function TetrisGame() {
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 15 || Math.abs(g.dy) > 15,
       onPanResponderRelease: (_, g) => {
         const { dx, dy } = g;
-        if (Math.abs(dy) > Math.abs(dx) && dy > 40) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          rotate();
+        } else if (Math.abs(dy) > Math.abs(dx) && dy > 40) {
           hardDrop();
         } else if (Math.abs(dx) > Math.abs(dy)) {
           if (dx > 0) moveRight();
@@ -315,6 +337,27 @@ export default function TetrisGame() {
   useEffect(() => {
     spawnPiece();
   }, [spawnPiece]);
+
+  const startGame = useCallback((diff, ctrl) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setDifficulty(diff);
+    setControlMode(ctrl);
+    setScreen("game");
+    setBoard(createBoard());
+    setScore(0);
+    setLevel(1);
+    setLines(0);
+    setGameOver(false);
+    setPaused(false);
+    overlayOpacity.value = 0;
+    setNextPiece(randomPiece());
+    const p = randomPiece();
+    const col = Math.floor((COLS - p.shape[0].length) / 2);
+    setPiece(p);
+    setPiecePos({ row: 0, col });
+    difficultyRef.current = diff;
+    controlModeRef.current = ctrl;
+  }, [overlayOpacity]);
 
   const restartGame = useCallback(() => {
     setBoard(createBoard());
@@ -398,11 +441,73 @@ export default function TetrisGame() {
     );
   };
 
+  // Selection screen
+  if (screen === "select") {
+    const diffBadgeColors = {
+      easy: { bg: "#e8f5e9", text: "#2e7d32" },
+      medium: { bg: "#fff8e1", text: "#e65100" },
+      hard: { bg: "#fce4ec", text: "#c62828" },
+    };
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.topBar}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+            <Text style={styles.backText}>← 返回</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>俄罗斯方块</Text>
+          <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
+            <Text style={s.helpBtnText}>?</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView style={st.selectScroll} contentContainerStyle={st.selectContent}>
+          <Text style={st.selectSectionTitle}>选择操控</Text>
+          <View style={st.modeToggleRow}>
+            {CONTROL_MODE.map((m) => (
+              <TouchableOpacity
+                key={m.key}
+                style={[st.modeToggleBtn, controlMode === m.key && st.modeToggleBtnActive]}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setControlMode(m.key); }}
+                activeOpacity={0.7}
+              >
+                <Text style={[st.modeToggleText, controlMode === m.key && st.modeToggleTextActive]}>
+                  {m.key === "swipe" ? "👆 滑动控制" : "🔘 按键控制"}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={st.selectSectionTitle}>选择难度</Text>
+          {Object.entries(DIFFICULTY).map(([key, val]) => {
+            const badge = diffBadgeColors[key];
+            return (
+              <TouchableOpacity
+                key={key}
+                style={[st.selectCard, difficulty === key && st.selectCardActive]}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setDifficulty(key); }}
+                activeOpacity={0.7}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={st.selectCardTitle}>{val.label}</Text>
+                  <Text style={st.selectCardDesc}>{val.desc}</Text>
+                </View>
+                <View style={[st.diffBadge, { backgroundColor: badge.bg }]}>
+                  <Text style={[st.diffBadgeText, { color: badge.text }]}>{val.label}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+          <TouchableOpacity style={st.startGameBtn} onPress={() => startGame(difficulty, controlMode)} activeOpacity={0.7}>
+            <Text style={st.startGameBtnText}>确认选择</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={styles.backText}>← 返回</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setScreen("select"); }}>
+          <Text style={styles.backText}>← 选关</Text>
         </TouchableOpacity>
         <Text style={styles.title}>俄罗斯方块</Text>
         <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
@@ -413,50 +518,54 @@ export default function TetrisGame() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.gameRow}>
-        <View style={styles.boardWrap} {...panResponder.panHandlers}>
+      {/* Info Row */}
+      <View style={styles.infoRow}>
+        <View style={styles.infoChip}>
+          <Text style={styles.infoChipLabel}>分数</Text>
+          <Text style={styles.infoChipValue}>{score}</Text>
+        </View>
+        <View style={styles.infoChip}>
+          <Text style={styles.infoChipLabel}>等级</Text>
+          <Text style={styles.infoChipValue}>{level}</Text>
+        </View>
+        <View style={styles.infoChip}>
+          <Text style={styles.infoChipLabel}>行数</Text>
+          <Text style={styles.infoChipValue}>{lines}</Text>
+        </View>
+        <View style={styles.infoChip}>
+          <Text style={styles.infoChipLabel}>下一个</Text>
+          {renderNextPiece()}
+        </View>
+      </View>
+
+      {/* Board */}
+      <View style={styles.boardArea}>
+        <View style={styles.boardWrap} {...(controlMode === "swipe" ? panResponder.panHandlers : {})}>
           <Animated.View style={[styles.board, rowAnimStyle]}>
             {renderBoard()}
           </Animated.View>
         </View>
+      </View>
 
-        <View style={styles.sidePanel}>
-          <View style={styles.infoBox}>
-            <Text style={styles.infoLabel}>分数</Text>
-            <Text style={styles.infoValue}>{score}</Text>
-          </View>
-          <View style={styles.infoBox}>
-            <Text style={styles.infoLabel}>等级</Text>
-            <Text style={styles.infoValue}>{level}</Text>
-          </View>
-          <View style={styles.infoBox}>
-            <Text style={styles.infoLabel}>行数</Text>
-            <Text style={styles.infoValue}>{lines}</Text>
-          </View>
-          <View style={styles.infoBox}>
-            <Text style={styles.infoLabel}>下一个</Text>
-            {renderNextPiece()}
-          </View>
+      {controlMode === "buttons" && (
+        <View style={styles.controls}>
+          <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveLeft(); }}>
+            <Text style={styles.ctrlText}>◀</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); rotate(); }}>
+            <Text style={styles.ctrlText}>↻</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveDown(); }}>
+            <Text style={styles.ctrlText}>▼</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveRight(); }}>
+            <Text style={styles.ctrlText}>▶</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.ctrlBtn, styles.dropBtn]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); hardDrop(); }}>
+            <Text style={[styles.ctrlText, { color: '#fff' }]}>▼▼</Text>
+          </TouchableOpacity>
         </View>
-      </View>
-
-      <View style={styles.controls}>
-        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveLeft(); }}>
-          <Text style={styles.ctrlText}>◀</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); rotate(); }}>
-          <Text style={styles.ctrlText}>↻</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveDown(); }}>
-          <Text style={styles.ctrlText}>▼</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ctrlBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); moveRight(); }}>
-          <Text style={styles.ctrlText}>▶</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.ctrlBtn, styles.dropBtn]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); hardDrop(); }}>
-          <Text style={[styles.ctrlText, { color: '#fff' }]}>▼▼</Text>
-        </TouchableOpacity>
-      </View>
+      )}
 
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
@@ -466,6 +575,9 @@ export default function TetrisGame() {
             <Text style={styles.overlayScore}>最终得分：{score}</Text>
             <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
               <Text style={styles.overlayBtnText}>再来一局</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.overlayBtn2} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setScreen("select"); }}>
+              <Text style={styles.overlayBtn2Text}>换个模式</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.overlayBackBtn}
@@ -531,6 +643,33 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingHorizontal: 2,
     gap: 4,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    flexWrap: 'wrap',
+  },
+  infoChip: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e0d8c8',
+    flexDirection: 'row',
+    gap: 4,
+  },
+  infoChipLabel: { fontSize: 10, color: '#888', fontWeight: '600' },
+  infoChipValue: { fontSize: 14, fontWeight: 'bold', color: '#333' },
+  boardArea: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   boardWrap: {
     borderRadius: 8,
@@ -621,4 +760,52 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: '#888', fontSize: 14 },
+  overlayBtn2: {
+    backgroundColor: "#fff", paddingHorizontal: 32, paddingVertical: 12,
+    borderRadius: 24, marginBottom: 10, borderWidth: 1.5, borderColor: "#42a5f5",
+  },
+  overlayBtn2Text: { color: "#42a5f5", fontSize: 16, fontWeight: "600" },
+});
+
+const st = StyleSheet.create({
+  selectScroll: { flex: 1 },
+  selectContent: { padding: 20, paddingBottom: 40 },
+  selectSectionTitle: {
+    fontSize: 18, fontWeight: "700", color: "#333",
+    textAlign: "center", marginBottom: 14, marginTop: 4,
+  },
+  modeToggleRow: {
+    flexDirection: "row", marginBottom: 28,
+    backgroundColor: "#eee", borderRadius: 14, padding: 4,
+    marginHorizontal: 20,
+  },
+  modeToggleBtn: {
+    flex: 1, paddingVertical: 12, borderRadius: 11, alignItems: "center",
+  },
+  modeToggleBtnActive: {
+    backgroundColor: "#fff",
+    shadowColor: "#000", shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1, shadowRadius: 4, elevation: 3,
+  },
+  modeToggleText: { fontSize: 15, fontWeight: "600", color: "#888" },
+  modeToggleTextActive: { color: "#333" },
+  selectCard: {
+    flexDirection: "row", alignItems: "center",
+    backgroundColor: "#fff", borderRadius: 16, padding: 18, marginBottom: 12,
+    borderWidth: 1, borderColor: "#e0d8c8",
+    shadowColor: "#000", shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
+  },
+  selectCardActive: { borderColor: "#42a5f5", backgroundColor: "#e3f2fd" },
+  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#333" },
+  selectCardDesc: { fontSize: 13, color: "#888", marginTop: 4 },
+  diffBadge: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 6 },
+  diffBadgeText: { fontSize: 12, fontWeight: "700" },
+  startGameBtn: {
+    backgroundColor: "#ff4578", marginHorizontal: 20,
+    paddingVertical: 16, borderRadius: 24, alignItems: "center", marginTop: 20,
+    shadowColor: "#ff4578", shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+  },
+  startGameBtnText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
 });

@@ -251,6 +251,7 @@ export default function TabLayout() {
         <Tabs.Screen
           name="index"
           options={{
+            tabBarLabel: "游戏",
             headerTitle: () => <EasterEggHeader />,
             headerRight: () => <OnlineButton />,
             tabBarIcon: ({ color, size }) => (
