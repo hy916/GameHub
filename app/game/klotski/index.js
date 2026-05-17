@@ -9,8 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+const SOUND_MOVE = require('../../../assets/audio/yinxiao.mp3');
 
 const { width, height } = Dimensions.get('window');
 const COLS = 4;
@@ -205,6 +208,27 @@ export default function KlotskiGame() {
   const historyRef = useRef([]);
   const boardRef = useRef(null);
   const boardPosRef = useRef({ left: 0, top: 0 });
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_MOVE, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playMoveSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
 
   // Timer
   useEffect(() => {
@@ -364,6 +388,7 @@ export default function KlotskiGame() {
         return { ...b, row: finalRow, col: finalCol };
       }));
 
+      playMoveSound();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       historyRef.current.push({
         blockId: ds.blockId,
@@ -383,7 +408,7 @@ export default function KlotskiGame() {
     }
     dragRef.current = null;
     setDragOffset(null);
-  }, []);
+  }, [playMoveSound]);
 
   // Selection screen
   if (layoutIdx === null) {

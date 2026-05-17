@@ -1,5 +1,6 @@
+import { Audio } from 'expo-av';
 import { router } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
@@ -11,6 +12,8 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+const SOUND_KAPAI = require('../../../assets/audio/kapai.mp3');
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
@@ -95,6 +98,27 @@ export default function SpiderSolitaireGame() {
   const [showHelp, setShowHelp] = useState(false);
   const [animCol, setAnimCol] = useState(null);
   const historyRef = useRef([]);
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playCardSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
 
   const startGame = (suits) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -171,12 +195,13 @@ export default function SpiderSolitaireGame() {
     newGame.moves++;
     newGame.score = Math.max(0, newGame.score - 1);
     setSelected(null);
+    playCardSound();
     setGame(newGame);
     historyRef.current.push(snapshot);
 
     // 检查完成序列
     checkComplete(newGame);
-  }, [game, selected, winner]);
+  }, [game, selected, winner, playCardSound]);
 
   const checkComplete = (g) => {
     let changed = false;

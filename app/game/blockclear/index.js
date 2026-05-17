@@ -1,10 +1,11 @@
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -72,12 +73,13 @@ function Overlay({ score, onRestart, onBack }) {
 export default function BlockClearGame() {
   const [grid, setGrid] = useState(() => createEmptyGrid());
   const [pieces, setPieces] = useState(() => [randomPiece(), randomPiece(), randomPiece()]);
-  const [selectedPiece, setSelectedPiece] = useState(null);
-  const [previewPos, setPreviewPos] = useState(null);
+  const [dragState, setDragState] = useState(null);
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
+  const boardRef = useRef(null);
+  const boardPosRef = useRef({ x: 0, y: 0, w: 0, h: 0 });
   const gridRef = useRef(grid);
   gridRef.current = grid;
 
@@ -171,8 +173,7 @@ export default function BlockClearGame() {
       newPieces.push(randomPiece());
       return newPieces;
     });
-    setSelectedPiece(null);
-    setPreviewPos(null);
+    setDragState(null);
 
     // Check game over
     setTimeout(() => {
@@ -189,52 +190,90 @@ export default function BlockClearGame() {
     }, 100);
   }, [canPlace, clearRowsCols, pieces, playSound]);
 
-  const handleCellPress = useCallback((row, col) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (gameOver) return;
-    if (!selectedPiece) return;
-    placePiece(selectedPiece, row, col);
-  }, [selectedPiece, placePiece, gameOver]);
-
-  const handlePieceSelect = useCallback((piece) => {
-    if (gameOver) return;
-    setSelectedPiece(prev => prev === piece ? null : piece);
-    setPreviewPos(null);
-  }, [gameOver]);
-
-  const handleCellHover = useCallback((row, col) => {
-    if (!selectedPiece || gameOver) return;
-    if (canPlace(gridRef.current, selectedPiece, row, col)) {
-      setPreviewPos({ row, col });
-    } else {
-      setPreviewPos(null);
-    }
-  }, [selectedPiece, gameOver, canPlace]);
-
   const restart = useCallback(() => {
     setGrid(createEmptyGrid());
     gridRef.current = createEmptyGrid();
     setPieces([randomPiece(), randomPiece(), randomPiece()]);
-    setSelectedPiece(null);
-    setPreviewPos(null);
+    setDragState(null);
     setScore(0);
     setGameOver(false);
   }, []);
 
-  const getPreviewCells = () => {
-    if (!previewPos || !selectedPiece) return [];
+  const createPiecePanResponder = useCallback((piece, pieceIdx) => {
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (evt) => {
+        if (gameOver) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const { pageX, pageY } = evt.nativeEvent;
+        setDragState({
+          piece,
+          pieceIdx,
+          startPageX: pageX,
+          startPageY: pageY,
+          currentPageX: pageX,
+          currentPageY: pageY,
+        });
+      },
+      onPanResponderMove: (evt) => {
+        const { pageX, pageY } = evt.nativeEvent;
+        setDragState(prev => prev ? { ...prev, currentPageX: pageX, currentPageY: pageY } : null);
+      },
+      onPanResponderRelease: async (evt) => {
+        const { pageX, pageY } = evt.nativeEvent;
+        const pos = boardPosRef.current;
+        // Re-measure to be safe
+        let boardPos = pos;
+        if (boardRef.current) {
+          boardPos = await new Promise((resolve) => {
+            boardRef.current.measureInWindow((x, y, w, h) => {
+              resolve({ x, y, w, h });
+            });
+          });
+          boardPosRef.current = boardPos;
+        }
+        if (!boardPos) { setDragState(null); return; }
+        const col = Math.floor((pageX - boardPos.x) / CELL_SIZE);
+        const row = Math.floor((pageY - boardPos.y) / CELL_SIZE);
+        if (canPlace(gridRef.current, piece, row, col)) {
+          placePiece(piece, row, col);
+        }
+        setDragState(null);
+      },
+      onPanResponderTerminate: () => {
+        setDragState(null);
+      },
+    });
+  }, [gameOver, canPlace, placePiece]);
+
+  // Compute preview position from drag state
+  const draggingPiece = dragState?.piece;
+  const previewPos = (() => {
+    if (!dragState || gameOver) return null;
+    const bp = boardPosRef.current;
+    if (!bp || bp.w === 0) return null;
+    const col = Math.floor((dragState.currentPageX - bp.x) / CELL_SIZE);
+    const row = Math.floor((dragState.currentPageY - bp.y) / CELL_SIZE);
+    if (canPlace(gridRef.current, draggingPiece, row, col)) {
+      return { row, col };
+    }
+    return null;
+  })();
+
+  const previewCells = (() => {
+    if (!previewPos || !draggingPiece) return [];
     const cells = [];
-    for (let r = 0; r < selectedPiece.length; r++) {
-      for (let c = 0; c < selectedPiece[r].length; c++) {
-        if (selectedPiece[r][c]) {
+    for (let r = 0; r < draggingPiece.length; r++) {
+      for (let c = 0; c < draggingPiece[r].length; c++) {
+        if (draggingPiece[r][c]) {
           cells.push({ r: previewPos.row + r, c: previewPos.col + c });
         }
       }
     }
     return cells;
-  };
-
-  const previewCells = getPreviewCells();
+  })();
   const previewSet = new Set(previewCells.map(p => `${p.r},${p.c}`));
 
   return (
@@ -253,14 +292,21 @@ export default function BlockClearGame() {
       </View>
 
       <View style={styles.boardWrap}>
-        <View style={styles.board}>
+        <View
+          ref={boardRef}
+          style={styles.board}
+          onLayout={() => {
+            if (boardRef.current) {
+              boardRef.current.measureInWindow((x, y, w, h) => {
+                boardPosRef.current = { x, y, w, h };
+              });
+            }
+          }}
+        >
           {grid.map((row, r) =>
             row.map((cell, c) => (
-              <TouchableOpacity
+              <View
                 key={`${r}-${c}`}
-                onPress={() => handleCellPress(r, c)}
-                onPressIn={() => handleCellHover(r, c)}
-                activeOpacity={0.7}
                 style={[
                   styles.cell,
                   {
@@ -279,37 +325,79 @@ export default function BlockClearGame() {
       </View>
 
       <View style={styles.piecesArea}>
-        <Text style={styles.pieceLabel}>选择方块点击棋盘放置：</Text>
+        <Text style={styles.pieceLabel}>拖拽方块到棋盘放置：</Text>
         <View style={styles.piecesRow}>
-          {pieces.map((piece, i) => (
-            <TouchableOpacity
-              key={i}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handlePieceSelect(piece); }}
-              activeOpacity={0.7}
-              style={[
-                styles.pieceWrap,
-                selectedPiece === piece && styles.pieceSel,
-              ]}
-            >
-              <View style={styles.miniPiece}>
-                {piece.map((row, r) => (
-                  <View key={r} style={styles.miniRow}>
-                    {row.map((cell, c) => (
-                      <View
-                        key={c}
-                        style={[
-                          styles.miniCell,
-                          cell ? { backgroundColor: '#42a5f5' } : { backgroundColor: 'transparent' },
-                        ]}
-                      />
-                    ))}
-                  </View>
-                ))}
+          {pieces.map((piece, i) => {
+            const isDragging = dragState?.pieceIdx === i;
+            const panResponder = useMemo(
+              () => createPiecePanResponder(piece, i),
+              [piece, i, createPiecePanResponder]
+            );
+            return (
+              <View
+                key={i}
+                {...panResponder.panHandlers}
+                style={[
+                  styles.pieceWrap,
+                  isDragging && styles.pieceDragging,
+                ]}
+              >
+                <View style={styles.miniPiece}>
+                  {piece.map((row, r) => (
+                    <View key={r} style={styles.miniRow}>
+                      {row.map((cell, c) => (
+                        <View
+                          key={c}
+                          style={[
+                            styles.miniCell,
+                            cell ? { backgroundColor: '#42a5f5' } : { backgroundColor: 'transparent' },
+                          ]}
+                        />
+                      ))}
+                    </View>
+                  ))}
+                </View>
               </View>
-            </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       </View>
+
+      {/* Floating piece during drag */}
+      {dragState && (() => {
+        const piece = dragState.piece;
+        const totalW = piece[0].length * CELL_SIZE;
+        const totalH = piece.length * CELL_SIZE;
+        return (
+          <View
+            style={[styles.floatingPiece, {
+              left: dragState.currentPageX - totalW / 2,
+              top: dragState.currentPageY - totalH / 2,
+              width: totalW,
+              height: totalH,
+            }]}
+            pointerEvents="none"
+          >
+            {piece.map((row, r) => (
+              <View key={r} style={styles.floatingRow}>
+                {row.map((cell, c) => (
+                  <View
+                    key={c}
+                    style={[
+                      styles.floatingCell,
+                      {
+                        width: CELL_SIZE - 2,
+                        height: CELL_SIZE - 2,
+                        backgroundColor: cell ? 'rgba(66,165,245,0.7)' : 'transparent',
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        );
+      })()}
 
       {gameOver && (
         <Overlay score={score} onRestart={restart} onBack={() => router.back()} />
@@ -320,7 +408,7 @@ export default function BlockClearGame() {
           <View style={styles.helpCard}>
             <ScrollView style={{ maxHeight: height * 0.6 }}>
               <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>从下方选择方块，点击棋盘放置。填满整行或整列即可消除得分。如果无法放置任何方块，游戏结束。</Text>
+              <Text style={styles.helpText}>从下方拖拽方块到棋盘上放置。填满整行或整列即可消除得分。如果无法放置任何方块，游戏结束。</Text>
             </ScrollView>
             <TouchableOpacity style={styles.helpCloseBtn} onPress={() => setShowHelp(false)}>
               <Text style={styles.helpCloseText}>知道了</Text>
@@ -368,9 +456,22 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.8)',
     borderWidth: 2, borderColor: 'transparent',
   },
-  pieceSel: {
-    borderColor: '#42a5f5',
-    backgroundColor: 'rgba(66,165,245,0.1)',
+  pieceDragging: {
+    opacity: 0.3,
+  },
+  floatingPiece: {
+    position: 'absolute',
+    zIndex: 200,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  floatingRow: { flexDirection: 'row' },
+  floatingCell: {
+    margin: 1,
+    borderRadius: 4,
   },
   miniPiece: { alignItems: 'center' },
   miniRow: { flexDirection: 'row' },

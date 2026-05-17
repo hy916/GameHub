@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useAnimatedStyle,
@@ -17,6 +18,8 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+const SOUND_POP = require('../../../assets/audio/pop.mp3');
 
 const { width, height } = Dimensions.get('window');
 const SIZE = 4;
@@ -148,12 +151,34 @@ export default function Game2048() {
   const scoreRef = useRef(score); scoreRef.current = score;
   const bestRef = useRef(best); bestRef.current = best;
   const goRef = useRef(gameOver); goRef.current = gameOver;
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_POP, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playMergeSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
 
   const doMove = useCallback((dir) => {
     if (goRef.current) return;
     const { board: nb, score: add, moved } = moveBoard(boardRef.current, dir);
     if (!moved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (add > 0) playMergeSound();
     const { board: nb2 } = addTile(nb);
     const ns = scoreRef.current + add;
     setBoard(nb2); setScore(ns);

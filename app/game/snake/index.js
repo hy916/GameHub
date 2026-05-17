@@ -1,3 +1,4 @@
+import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +22,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const SOUND_EAT = require("../../../assets/audio/chi.mp3");
 
 const { width, height } = Dimensions.get("window");
 const GRID_SIZE = 20;
@@ -203,6 +206,28 @@ export default function SnakeGame() {
 
   const headScale = useSharedValue(1);
   const foodScale = useSharedValue(1);
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_EAT, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playEatSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
+
   const scorePop = useSharedValue(1);
   const overlayOpacity = useSharedValue(0);
 
@@ -246,6 +271,7 @@ export default function SnakeGame() {
 
     if (newHead.x === food.x && newHead.y === food.y) {
       // 吃到食物：蛇头弹跳 + 分数弹跳
+      playEatSound();
       headScale.value = withSpring(1.35, { damping: 8 }, () => {
         headScale.value = withSpring(1);
       });
@@ -264,7 +290,7 @@ export default function SnakeGame() {
     }
 
     setSnake(newSnake);
-  }, [food, headScale, scorePop]);
+  }, [food, headScale, scorePop, playEatSound]);
 
   useEffect(() => {
     if (gameOver || !gameStarted) return;

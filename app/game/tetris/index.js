@@ -1,3 +1,4 @@
+import { Audio } from 'expo-av';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -18,6 +19,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+
+const SOUND_SELECT = require('../../../assets/audio/select.mp3');
+const SOUND_SWOOSH = require('../../../assets/audio/sou.mp3');
+const SOUND_CLEAR = require('../../../assets/audio/clear.mp3');
 
 const { width, height } = Dimensions.get('window');
 const COLS = 10;
@@ -132,6 +137,48 @@ export default function TetrisGame() {
   const controlModeRef = useRef(controlMode);
   controlModeRef.current = controlMode;
 
+  const selectSoundRef = useRef(null);
+  const swooshSoundRef = useRef(null);
+  const clearSoundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_SELECT, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) selectSoundRef.current = sound;
+    });
+    return () => { cancelled = true; if (selectSoundRef.current) selectSoundRef.current.unloadAsync(); };
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_SWOOSH, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) swooshSoundRef.current = sound;
+    });
+    return () => { cancelled = true; if (swooshSoundRef.current) swooshSoundRef.current.unloadAsync(); };
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_CLEAR, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) clearSoundRef.current = sound;
+    });
+    return () => { cancelled = true; if (clearSoundRef.current) clearSoundRef.current.unloadAsync(); };
+  }, []);
+
+  const playRotateSound = useCallback(async () => {
+    if (selectSoundRef.current) {
+      try { await selectSoundRef.current.setPositionAsync(0); await selectSoundRef.current.playAsync(); } catch {}
+    }
+  }, []);
+  const playSwooshSound = useCallback(async () => {
+    if (swooshSoundRef.current) {
+      try { await swooshSoundRef.current.setPositionAsync(0); await swooshSoundRef.current.playAsync(); } catch {}
+    }
+  }, []);
+  const playClearSound = useCallback(async () => {
+    if (clearSoundRef.current) {
+      try { await clearSoundRef.current.setPositionAsync(0); await clearSoundRef.current.playAsync(); } catch {}
+    }
+  }, []);
+
   const rowClearAnim = useSharedValue(0);
   const overlayOpacity = useSharedValue(0);
   const cfg = DIFFICULTY[difficulty];
@@ -204,6 +251,7 @@ export default function TetrisGame() {
     }
 
     if (cleared > 0) {
+      playClearSound();
       rowClearAnim.value = withSpring(1, { damping: 10 }, () => {
         rowClearAnim.value = 0;
       });
@@ -220,7 +268,7 @@ export default function TetrisGame() {
     setScore(newScore);
 
     spawnPiece();
-  }, [spawnPiece, rowClearAnim]);
+  }, [spawnPiece, rowClearAnim, playClearSound]);
 
   const moveDown = useCallback(() => {
     if (gameOverRef.current || pausedRef.current) return;
@@ -259,17 +307,21 @@ export default function TetrisGame() {
     const rotated = rotateShape(curPiece.shape);
     if (!collides(boardRef.current, rotated, pos.row, pos.col)) {
       setPiece(p => ({ ...p, shape: rotated }));
+      playRotateSound();
     } else if (!collides(boardRef.current, rotated, pos.row, pos.col - 1)) {
       setPiece(p => ({ ...p, shape: rotated }));
       setPiecePos(p => ({ ...p, col: p.col - 1 }));
+      playRotateSound();
     } else if (!collides(boardRef.current, rotated, pos.row, pos.col + 1)) {
       setPiece(p => ({ ...p, shape: rotated }));
       setPiecePos(p => ({ ...p, col: p.col + 1 }));
+      playRotateSound();
     }
-  }, [collides]);
+  }, [collides, playRotateSound]);
 
   const hardDrop = useCallback(() => {
     if (gameOverRef.current || pausedRef.current || !pieceRef.current) return;
+    playSwooshSound();
     const curBoard = boardRef.current;
     const curPiece = pieceRef.current;
     const pos = piecePosRef.current;
@@ -298,6 +350,7 @@ export default function TetrisGame() {
       else cleaned.push(newBoard[r]);
     }
     while (cleaned.length < ROWS) cleaned.unshift(Array(COLS).fill(null));
+    if (cleared > 0) playClearSound();
     setBoard(cleaned);
     const newLines = linesRef.current + cleared;
     const newLevel = Math.floor(newLines / 10) + 1;
@@ -306,7 +359,7 @@ export default function TetrisGame() {
     setLines(newLines);
     setLevel(newLevel);
     spawnPiece();
-  }, [collides, spawnPiece]);
+  }, [collides, spawnPiece, playSwooshSound, playClearSound]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -651,7 +704,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    flexWrap: 'wrap',
+    minHeight: 56,
   },
   infoChip: {
     backgroundColor: '#fff',
@@ -663,6 +716,7 @@ const styles = StyleSheet.create({
     borderColor: '#e0d8c8',
     flexDirection: 'row',
     gap: 4,
+    minHeight: 40,
   },
   infoChipLabel: { fontSize: 10, color: '#888', fontWeight: '600' },
   infoChipValue: { fontSize: 14, fontWeight: 'bold', color: '#333' },

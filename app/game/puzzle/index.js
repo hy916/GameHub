@@ -1,3 +1,4 @@
+import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
@@ -17,6 +18,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { ClipPath, Defs, Path, Image as SvgImage } from "react-native-svg";
 
+const SOUND_POP = require("../../../assets/audio/pop.mp3");
+const SOUND_WRONG = require("../../../assets/audio/weidazhong.mp3");
+
 const { width: SW, height: SH } = Dimensions.get("window");
 const DEFAULT_IMAGE = require("../../../assets/images/puzzle.jpg");
 const BOARD_SIZE = Math.floor(
@@ -25,6 +29,7 @@ const BOARD_SIZE = Math.floor(
 const HELP_MAX_HEIGHT = SH * 0.62;
 const TRAY_GAP = 4;
 const TRAY_PADDING = 6;
+const TRAY_BG = "#f5efe0";
 
 const PUZZLE_TYPES = {
   irregular: {
@@ -122,67 +127,109 @@ function getTrayPieceSize(size) {
   let pieceSize = Math.floor(available / columns);
 
   for (let i = 0; i < 3; i++) {
-    pieceSize = Math.floor(available / columns - getTabSize(pieceSize) * 2);
+    pieceSize = Math.floor(
+      available / columns - getPiecePadding(pieceSize) * 2,
+    );
   }
 
   return Math.max(24, pieceSize);
 }
 
+function getKnobMetrics(size, tab) {
+  const start = size * 0.31;
+  const end = size * 0.69;
+  const wide = end - start;
+  const depth = tab * 1.32;
+  const radius = Math.min(wide / 2, depth);
+
+  return { depth, end, radius, start, wide };
+}
+
+function getPiecePadding(pieceSize) {
+  const tab = getTabSize(pieceSize);
+  const { depth } = getKnobMetrics(pieceSize, tab);
+
+  return Math.ceil(Math.max(tab, depth) + 1);
+}
+
 function topEdgePath(x, y, size, tab, edge) {
   if (edge === EDGE_FLAT) return `L ${x + size} ${y}`;
-  const d = edge === EDGE_OUT ? -tab : tab;
+  const { depth, end, radius, start } = getKnobMetrics(size, tab);
+  const dir = edge === EDGE_OUT ? -1 : 1;
+  const outerY = y + dir * depth;
 
   return [
-    `L ${x + size * 0.32} ${y}`,
-    `C ${x + size * 0.32} ${y + d} ${x + size * 0.42} ${y + d} ${x + size * 0.44} ${y + d}`,
-    `C ${x + size * 0.5} ${y + d * 1.26} ${x + size * 0.56} ${y + d * 1.26} ${x + size * 0.58} ${y + d}`,
-    `C ${x + size * 0.68} ${y + d} ${x + size * 0.68} ${y} ${x + size * 0.66} ${y}`,
+    `L ${x + start} ${y}`,
+    `L ${x + start} ${outerY - dir * radius}`,
+    `Q ${x + start} ${outerY} ${x + start + radius} ${outerY}`,
+    `L ${x + end - radius} ${outerY}`,
+    `Q ${x + end} ${outerY} ${x + end} ${outerY - dir * radius}`,
+    `L ${x + end} ${y}`,
     `L ${x + size} ${y}`,
   ].join(" ");
 }
 
 function rightEdgePath(x, y, size, tab, edge) {
   if (edge === EDGE_FLAT) return `L ${x + size} ${y + size}`;
-  const d = edge === EDGE_OUT ? tab : -tab;
+  const { depth, end, radius, start } = getKnobMetrics(size, tab);
+  const dir = edge === EDGE_OUT ? 1 : -1;
+  const baseX = x + size;
+  const outerX = baseX + dir * depth;
 
   return [
-    `L ${x + size} ${y + size * 0.32}`,
-    `C ${x + size + d} ${y + size * 0.32} ${x + size + d} ${y + size * 0.42} ${x + size + d} ${y + size * 0.44}`,
-    `C ${x + size + d * 1.26} ${y + size * 0.5} ${x + size + d * 1.26} ${y + size * 0.56} ${x + size + d} ${y + size * 0.58}`,
-    `C ${x + size + d} ${y + size * 0.68} ${x + size} ${y + size * 0.68} ${x + size} ${y + size * 0.66}`,
-    `L ${x + size} ${y + size}`,
+    `L ${baseX} ${y + start}`,
+    `L ${outerX - dir * radius} ${y + start}`,
+    `Q ${outerX} ${y + start} ${outerX} ${y + start + radius}`,
+    `L ${outerX} ${y + end - radius}`,
+    `Q ${outerX} ${y + end} ${outerX - dir * radius} ${y + end}`,
+    `L ${baseX} ${y + end}`,
+    `L ${baseX} ${y + size}`,
   ].join(" ");
 }
 
 function bottomEdgePath(x, y, size, tab, edge) {
   if (edge === EDGE_FLAT) return `L ${x} ${y + size}`;
-  const d = edge === EDGE_OUT ? tab : -tab;
+  const { depth, end, radius, start } = getKnobMetrics(size, tab);
+  const dir = edge === EDGE_OUT ? 1 : -1;
+  const baseY = y + size;
+  const outerY = baseY + dir * depth;
 
   return [
-    `L ${x + size * 0.68} ${y + size}`,
-    `C ${x + size * 0.68} ${y + size + d} ${x + size * 0.58} ${y + size + d} ${x + size * 0.56} ${y + size + d}`,
-    `C ${x + size * 0.5} ${y + size + d * 1.26} ${x + size * 0.44} ${y + size + d * 1.26} ${x + size * 0.42} ${y + size + d}`,
-    `C ${x + size * 0.32} ${y + size + d} ${x + size * 0.32} ${y + size} ${x + size * 0.34} ${y + size}`,
-    `L ${x} ${y + size}`,
+    `L ${x + end} ${baseY}`,
+    `L ${x + end} ${outerY - dir * radius}`,
+    `Q ${x + end} ${outerY} ${x + end - radius} ${outerY}`,
+    `L ${x + start + radius} ${outerY}`,
+    `Q ${x + start} ${outerY} ${x + start} ${outerY - dir * radius}`,
+    `L ${x + start} ${baseY}`,
+    `L ${x} ${baseY}`,
   ].join(" ");
 }
 
 function leftEdgePath(x, y, size, tab, edge) {
   if (edge === EDGE_FLAT) return `L ${x} ${y}`;
-  const d = edge === EDGE_OUT ? -tab : tab;
+  const { depth, end, radius, start } = getKnobMetrics(size, tab);
+  const dir = edge === EDGE_OUT ? -1 : 1;
+  const outerX = x + dir * depth;
 
   return [
-    `L ${x} ${y + size * 0.68}`,
-    `C ${x + d} ${y + size * 0.68} ${x + d} ${y + size * 0.58} ${x + d} ${y + size * 0.56}`,
-    `C ${x + d * 1.26} ${y + size * 0.5} ${x + d * 1.26} ${y + size * 0.44} ${x + d} ${y + size * 0.42}`,
-    `C ${x + d} ${y + size * 0.32} ${x} ${y + size * 0.32} ${x} ${y + size * 0.34}`,
+    `L ${x} ${y + end}`,
+    `L ${outerX - dir * radius} ${y + end}`,
+    `Q ${outerX} ${y + end} ${outerX} ${y + end - radius}`,
+    `L ${outerX} ${y + start + radius}`,
+    `Q ${outerX} ${y + start} ${outerX - dir * radius} ${y + start}`,
+    `L ${x} ${y + start}`,
     `L ${x} ${y}`,
   ].join(" ");
 }
 
-function buildPiecePath(piece, pieceSize, tab) {
-  const x = tab;
-  const y = tab;
+function buildPiecePath(
+  piece,
+  pieceSize,
+  tab,
+  padding = getPiecePadding(pieceSize),
+) {
+  const x = padding;
+  const y = padding;
 
   return [
     `M ${x} ${y}`,
@@ -192,6 +239,72 @@ function buildPiecePath(piece, pieceSize, tab) {
     leftEdgePath(x, y, pieceSize, tab, piece.left),
     "Z",
   ].join(" ");
+}
+
+function buildCutoutPaths(
+  piece,
+  pieceSize,
+  tab,
+  padding = getPiecePadding(pieceSize),
+) {
+  const x = padding;
+  const y = padding;
+  const s = pieceSize;
+  const paths = [];
+
+  if (piece.top === EDGE_IN) {
+    paths.push(
+      [
+        `M ${x + s * 0.32} ${y}`,
+        `C ${x + s * 0.32} ${y + tab} ${x + s * 0.42} ${y + tab} ${x + s * 0.44} ${y + tab}`,
+        `C ${x + s * 0.5} ${y + tab * 1.26} ${x + s * 0.56} ${y + tab * 1.26} ${x + s * 0.58} ${y + tab}`,
+        `C ${x + s * 0.68} ${y + tab} ${x + s * 0.68} ${y} ${x + s * 0.66} ${y}`,
+        `L ${x + s * 0.32} ${y}`,
+        "Z",
+      ].join(" "),
+    );
+  }
+
+  if (piece.right === EDGE_IN) {
+    paths.push(
+      [
+        `M ${x + s} ${y + s * 0.32}`,
+        `C ${x + s - tab} ${y + s * 0.32} ${x + s - tab} ${y + s * 0.42} ${x + s - tab} ${y + s * 0.44}`,
+        `C ${x + s - tab * 1.26} ${y + s * 0.5} ${x + s - tab * 1.26} ${y + s * 0.56} ${x + s - tab} ${y + s * 0.58}`,
+        `C ${x + s - tab} ${y + s * 0.68} ${x + s} ${y + s * 0.68} ${x + s} ${y + s * 0.66}`,
+        `L ${x + s} ${y + s * 0.32}`,
+        "Z",
+      ].join(" "),
+    );
+  }
+
+  if (piece.bottom === EDGE_IN) {
+    paths.push(
+      [
+        `M ${x + s * 0.68} ${y + s}`,
+        `C ${x + s * 0.68} ${y + s - tab} ${x + s * 0.58} ${y + s - tab} ${x + s * 0.56} ${y + s - tab}`,
+        `C ${x + s * 0.5} ${y + s - tab * 1.26} ${x + s * 0.44} ${y + s - tab * 1.26} ${x + s * 0.42} ${y + s - tab}`,
+        `C ${x + s * 0.32} ${y + s - tab} ${x + s * 0.32} ${y + s} ${x + s * 0.34} ${y + s}`,
+        `L ${x + s * 0.68} ${y + s}`,
+        "Z",
+      ].join(" "),
+    );
+  }
+
+  if (piece.left === EDGE_IN) {
+    paths.push(
+      [
+        `M ${x} ${y + s * 0.68}`,
+        `C ${x + tab} ${y + s * 0.68} ${x + tab} ${y + s * 0.58} ${x + tab} ${y + s * 0.56}`,
+        `C ${x + tab * 1.26} ${y + s * 0.5} ${x + tab * 1.26} ${y + s * 0.44} ${x + tab} ${y + s * 0.42}`,
+        `C ${x + tab} ${y + s * 0.32} ${x} ${y + s * 0.32} ${x} ${y + s * 0.34}`,
+        `L ${x} ${y + s * 0.68}`,
+        "Z",
+      ].join(" "),
+    );
+  }
+
+  return paths;
 }
 
 function verticalJigsawPath(x, y, cell, tab, sign) {
@@ -322,6 +435,7 @@ function PuzzleGridOverlay({ type, size, boardSize, edges }) {
 
 function JigsawPieceVisual({
   clipId,
+  cutoutFill,
   gridSize,
   imageSource,
   piece,
@@ -330,10 +444,15 @@ function JigsawPieceVisual({
   variant = "piece",
 }) {
   const tab = getTabSize(pieceSize);
-  const totalSize = pieceSize + tab * 2;
+  const padding = getPiecePadding(pieceSize);
+  const totalSize = pieceSize + padding * 2;
   const path = useMemo(
-    () => buildPiecePath(piece, pieceSize, tab),
-    [piece, pieceSize, tab],
+    () => buildPiecePath(piece, pieceSize, tab, padding),
+    [padding, piece, pieceSize, tab],
+  );
+  const cutoutPaths = useMemo(
+    () => buildCutoutPaths(piece, pieceSize, tab, padding),
+    [padding, piece, pieceSize, tab],
   );
   const imageSize = pieceSize * gridSize;
   const stroke = variant === "slot" ? "#b9c0c9" : "#f8fafc";
@@ -353,8 +472,8 @@ function JigsawPieceVisual({
       {showImage ? (
         <SvgImage
           href={imageSource}
-          x={tab - piece.col * pieceSize}
-          y={tab - piece.row * pieceSize}
+          x={padding - piece.col * pieceSize}
+          y={padding - piece.row * pieceSize}
           width={imageSize}
           height={imageSize}
           clipPath={`url(#${clipId})`}
@@ -363,6 +482,12 @@ function JigsawPieceVisual({
       ) : (
         <Path d={path} fill="none" />
       )}
+
+      {showImage &&
+        cutoutFill &&
+        cutoutPaths.map((cutoutPath, idx) => (
+          <Path key={`cutout-${idx}`} d={cutoutPath} fill={cutoutFill} />
+        ))}
 
       <Path
         d={path}
@@ -381,6 +506,232 @@ function JigsawPieceVisual({
         strokeWidth={variant === "slot" ? 0.7 : 0.8}
       />
     </Svg>
+  );
+}
+
+function PieceImagePatch({
+  gridSize,
+  imageSource,
+  patchStyle,
+  piece,
+  pieceSize,
+}) {
+  const padding = getPiecePadding(pieceSize);
+  const imageSize = pieceSize * gridSize;
+  const left = patchStyle.left ?? 0;
+  const top = patchStyle.top ?? 0;
+
+  return (
+    <View style={[styles.pieceImagePatch, patchStyle]}>
+      <Image
+        source={imageSource}
+        resizeMode="cover"
+        style={[
+          styles.piecePatchImage,
+          {
+            width: imageSize,
+            height: imageSize,
+            transform: [
+              { translateX: padding - piece.col * pieceSize - left },
+              { translateY: padding - piece.row * pieceSize - top },
+            ],
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+function TrayJigsawPieceVisual({ gridSize, imageSource, piece, pieceSize }) {
+  const tab = getTabSize(pieceSize);
+  const padding = getPiecePadding(pieceSize);
+  const totalSize = pieceSize + padding * 2;
+  const path = useMemo(
+    () => buildPiecePath(piece, pieceSize, tab, padding),
+    [padding, piece, pieceSize, tab],
+  );
+  const { depth, radius, start, wide } = getKnobMetrics(pieceSize, tab);
+  const cutoutFill = TRAY_BG;
+
+  const topPatch = {
+    left: padding + start,
+    top: padding - depth,
+    width: wide,
+    height: depth + 1,
+    borderTopLeftRadius: radius,
+    borderTopRightRadius: radius,
+  };
+  const rightPatch = {
+    left: padding + pieceSize - 1,
+    top: padding + start,
+    width: depth + 1,
+    height: wide,
+    borderTopRightRadius: radius,
+    borderBottomRightRadius: radius,
+  };
+  const bottomPatch = {
+    left: padding + start,
+    top: padding + pieceSize - 1,
+    width: wide,
+    height: depth + 1,
+    borderBottomLeftRadius: radius,
+    borderBottomRightRadius: radius,
+  };
+  const leftPatch = {
+    left: padding - depth,
+    top: padding + start,
+    width: depth + 1,
+    height: wide,
+    borderTopLeftRadius: radius,
+    borderBottomLeftRadius: radius,
+  };
+
+  const topCutout = {
+    left: topPatch.left,
+    top: padding - 1,
+    width: topPatch.width,
+    height: depth + 2,
+    borderBottomLeftRadius: radius,
+    borderBottomRightRadius: radius,
+  };
+  const rightCutout = {
+    left: padding + pieceSize - depth - 1,
+    top: rightPatch.top,
+    width: depth + 2,
+    height: rightPatch.height,
+    borderTopLeftRadius: radius,
+    borderBottomLeftRadius: radius,
+  };
+  const bottomCutout = {
+    left: bottomPatch.left,
+    top: padding + pieceSize - depth - 1,
+    width: bottomPatch.width,
+    height: depth + 2,
+    borderTopLeftRadius: radius,
+    borderTopRightRadius: radius,
+  };
+  const leftCutout = {
+    left: padding - 1,
+    top: leftPatch.top,
+    width: depth + 2,
+    height: leftPatch.height,
+    borderTopRightRadius: radius,
+    borderBottomRightRadius: radius,
+  };
+
+  return (
+    <View style={{ width: totalSize, height: totalSize }}>
+      <PieceImagePatch
+        gridSize={gridSize}
+        imageSource={imageSource}
+        patchStyle={{
+          left: padding,
+          top: padding,
+          width: pieceSize,
+          height: pieceSize,
+        }}
+        piece={piece}
+        pieceSize={pieceSize}
+      />
+
+      {piece.top === EDGE_OUT && (
+        <PieceImagePatch
+          gridSize={gridSize}
+          imageSource={imageSource}
+          patchStyle={topPatch}
+          piece={piece}
+          pieceSize={pieceSize}
+        />
+      )}
+      {piece.right === EDGE_OUT && (
+        <PieceImagePatch
+          gridSize={gridSize}
+          imageSource={imageSource}
+          patchStyle={rightPatch}
+          piece={piece}
+          pieceSize={pieceSize}
+        />
+      )}
+      {piece.bottom === EDGE_OUT && (
+        <PieceImagePatch
+          gridSize={gridSize}
+          imageSource={imageSource}
+          patchStyle={bottomPatch}
+          piece={piece}
+          pieceSize={pieceSize}
+        />
+      )}
+      {piece.left === EDGE_OUT && (
+        <PieceImagePatch
+          gridSize={gridSize}
+          imageSource={imageSource}
+          patchStyle={leftPatch}
+          piece={piece}
+          pieceSize={pieceSize}
+        />
+      )}
+
+      {piece.top === EDGE_IN && (
+        <View
+          style={[
+            styles.pieceCutoutPatch,
+            topCutout,
+            { backgroundColor: cutoutFill },
+          ]}
+        />
+      )}
+      {piece.right === EDGE_IN && (
+        <View
+          style={[
+            styles.pieceCutoutPatch,
+            rightCutout,
+            { backgroundColor: cutoutFill },
+          ]}
+        />
+      )}
+      {piece.bottom === EDGE_IN && (
+        <View
+          style={[
+            styles.pieceCutoutPatch,
+            bottomCutout,
+            { backgroundColor: cutoutFill },
+          ]}
+        />
+      )}
+      {piece.left === EDGE_IN && (
+        <View
+          style={[
+            styles.pieceCutoutPatch,
+            leftCutout,
+            { backgroundColor: cutoutFill },
+          ]}
+        />
+      )}
+
+      <Svg
+        width={totalSize}
+        height={totalSize}
+        viewBox={`0 0 ${totalSize} ${totalSize}`}
+        style={styles.trayPieceOutline}
+      >
+        <Path
+          d={path}
+          fill="none"
+          stroke="#f8fafc"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.8}
+        />
+        <Path
+          d={path}
+          fill="none"
+          stroke="rgba(44,52,64,0.42)"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={0.8}
+        />
+      </Svg>
+    </View>
   );
 }
 
@@ -419,7 +770,7 @@ function DraggableTrayPiece({
     [onDragEnd, onDragMove, onDragStart, piece.id, pieceSize],
   );
 
-  const tab = getTabSize(pieceSize);
+  const padding = getPiecePadding(pieceSize);
 
   return (
     <View
@@ -427,19 +778,17 @@ function DraggableTrayPiece({
       style={[
         styles.trayPiece,
         {
-          width: pieceSize + tab * 2,
-          height: pieceSize + tab * 2,
+          width: pieceSize + padding * 2,
+          height: pieceSize + padding * 2,
         },
         dragging && styles.trayPieceDragging,
       ]}
     >
-      <JigsawPieceVisual
-        clipId={`tray-piece-${piece.id}`}
+      <TrayJigsawPieceVisual
         gridSize={gridSize}
         imageSource={imageSource}
         piece={piece}
         pieceSize={pieceSize}
-        showImage
       />
     </View>
   );
@@ -499,6 +848,50 @@ function PuzzleTile({
 
 export default function PuzzleGame() {
   const boardRef = useRef(null);
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_POP, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playPopSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
+
+  const wrongSoundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_WRONG, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) wrongSoundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (wrongSoundRef.current) wrongSoundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playWrongSound = useCallback(async () => {
+    const sound = wrongSoundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
+
   const [screen, setScreen] = useState("select");
   const [puzzleType, setPuzzleType] = useState("irregular");
   const [difficulty, setDifficulty] = useState("easy");
@@ -519,6 +912,7 @@ export default function PuzzleGame() {
   const [moves, setMoves] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [solved, setSolved] = useState(false);
+  const [showComplete, setShowComplete] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [imageUri, setImageUri] = useState(null);
@@ -540,6 +934,7 @@ export default function PuzzleGame() {
       setMoves(0);
       setSeconds(0);
       setSolved(false);
+      setShowComplete(false);
     },
     [gridSize],
   );
@@ -607,6 +1002,7 @@ export default function PuzzleGame() {
 
       if (isSolved(nextPieces)) {
         setSolved(true);
+        setShowComplete(true);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     },
@@ -662,6 +1058,7 @@ export default function PuzzleGame() {
           placedPieces[targetIndex] === null;
 
         if (!canPlace) {
+          playWrongSound();
           cancelDrag();
           return;
         }
@@ -671,14 +1068,16 @@ export default function PuzzleGame() {
         setPlacedPieces(nextPlaced);
         setMoves((value) => value + 1);
         setDragState(null);
+        playPopSound();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
         if (nextPlaced.every((piece) => piece !== null)) {
           setSolved(true);
+          setShowComplete(true);
         }
       });
     },
-    [cancelDrag, gridSize, placedPieces],
+    [cancelDrag, gridSize, placedPieces, playPopSound, playWrongSound],
   );
 
   const renderSelectScreen = () => {
@@ -862,7 +1261,7 @@ export default function PuzzleGame() {
 
   const renderIrregularBoard = () => {
     const cell = BOARD_SIZE / gridSize;
-    const tab = getTabSize(cell);
+    const padding = getPiecePadding(cell);
 
     return (
       <>
@@ -893,8 +1292,8 @@ export default function PuzzleGame() {
                   style={[
                     styles.slotShapeWrap,
                     {
-                      left: -tab,
-                      top: -tab,
+                      left: -padding,
+                      top: -padding,
                     },
                   ]}
                 >
@@ -925,10 +1324,10 @@ export default function PuzzleGame() {
                   style={[
                     styles.placedPiece,
                     {
-                      left: col * cell - tab,
-                      top: row * cell - tab,
-                      width: cell + tab * 2,
-                      height: cell + tab * 2,
+                      left: col * cell - padding,
+                      top: row * cell - padding,
+                      width: cell + padding * 2,
+                      height: cell + padding * 2,
                     },
                   ]}
                 >
@@ -977,8 +1376,8 @@ export default function PuzzleGame() {
     if (!dragState) return null;
 
     const piece = jigsawPieces[dragState.pieceId];
-    const tab = getTabSize(dragState.pieceSize);
-    const totalSize = dragState.pieceSize + tab * 2;
+    const padding = getPiecePadding(dragState.pieceSize);
+    const totalSize = dragState.pieceSize + padding * 2;
 
     return (
       <View
@@ -993,13 +1392,11 @@ export default function PuzzleGame() {
           },
         ]}
       >
-        <JigsawPieceVisual
-          clipId={`floating-${piece.id}`}
+        <TrayJigsawPieceVisual
           gridSize={gridSize}
           imageSource={imageSource}
           piece={piece}
           pieceSize={dragState.pieceSize}
-          showImage
         />
       </View>
     );
@@ -1062,7 +1459,7 @@ export default function PuzzleGame() {
       {screen === "select" ? renderSelectScreen() : renderGameScreen()}
       {renderFloatingPiece()}
 
-      {solved && (
+      {showComplete && (
         <View style={styles.overlay}>
           <View style={styles.overlayCard}>
             <Text style={styles.overlayEmoji}>🎉</Text>
@@ -1070,6 +1467,15 @@ export default function PuzzleGame() {
             <Text style={styles.overlaySubtitle}>
               用时 {formatTime(seconds)} · {moves} 步
             </Text>
+            <TouchableOpacity
+              style={styles.overlayBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowComplete(false);
+              }}
+            >
+              <Text style={styles.overlayBtnText}>查看拼图</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.overlayBtn}
               onPress={() => {
@@ -1083,6 +1489,7 @@ export default function PuzzleGame() {
               style={styles.overlayBackBtn}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowComplete(false);
                 setScreen("select");
               }}
             >
@@ -1258,7 +1665,7 @@ const styles = StyleSheet.create({
   infoPanel: {
     width: "100%",
     maxWidth: 560,
-    backgroundColor: "#f5efe0",
+    backgroundColor: TRAY_BG,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
@@ -1399,7 +1806,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignContent: "flex-start",
     gap: TRAY_GAP,
-    backgroundColor: "#f5efe0",
+    backgroundColor: TRAY_BG,
     borderWidth: 1,
     borderColor: "#eadfcb",
     borderRadius: 14,
@@ -1408,6 +1815,23 @@ const styles = StyleSheet.create({
   trayPiece: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  pieceImagePatch: {
+    position: "absolute",
+    overflow: "hidden",
+    backgroundColor: TRAY_BG,
+  },
+  piecePatchImage: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+  },
+  pieceCutoutPatch: {
+    position: "absolute",
+  },
+  trayPieceOutline: {
+    ...StyleSheet.absoluteFillObject,
+    pointerEvents: "none",
   },
   trayPieceDragging: {
     opacity: 0.28,

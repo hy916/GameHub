@@ -1,3 +1,4 @@
+import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -40,6 +41,9 @@ const PIPE_IMAGE_HEIGHT = Math.floor(PIPE_WIDTH * 5.4);
 
 const TOP_PIPE_IMAGE = require("../../../assets/images/flappy/top-pipe.png");
 const BOTTOM_PIPE_IMAGE = require("../../../assets/images/flappy/bottom-pipe.png");
+
+const SOUND_CLICK = require("../../../assets/audio/dianji.mp3");
+
 export default function FlappyGame() {
   const [birdY, setBirdY] = useState(height / 2);
   const [birdVel, setBirdVel] = useState(0);
@@ -67,6 +71,28 @@ export default function FlappyGame() {
 
   const gameLoopRef = useRef(null);
   const spawnTimerRef = useRef(null);
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_CLICK, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playClickSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
+
   const birdCruise = useSharedValue(0);
   const birdRotation = useSharedValue(0);
   const overlayOpacity = useSharedValue(0);
@@ -117,6 +143,7 @@ export default function FlappyGame() {
 
   const flap = useCallback(() => {
     if (gameOverRef.current) return;
+    playClickSound();
     if (!gameStartedRef.current) {
       setGameStarted(true);
       spawnPipe();
@@ -127,7 +154,7 @@ export default function FlappyGame() {
     setTimeout(() => {
       birdRotation.value = withSpring(0, { damping: 8 });
     }, 200);
-  }, [spawnPipe, birdRotation]);
+  }, [spawnPipe, birdRotation, playClickSound]);
 
   useEffect(() => {
     if (!gameStarted || gameOver) return;

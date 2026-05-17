@@ -1,6 +1,7 @@
+import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Modal,
@@ -11,6 +12,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -103,6 +106,27 @@ export default function SolitaireGame() {
   const [selected, setSelected] = useState(null); // { source: 'waste'|'tableau'|'foundation', pileIdx, cardIdx }
   const [winner, setWinner] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
+  const soundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) soundRef.current = sound;
+    });
+    return () => {
+      cancelled = true;
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
+  }, []);
+
+  const playCardSound = useCallback(async () => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    try {
+      await sound.setPositionAsync(0);
+      await sound.playAsync();
+    } catch {}
+  }, []);
 
   const drawCard = useCallback(() => {
     if (winner) return;
@@ -189,6 +213,7 @@ export default function SolitaireGame() {
             }
             setGame(g);
             setSelected(null);
+            playCardSound();
             checkWin(g);
             return;
           }
@@ -212,6 +237,7 @@ export default function SolitaireGame() {
             }
             setGame(g);
             setSelected(null);
+            playCardSound();
             checkWin(g);
             return;
           }
@@ -254,7 +280,7 @@ export default function SolitaireGame() {
         }
       }
     },
-    [game, selected, winner],
+    [game, selected, winner, playCardSound],
   );
 
   const checkWin = (g) => {
