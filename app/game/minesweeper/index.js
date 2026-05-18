@@ -191,8 +191,11 @@ export default function MineSweeper() {
     return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
   };
 
-  const wid = Math.min((width - 32) / mode.cols, 40);
-  const fontSize = wid * 0.5;
+  const cellSize = Math.max(
+    24,
+    Math.min(Math.floor((width - 32) / mode.cols), 34),
+  );
+  const fontSize = Math.max(12, cellSize * 0.48);
   const MIN_BTN = width >= 768 ? 64 : 48;
 
   return (
@@ -210,72 +213,84 @@ export default function MineSweeper() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.modeRow}>
-        {MODES.map((m, i) => (
-          <TouchableOpacity
-            key={i}
-            style={[styles.modeBtn, { minHeight: MIN_BTN, minWidth: MIN_BTN * 2 }, i === modeIndex && styles.modeBtnActive]}
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setModeIndex(i); }}
+      <ScrollView
+        style={styles.playScroll}
+        contentContainerStyle={styles.playContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.modeRow}>
+          {MODES.map((m, i) => (
+            <TouchableOpacity
+              key={i}
+              style={[styles.modeBtn, { minHeight: MIN_BTN, minWidth: MIN_BTN * 2 }, i === modeIndex && styles.modeBtnActive]}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setModeIndex(i); }}
+            >
+              <Text style={[styles.modeText, i === modeIndex && styles.modeTextActive]}>
+                {m.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={styles.infoBar}>
+          <View style={styles.infoItem}>
+            <Text style={styles.infoIcon}>💣</Text>
+            <Text style={styles.infoValue}>{mode.mines - flagCount}</Text>
+          </View>
+          <View style={styles.infoItem}>
+            <Text style={styles.infoIcon}>⏱</Text>
+            <Text style={styles.infoValue}>{formatTime(timer)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.boardWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.boardScrollContent}
           >
-            <Text style={[styles.modeText, i === modeIndex && styles.modeTextActive]}>
-              {m.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <View style={styles.infoBar}>
-        <View style={styles.infoItem}>
-          <Text style={styles.infoIcon}>💣</Text>
-          <Text style={styles.infoValue}>{mode.mines - flagCount}</Text>
+            <View style={styles.board}>
+              {board &&
+                board.map((row, rIdx) => (
+                  <View key={rIdx} style={styles.row}>
+                    {row.map((cell, cIdx) => {
+                      let bg = cell.revealed
+                        ? cell.mine
+                          ? '#e53935'
+                          : '#e8dcc8'
+                        : '#bca470';
+                      let content = '';
+                      let color = '#333';
+                      if (cell.revealed) {
+                        if (cell.mine) {
+                          content = '💣';
+                        } else if (cell.adjacent > 0) {
+                          content = String(cell.adjacent);
+                          color = NUM_COLORS[cell.adjacent - 1] || '#333';
+                        }
+                      } else if (cell.flagged) {
+                        content = '🚩';
+                      }
+                      return (
+                        <TouchableOpacity
+                          key={cIdx}
+                          style={[styles.cell, { width: cellSize, height: cellSize, backgroundColor: bg }]}
+                          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handlePress(rIdx, cIdx); }}
+                          onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); handleLongPress(rIdx, cIdx); }}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.cellText, { fontSize, color }]}>
+                            {content}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ))}
+            </View>
+          </ScrollView>
         </View>
-        <View style={styles.infoItem}>
-          <Text style={styles.infoIcon}>⏱</Text>
-          <Text style={styles.infoValue}>{formatTime(timer)}</Text>
-        </View>
-      </View>
-
-      <View style={styles.boardWrap}>
-        <View style={styles.board}>
-          {board &&
-            board.map((row, rIdx) => (
-              <View key={rIdx} style={styles.row}>
-                {row.map((cell, cIdx) => {
-                  let bg = cell.revealed
-                    ? cell.mine
-                      ? '#e53935'
-                      : '#e8dcc8'
-                    : '#bca470';
-                  let content = '';
-                  let color = '#333';
-                  if (cell.revealed) {
-                    if (cell.mine) {
-                      content = '💣';
-                    } else if (cell.adjacent > 0) {
-                      content = String(cell.adjacent);
-                      color = NUM_COLORS[cell.adjacent - 1] || '#333';
-                    }
-                  } else if (cell.flagged) {
-                    content = '🚩';
-                  }
-                  return (
-                    <TouchableOpacity
-                      key={cIdx}
-                      style={[styles.cell, { width: Math.max(wid, MIN_BTN), height: Math.max(wid, MIN_BTN), backgroundColor: bg }]}
-                      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handlePress(rIdx, cIdx); }}
-                      onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); handleLongPress(rIdx, cIdx); }}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.cellText, { fontSize, color }]}>
-                        {content}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ))}
-        </View>
-      </View>
+      </ScrollView>
 
       {gameOver && (
         <View style={styles.overlay}>
@@ -336,6 +351,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center',
   },
   restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  playScroll: { flex: 1 },
+  playContent: { paddingBottom: 24 },
   modeRow: {
     flexDirection: 'row', justifyContent: 'center', gap: 12,
     paddingVertical: 8,
@@ -353,7 +370,13 @@ const styles = StyleSheet.create({
   infoItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   infoIcon: { fontSize: 18 },
   infoValue: { fontSize: 18, fontWeight: '700', color: '#555' },
-  boardWrap: { alignItems: 'center', paddingTop: 8 },
+  boardWrap: { alignItems: 'center', paddingTop: 6 },
+  boardScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
   board: {
     borderWidth: 2, borderColor: '#8b7355', borderRadius: 4,
   },

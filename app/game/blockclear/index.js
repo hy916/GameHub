@@ -1,7 +1,7 @@
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
@@ -329,10 +329,7 @@ export default function BlockClearGame() {
         <View style={styles.piecesRow}>
           {pieces.map((piece, i) => {
             const isDragging = dragState?.pieceIdx === i;
-            const panResponder = useMemo(
-              () => createPiecePanResponder(piece, i),
-              [piece, i, createPiecePanResponder]
-            );
+            const panResponder = createPiecePanResponder(piece, i);
             return (
               <View
                 key={i}

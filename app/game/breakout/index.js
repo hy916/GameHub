@@ -1,3 +1,4 @@
+import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,6 +19,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const SOUND_CLEAR = require("../../../assets/audio/clear.mp3");
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -135,6 +138,21 @@ export default function BreakoutGame() {
   gameOverRef.current = gameOver;
 
   const loopRef = useRef(null);
+  const clearSoundRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Audio.Sound.createAsync(SOUND_CLEAR, { volume: 0.3 }).then(({ sound }) => {
+      if (!cancelled) clearSoundRef.current = sound;
+    });
+    return () => { cancelled = true; if (clearSoundRef.current) clearSoundRef.current.unloadAsync(); };
+  }, []);
+
+  const playClearSound = useCallback(() => {
+    if (clearSoundRef.current) {
+      try { clearSoundRef.current.setPositionAsync(0); clearSoundRef.current.playAsync(); } catch {}
+    }
+  }, []);
 
   useEffect(() => {
     if (gameOver || gameWon)
@@ -157,10 +175,12 @@ export default function BreakoutGame() {
     if (ball.x <= BALL_SIZE / 2) {
       ball.x = BALL_SIZE / 2;
       ball.vx = Math.abs(ball.vx);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     if (ball.x >= width - BALL_SIZE / 2) {
       ball.x = width - BALL_SIZE / 2;
       ball.vx = -Math.abs(ball.vx);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     if (ball.y <= BALL_SIZE / 2) {
       ball.y = BALL_SIZE / 2;
@@ -181,6 +201,7 @@ export default function BreakoutGame() {
       ball.vx = Math.sin(angle) * speed;
       ball.vy = -Math.cos(angle) * speed;
       ball.y = paddleY - BALL_SIZE / 2;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       paddleScale.value = withSpring(1.1, { damping: 10 }, () => {
         paddleScale.value = withSpring(1);
       });
@@ -202,7 +223,7 @@ export default function BreakoutGame() {
         ball.y - BALL_SIZE / 2 < by + BRICK_H
       ) {
         b.hp--;
-        if (b.hp <= 0) b.alive = false;
+        if (b.hp <= 0) { b.alive = false; playClearSound(); }
         brickHit = true;
 
         // Determine bounce direction
@@ -257,7 +278,7 @@ export default function BreakoutGame() {
 
     ballX.value = ball.x;
     ballY.value = ball.y;
-  }, [ballScale, ballX, ballY, initBall, paddleScale]);
+  }, [ballScale, ballX, ballY, initBall, paddleScale, playClearSound]);
 
   useEffect(() => {
     const interval = 1000 / GAME_FPS;

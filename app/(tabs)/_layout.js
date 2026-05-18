@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
+  AppState,
   Modal,
   StyleSheet,
   Text,
@@ -205,14 +206,21 @@ export default function TabLayout() {
   useEffect(() => {
     getEasterEggUnlocked().then((v) => {
       setUnlocked(v);
-      setVisible(v);
+      setVisible(false);
     });
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") setVisible(false);
+    });
+    return () => subscription.remove();
   }, []);
 
   const refresh = useCallback(async () => {
     const val = await getEasterEggUnlocked();
     setUnlocked(val);
-    setVisible(val);
+    setVisible(false);
   }, []);
 
   const toggleVisible = useCallback(() => {

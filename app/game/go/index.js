@@ -262,7 +262,7 @@ export default function GoGame() {
         { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
       ]);
     }
-  }, [gameMode, opponentLeft, restart]);
+  }, [gameMode, leaveGame, opponentLeft, restart]);
 
   // AI 回合
   useEffect(() => {

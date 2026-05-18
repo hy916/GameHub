@@ -186,7 +186,7 @@ export default function Game2048() {
     const has2048 = nb2.some(r => r.some(v => v >= 2048));
     if (has2048 && !won) setWon(true);
     if (!canMove(nb2)) setGameOver(true);
-  }, [won]);
+  }, [playMergeSound, won]);
 
   const panResponder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,

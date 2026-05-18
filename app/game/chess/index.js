@@ -301,7 +301,7 @@ export default function ChessGame() {
           require('../../../assets/audio/xqchizi.mp3'),
         );
         captureSoundRef.current = captureSound;
-      } catch (e) {
+      } catch {
         // ignore audio loading errors
       }
     };
@@ -422,7 +422,7 @@ export default function ChessGame() {
         { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
       ]);
     }
-  }, [gameMode, opponentLeft, restart]);
+  }, [gameMode, leaveGame, opponentLeft, restart]);
 
   const handleOnlineRestart = useCallback(() => {
     if (gameMode !== MODE.ONLINE) return;

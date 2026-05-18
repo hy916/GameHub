@@ -369,7 +369,7 @@ export default function ChineseChessGame() {
           require('../../../assets/audio/xqchizi.mp3'),
         );
         captureSoundRef.current = captureSound;
-      } catch (e) {
+      } catch {
         // ignore audio loading errors
       }
     };

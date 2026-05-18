@@ -4,9 +4,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-const SOUND_PLACE = require('../../../assets/audio/yinxiao.mp3');
-
 import { useOnline } from '../../../contexts/OnlineContext';
 import {
   GameOverlay,
@@ -29,6 +26,7 @@ import {
 } from './gameLogic';
 import { styles } from './styles';
 
+const SOUND_PLACE = require('../../../assets/audio/yinxiao.mp3');
 const ONLINE_GAME_TYPE = 'othello';
 
 function onlineColorToPlayer(color) {

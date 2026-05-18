@@ -103,38 +103,42 @@ function DeathParticles({ x, y, size }) {
   useEffect(() => {
     opacity.value = withTiming(0, { duration: 600 });
     scale.value = withTiming(0.3, { duration: 600 });
-  }, []);
+  }, [opacity, scale]);
 
   return (
     <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0, zIndex: 50 }}>
-      {particles.map((p) => {
-        const animStyle = useAnimatedStyle(() => ({
-          opacity: opacity.value,
-          transform: [
-            { translateX: p.dx * (1 - scale.value) },
-            { translateY: p.dy * (1 - scale.value) },
-            { scale: scale.value },
-          ],
-        }));
-        return (
-          <Animated.View
-            key={p.id}
-            style={[
-              {
-                position: "absolute",
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: p.color,
-                left: -3,
-                top: -3,
-              },
-              animStyle,
-            ]}
-          />
-        );
-      })}
+      {particles.map((p) => (
+        <DeathParticle key={p.id} particle={p} opacity={opacity} scale={scale} />
+      ))}
     </View>
+  );
+}
+
+function DeathParticle({ particle, opacity, scale }) {
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [
+      { translateX: particle.dx * (1 - scale.value) },
+      { translateY: particle.dy * (1 - scale.value) },
+      { scale: scale.value },
+    ],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: particle.color,
+          left: -3,
+          top: -3,
+        },
+        animStyle,
+      ]}
+    />
   );
 }
 

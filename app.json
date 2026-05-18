@@ -3,7 +3,7 @@
     "name": "聚玩",
     "slug": "GameHub",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gamehub",
     "userInterfaceStyle": "automatic",

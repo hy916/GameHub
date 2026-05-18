@@ -19,8 +19,6 @@ const { width: SW, height: SH } = Dimensions.get('window');
 const GAP = 2;
 const PAD = 12;
 
-const STAR_COLORS = ['#FF6B6B', '#FFD93D', '#6BCB77', '#4D96FF', '#FF922B', '#CC5DE8'];
-const COLOR_NAMES = ['红', '黄', '绿', '蓝', '橙', '紫'];
 const STAR_IMAGES = [
   require('../../../assets/balls/star_red.png'),
   require('../../../assets/balls/star_yellow.png'),
@@ -288,7 +286,6 @@ export default function PopStarGame() {
   const levelRows = level.rows;
   const levelCols = level.cols;
   const numColors = level.colors;
-  const remaining = useMemo(() => countRemaining(board), [board]);
   const groups = useMemo(() => findAllGroups(board), [board]);
 
   // 动态计算格子大小
@@ -500,7 +497,7 @@ export default function PopStarGame() {
     setSelected(group);
     setTool(null);
     playSelect();
-  }, [status, tool, board, score, level, levelIdx, maxUnlocked, hammerN, numColors, selected, eliminate, playSelect, playClear]);
+  }, [status, tool, board, score, level, hammerN, numColors, selected, eliminate, unlockNext, playSelect, playClear]);
 
   const useHammer = () => {
     if (hammerN <= 0 || status !== 'playing') return;

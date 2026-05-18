@@ -243,14 +243,14 @@ export default function AnimalChessGame() {
           { shouldPlay: false, volume: 0.5 },
         );
         caicaoSoundRef.current = s1;
-      } catch (e) {}
+      } catch {}
       try {
         const { sound: s2 } = await Audio.Sound.createAsync(
           require("../../../assets/audio/caishui.mp3"),
           { shouldPlay: false, volume: 0.5 },
         );
         caishuiSoundRef.current = s2;
-      } catch (e) {}
+      } catch {}
     };
     loadSounds();
     return () => {
@@ -266,7 +266,7 @@ export default function AnimalChessGame() {
         await soundRef.current.setPositionAsync(0);
         await soundRef.current.playAsync();
       }
-    } catch (e) {}
+    } catch {}
   };
 
   const isMyTurn =

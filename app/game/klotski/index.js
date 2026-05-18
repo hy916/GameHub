@@ -131,10 +131,6 @@ function encodeState(blocks) {
   return blocks.map(b => `${b.id}:${b.row},${b.col}`).join('|');
 }
 
-function cloneBlocks(blocks) {
-  return blocks.map(b => ({ ...b }));
-}
-
 function applyMove(blocks, blockId, dr, dc, steps) {
   return blocks.map(b =>
     b.id !== blockId ? b : { ...b, row: b.row + dr * steps, col: b.col + dc * steps }
@@ -194,7 +190,6 @@ export default function KlotskiGame() {
   const [time, setTime] = useState(0);
   const [won, setWon] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showHint, setShowHint] = useState(false);
   const [hintLoading, setHintLoading] = useState(false);
   const [hintResult, setHintResult] = useState(null);
   const [dragOffset, setDragOffset] = useState(null);

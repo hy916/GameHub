@@ -250,7 +250,7 @@ export default function DrawGuessGame() {
         { text: '确定', onPress: () => { leaveGame(); setPhase('menu'); } },
       ]);
     }
-  }, [opponentLeft, phase]);
+  }, [leaveGame, opponentLeft, phase]);
 
   const restart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

@@ -124,7 +124,7 @@ export default function WhackAMoleGame() {
           { shouldPlay: false, volume: 0.5 },
         );
         hitSoundRef.current = hit;
-      } catch (e) {
+      } catch {
         /* 音效文件不存在时静默 */
       }
 
@@ -135,7 +135,7 @@ export default function WhackAMoleGame() {
           { shouldPlay: false, volume: 0.4 },
         );
         missSoundRef.current = miss;
-      } catch (e) {
+      } catch {
         /* 音效文件不存在时静默 */
       }
     };
@@ -152,7 +152,7 @@ export default function WhackAMoleGame() {
         await hitSoundRef.current.setPositionAsync(0);
         await hitSoundRef.current.playAsync();
       }
-    } catch (e) {}
+    } catch {}
   };
 
   const playMissSound = async () => {
@@ -161,7 +161,7 @@ export default function WhackAMoleGame() {
         await missSoundRef.current.setPositionAsync(0);
         await missSoundRef.current.playAsync();
       }
-    } catch (e) {}
+    } catch {}
   };
 
   useEffect(() => {

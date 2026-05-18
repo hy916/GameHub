@@ -140,7 +140,7 @@ export default function TicTacToeGame() {
           require('../../../assets/audio/jinziqi.mp3'),
         );
         clickSoundRef.current = sound;
-      } catch (e) {
+      } catch {
         // ignore audio loading errors
       }
     };
@@ -194,7 +194,7 @@ export default function TicTacToeGame() {
         { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(null); } },
       ]);
     }
-  }, [gameMode, opponentLeft, restart]);
+  }, [gameMode, leaveGame, opponentLeft, restart]);
 
   const makeMove = useCallback((r, c) => {
     if (winnerRef.current || boardRef.current[r][c] || aiThinking.current) return;

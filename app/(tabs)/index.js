@@ -24,15 +24,7 @@ const COL_COUNT = 3;
 const CARD_SIZE =
   Math.floor((width - PADDING * 2 - GAP * (COL_COUNT - 1)) / COL_COUNT) - 2;
 
-const FEATURED_IDS = [
-  "gomoku",
-  "chinesechess",
-  "go",
-  "animalchess",
-  "2048",
-  "spaceshooter",
-  "guessnum",
-];
+const FEATURED_IDS = ["animalchess", "spaceshooter", "stickmanarcher", "idiom"];
 
 const EASTER_EGG_GAMES = [
   {
@@ -220,14 +212,6 @@ const GAMES = [
     icon: require("../../assets/balls/linklink.png"),
   },
   {
-    id: "bejeweled",
-    name: "宝石迷阵",
-    desc: "宝石三消连锁反应",
-    route: "/game/bejeweled",
-    cat: "match",
-    icon: require("../../assets/balls/bejeweled.png"),
-  },
-  {
     id: "fruitcrush",
     name: "水果消除",
     desc: "滑动水果匹配消除",
@@ -309,6 +293,16 @@ const GAMES = [
     cat: "action",
     icon: require("../../assets/balls/spaceshooter.png"),
   },
+  {
+    id: "stickmanarcher",
+    name: "火柴人神射手",
+    desc: "滑动瞄准抛物线射箭",
+    route: "/game/stickmanarcher",
+    cat: "action",
+    color: "#182838",
+    bg: "#eaf3ff",
+    emoji: "🏹",
+  },
 
   // ===== 其他趣味类 =====
   {
@@ -342,14 +336,6 @@ const GAMES = [
     route: "/game/wheel",
     cat: "other",
     icon: require("../../assets/balls/wheel.png"),
-  },
-  {
-    id: "slot",
-    name: "老虎机",
-    desc: "匹配图案赢取奖励",
-    route: "/game/slot",
-    cat: "other",
-    icon: require("../../assets/balls/slot.png"),
   },
   {
     id: "rps",
@@ -404,7 +390,11 @@ function GameCard({ game, isFav, onLongPress, onPlay }) {
     >
       {isFav && <Text style={styles.favStar}>⭐</Text>}
       <View style={[styles.iconWrap, { backgroundColor: game.color }]}>
-        <Image source={game.icon} style={styles.icon} />
+        {game.icon ? (
+          <Image source={game.icon} style={styles.icon} />
+        ) : (
+          <Text style={styles.emojiIcon}>{game.emoji ?? "🎮"}</Text>
+        )}
       </View>
       <Text style={styles.gameName} numberOfLines={1}>
         {game.name}
@@ -420,7 +410,8 @@ export default function GameList() {
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState(new Set());
   const [loaded, setLoaded] = useState(false);
-  const { unlocked: easterEggUnlocked, visible: easterEggVisible } = useEasterEgg();
+  const { unlocked: easterEggUnlocked, visible: easterEggVisible } =
+    useEasterEgg();
 
   useEffect(() => {
     (async () => {
@@ -697,6 +688,10 @@ const styles = StyleSheet.create({
   icon: {
     width: 45,
     height: 45,
+  },
+  emojiIcon: {
+    fontSize: 30,
+    lineHeight: 34,
   },
   favStar: {
     position: "absolute",
