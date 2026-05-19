@@ -92,13 +92,13 @@ const HIGH_OBSTACLE_DOUBLE_JUMP_CLEAR_RATIO = 0.58;
 
 const DEFAULT_TUNING = {
   styleLayerScale: 1, // CSS 底色/太阳/色带的整体缩放，只影响样式层，不改变陆地和碰撞线。
-  styleLayerOffsetY: 0, // CSS 样式层整体上下偏移，正数向下，负数向上。
+  styleLayerOffsetY: -50, // CSS 样式层整体上下偏移，正数向下，负数向上。
   landScale: 0.76, // CSS 陆地层和地下图片层的统一缩放，二者必须同值才能平行同步。
   landOffsetY: 130, // CSS 陆地层和地下图片层的统一上下偏移，也会影响玩家/障碍默认落脚线。
   playerScale: 0.88, // 人物显示尺寸和人物碰撞盒尺寸倍率。
   obstacleScale: 0.88, // 所有障碍物显示尺寸和障碍碰撞盒尺寸倍率。
-  playerOffsetY: 16, // 人物相对道路落脚线的上下偏移，用来微调脚底是否贴路面。
-  obstacleOffsetY: 16, // 障碍物相对道路落脚线的上下偏移，用来统一微调障碍贴地位置。
+  playerOffsetY: -12, // 人物相对道路落脚线的上下偏移，用来微调脚底是否贴路面。
+  obstacleOffsetY: -12, // 障碍物相对道路落脚线的上下偏移，用来统一微调障碍贴地位置。
 };
 
 const TUNING_FIELDS = [
@@ -221,7 +221,7 @@ const BASE_OBSTACLE_META = {
   },
   spider: {
     width: Math.floor(60 * scale),
-    height: Math.floor(1200 * scale),
+    height: Math.floor(500 * scale),
     weight: 0.5,
   },
 };
@@ -930,7 +930,7 @@ export default function RunnerGame() {
   const renderCssLandLayer = () => {
     const landTileWidth = Math.max(layout.bgTileWidth, width);
     const offset = worldOffset % landTileWidth;
-    const top = layout.groundY - CSS_LAND_ABOVE_GROUND;
+    const top = layout.groundY - CSS_LAND_ABOVE_GROUND - 30; //地面高低调节
 
     return (
       <>
@@ -1025,7 +1025,10 @@ export default function RunnerGame() {
                 styles.obstacleAsset,
                 {
                   left: getObstacleLeft(obs, worldOffset),
-                  top: layout.obstacleGroundY - size.height,
+                  top:
+                    layout.obstacleGroundY -
+                    size.height +
+                    (obs.type === "spider" ? -50 : 0),
                   width: size.width,
                   height: size.height,
                 },
