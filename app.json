@@ -2,7 +2,7 @@
   "expo": {
     "name": "聚玩",
     "slug": "GameHub",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gamehub",
@@ -10,13 +10,14 @@
     "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "com.hy.gamehub",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleIcons": {
           "CFBundlePrimaryIcon": {
             "CFBundleIconFiles": [
+              "AppIcon",
               "AppIcon"
             ]
           }
@@ -25,7 +26,7 @@
     },
     "android": {
       "package": "com.hy.gamehub",
-      "versionCode": 1,
+      "versionCode": 2,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#57D5EA",
@@ -73,6 +74,12 @@
         "projectId": "cf7b47bb-7e23-44c1-88bb-d2331e508b86"
       }
     },
-    "owner": "hy916"
+    "owner": "hy916",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cf7b47bb-7e23-44c1-88bb-d2331e508b86"
+    }
   }
 }
