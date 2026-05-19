@@ -84,7 +84,9 @@ const CSS_LAND_GRASS_HEIGHT = Math.max(18, Math.floor(22 * scale));
 // 马路主体高度，人物和障碍脚底线位于这条道路中间偏上位置。
 const CSS_LAND_ROAD_HEIGHT = Math.max(48, Math.floor(54 * scale));
 // 高障碍只允许二段跳从上方越过；轮胎额外允许贴地蹲下通过。
-const HIGH_OBSTACLE_TYPES = new Set(["cactus", "tire", "spider"]);
+const HIGH_OBSTACLE_TYPES = new Set(["cactus", "tire"]);
+// 下蹲专属障碍只能从下面钻过去，跳跃和二段跳都会撞上。
+const CROUCH_ONLY_OBSTACLE_TYPES = new Set(["spider"]);
 // 二段跳时，人物脚底高于障碍高度的 58% 位置才算真正越过，避免擦边也判定成功。
 const HIGH_OBSTACLE_DOUBLE_JUMP_CLEAR_RATIO = 0.58;
 
@@ -92,7 +94,7 @@ const DEFAULT_TUNING = {
   styleLayerScale: 1, // CSS 底色/太阳/色带的整体缩放，只影响样式层，不改变陆地和碰撞线。
   styleLayerOffsetY: 0, // CSS 样式层整体上下偏移，正数向下，负数向上。
   landScale: 0.76, // CSS 陆地层和地下图片层的统一缩放，二者必须同值才能平行同步。
-  landOffsetY: 120, // CSS 陆地层和地下图片层的统一上下偏移，也会影响玩家/障碍默认落脚线。
+  landOffsetY: 130, // CSS 陆地层和地下图片层的统一上下偏移，也会影响玩家/障碍默认落脚线。
   playerScale: 0.88, // 人物显示尺寸和人物碰撞盒尺寸倍率。
   obstacleScale: 0.88, // 所有障碍物显示尺寸和障碍碰撞盒尺寸倍率。
   playerOffsetY: 16, // 人物相对道路落脚线的上下偏移，用来微调脚底是否贴路面。
@@ -133,7 +135,7 @@ const TUNING_FIELDS = [
     label: "陆地层上下",
     step: 8,
     min: -120,
-    max: 120,
+    max: 130,
     unit: "px",
   },
   // 控制人物图片和人物碰撞盒大小。过大容易撞障碍，过小会降低难度。
@@ -145,7 +147,7 @@ const TUNING_FIELDS = [
     max: 1.4,
     unit: "x",
   },
-  // 控制全部障碍物图片和碰撞盒大小，包括石头、蜗牛、乌龟、仙人掌和彩色轮胎。
+  // 控制全部障碍物图片和碰撞盒大小，包括石头、蜗牛、乌龟、仙人掌、彩色轮胎和蜘蛛。
   {
     key: "obstacleScale",
     label: "障碍大小",
@@ -194,6 +196,7 @@ const BASE_OBSTACLE_META = {
   rock: {
     width: Math.floor(54 * scale),
     height: Math.floor(38 * scale),
+    // weight 是生成相对权重，不是百分比；数值越大，该障碍被随机刷出的机会越高。
     weight: 0.21,
   },
   snail: {
@@ -219,19 +222,27 @@ const BASE_OBSTACLE_META = {
   spider: {
     width: Math.floor(60 * scale),
     height: Math.floor(1200 * scale),
-    weight: 0.2,
+    weight: 0.5,
   },
 };
 
 const OBSTACLE_TYPES = Object.keys(BASE_OBSTACLE_META);
+// 所有障碍权重总和。新增障碍后只要配置 weight，这里会自动纳入随机池。
+const TOTAL_OBSTACLE_WEIGHT = OBSTACLE_TYPES.reduce(
+  (sum, type) => sum + BASE_OBSTACLE_META[type].weight,
+  0,
+);
 
 function pickObstacleType() {
-  const roll = Math.random();
+  // 在 0 到总权重之间掷点，再按累计权重命中对应障碍；权重不需要加起来等于 1。
+  const roll = Math.random() * TOTAL_OBSTACLE_WEIGHT;
   let cursor = 0;
   for (const type of OBSTACLE_TYPES) {
+    // 例如累计到 cactus 区间时 roll 落入该区间，就生成仙人掌。
     cursor += BASE_OBSTACLE_META[type].weight;
     if (roll <= cursor) return type;
   }
+  // 理论上不会走到这里；保底返回石头，避免浮点边界导致空类型。
   return "rock";
 }
 
@@ -676,8 +687,9 @@ export default function RunnerGame() {
         playerBox.right > obstacleBox.left &&
         playerBox.left < obstacleBox.right;
       const isHighObstacle = HIGH_OBSTACLE_TYPES.has(obs.type);
+      const isCrouchOnlyObstacle = CROUCH_ONLY_OBSTACLE_TYPES.has(obs.type);
       const clearedByCrouch =
-        obs.type === "tire" &&
+        (obs.type === "tire" || isCrouchOnlyObstacle) &&
         isCrouchingRef.current &&
         jumpCountRef.current === 0;
       const clearedByDoubleJump =
@@ -686,10 +698,12 @@ export default function RunnerGame() {
         playerBox.bottom <=
           obstacleBox.top +
             obstacleHeight * HIGH_OBSTACLE_DOUBLE_JUMP_CLEAR_RATIO;
-      // 仙人掌和轮胎属于高障碍：只要水平相撞，就必须满足二段跳高度；轮胎可蹲下绕过。
-      const didHit = isHighObstacle
-        ? horizontalOverlap && !clearedByCrouch && !clearedByDoubleJump
-        : isOverlapping(playerBox, obstacleBox);
+      // 蜘蛛是下蹲专属障碍：只看水平通过窗口，跳跃和二段跳都不会放行。
+      const didHit = isCrouchOnlyObstacle
+        ? horizontalOverlap && !clearedByCrouch
+        : isHighObstacle
+          ? horizontalOverlap && !clearedByCrouch && !clearedByDoubleJump
+          : isOverlapping(playerBox, obstacleBox);
 
       if (didHit) {
         if (shieldChargesRef.current > 0) {
@@ -1259,7 +1273,7 @@ export default function RunnerGame() {
             <ScrollView style={{ maxHeight: height * 0.6 }}>
               <Text style={s.helpTitle}>玩法介绍</Text>
               <Text style={s.helpText}>
-                左侧按钮控制下蹲，点击会短暂下蹲，长按会持续下蹲；右侧按钮控制跳跃，空中再次点击可触发二段跳。石头、蜗牛需要跳过；乌龟会左右慢慢爬行；仙人掌很高，需要二段跳；彩色轮胎可二段跳越过，也可下蹲通过。拾取蓝色能量护盾后，可抵消一次障碍伤害。
+                左侧按钮控制下蹲，点击会短暂下蹲，长按会持续下蹲；右侧按钮控制跳跃，空中再次点击可触发二段跳。石头、蜗牛需要跳过；乌龟会左右慢慢爬行；仙人掌很高，需要二段跳；彩色轮胎可二段跳越过，也可下蹲通过；蜘蛛只能下蹲钻过去。拾取蓝色能量护盾后，可抵消一次障碍伤害。
               </Text>
             </ScrollView>
             <TouchableOpacity style={s.helpCloseBtn} onPress={closeHelp}>
