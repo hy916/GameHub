@@ -3,8 +3,8 @@
   "short_name": "聚玩",
   "description": "小游戏合集",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#E6F4FE",
+  "background_color": "#57D5EA",
+  "theme_color": "#57D5EA",
   "icons": [
     {
       "src": "favicon-16x16.png",

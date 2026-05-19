@@ -299,9 +299,7 @@ const GAMES = [
     desc: "滑动瞄准抛物线射箭",
     route: "/game/stickmanarcher",
     cat: "action",
-    color: "#182838",
-    bg: "#eaf3ff",
-    emoji: "🏹",
+    icon: require("../../assets/balls/stickmanarcher.png"),
   },
 
   // ===== 其他趣味类 =====
