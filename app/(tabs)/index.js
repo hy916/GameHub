@@ -2456,7 +2456,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   libraryHeader: {
-    paddingTop: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -2468,7 +2467,7 @@ const styles = StyleSheet.create({
   },
   categoryTabs: {
     gap: 8,
-    paddingVertical: 14,
+    paddingVertical: 10,
   },
   categoryPill: {
     height: 36,
@@ -2493,6 +2492,7 @@ const styles = StyleSheet.create({
   },
   libraryScroll: {
     marginHorizontal: -16,
+    marginTop: 10,
   },
   libraryGrid: {
     flexDirection: "row",
