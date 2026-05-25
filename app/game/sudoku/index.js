@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -757,7 +757,14 @@ function GameScreen({ difficulty, onBack }) {
 // ====== Root Component ======
 
 export default function Game() {
-  const [difficulty, setDifficulty] = useState(null);
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
+  const initialDifficulty = DIFFICULTIES.some((item) => item.key === requestedDifficulty)
+    ? requestedDifficulty
+    : null;
+  const [difficulty, setDifficulty] = useState(initialDifficulty);
 
   if (!difficulty) {
     return <DifficultyScreen onSelect={setDifficulty} />;

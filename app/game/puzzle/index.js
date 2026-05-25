@@ -1,7 +1,7 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -847,8 +847,13 @@ function PuzzleTile({
 }
 
 export default function PuzzleGame() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const boardRef = useRef(null);
   const soundRef = useRef(null);
+  const launchHandledRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -938,6 +943,21 @@ export default function PuzzleGame() {
     },
     [gridSize],
   );
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTY[requestedDifficulty]
+    ) {
+      return;
+    }
+    const size = DIFFICULTY[requestedDifficulty].size;
+    launchHandledRef.current = true;
+    setDifficulty(requestedDifficulty);
+    resetGame(size);
+    setScreen("game");
+  }, [requestedDifficulty, resetGame]);
 
   useEffect(() => {
     if (screen !== "game" || solved) return undefined;

@@ -1,5 +1,5 @@
 import { Audio } from 'expo-av';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -121,7 +121,13 @@ function scoreTerritory(board) {
 
 // ==== 游戏 ====
 export default function GoGame() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+      ? requestedMode
+      : MODE.LOCAL;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [board, setBoard] = useState(createBoard);
   const [turn, setTurn] = useState(BLACK);
   const [passCount, setPassCount] = useState(0);
@@ -147,6 +153,7 @@ export default function GoGame() {
   } = useOnline();
 
   const boardRef = useRef(board); boardRef.current = board;
+  const launchHandledRef = useRef(false);
   const turnRef = useRef(turn); turnRef.current = turn;
   const gameModeRef = useRef(gameMode); gameModeRef.current = gameMode;
   const myColorRef = useRef(myColor); myColorRef.current = myColor;
@@ -259,7 +266,7 @@ export default function GoGame() {
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
+        { text: '确定', onPress: () => { leaveGame(); restart(); router.back(); } },
       ]);
     }
   }, [gameMode, leaveGame, opponentLeft, restart]);
@@ -375,6 +382,12 @@ export default function GoGame() {
     });
   }, [onlineStatus, joinGame, restart, playSound]);
 
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
+
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
       Alert.alert('退出对战', '确定要退出当前对局吗？', [
@@ -417,7 +430,7 @@ export default function GoGame() {
     return (
       <SafeAreaView style={ss.container} edges={['top']}>
         <View style={ss.topBar}>
-          <TouchableOpacity onPress={() => { leaveGame(); setGameMode(MODE.SELECT); }}><Text style={ss.backText}>← 返回</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => { leaveGame(); router.back(); }}><Text style={ss.backText}>← 返回</Text></TouchableOpacity>
           <Text style={ss.title}>围棋 19×19</Text><View style={{ width: 50 }} />
         </View>
         <View style={ss.waitWrap}>

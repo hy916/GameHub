@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
@@ -296,8 +296,22 @@ function LookupModal({ visible, onClose, onOpenDetail }) {
 }
 
 export default function IdiomChain() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
-  const [aiDifficulty, setAiDifficulty] = useState('normal');
+  const { mode: launchMode, difficulty: launchDifficulty } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const requestedDifficulty = Array.isArray(launchDifficulty)
+    ? launchDifficulty[0]
+    : launchDifficulty;
+  const initialMode =
+    requestedMode === MODE.SOLO || requestedMode === MODE.AI
+      ? requestedMode
+      : MODE.SELECT;
+  const initialDifficulty = DIFFICULTIES.some(
+    (item) => item.key === requestedDifficulty,
+  )
+    ? requestedDifficulty
+    : 'normal';
+  const [gameMode, setGameMode] = useState(initialMode);
+  const [aiDifficulty, setAiDifficulty] = useState(initialDifficulty);
   const [seedChar, setSeedChar] = useState('');
   const [chain, setChain] = useState([]);
   const [input, setInput] = useState('');
@@ -326,6 +340,7 @@ export default function IdiomChain() {
 
   const MIN_BTN = width >= 768 ? 64 : 48;
   const chainRef = useRef(chain);
+  const launchHandledRef = useRef(false);
   chainRef.current = chain;
   const seedCharRef = useRef(seedChar);
   seedCharRef.current = seedChar;
@@ -424,6 +439,19 @@ export default function IdiomChain() {
       },
     });
   }, [onlineStatus, joinGame, resetGame, sendMsg]);
+
+  useEffect(() => {
+    if (launchHandledRef.current) return;
+    if (requestedMode === MODE.ONLINE) {
+      launchHandledRef.current = true;
+      enterOnline();
+      return;
+    }
+    if (requestedMode === MODE.SOLO || requestedMode === MODE.AI) {
+      launchHandledRef.current = true;
+      resetGame(requestedMode);
+    }
+  }, [enterOnline, requestedMode, resetGame]);
 
   const cancelMatch = useCallback(() => {
     leaveGame();

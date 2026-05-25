@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
@@ -20,17 +20,30 @@ import { LEVELS, COLORS } from './constants';
 const { height } = Dimensions.get('window');
 
 export default function Game() {
-  const [maxUnlocked, setMaxUnlocked] = useState(0);
-  const [levelIndex, setLevelIndex] = useState(0);
-  const [grid, setGrid] = useState(() => generatePuzzle(LEVELS[0].size).grid);
-  const [startPos, setStartPos] = useState(() => [0, 0]);
-  const [endPos, setEndPos] = useState(() => [0, LEVELS[0].size - 1]);
+  const { difficulty: launchDifficulty } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(launchDifficulty)
+    ? launchDifficulty[0]
+    : launchDifficulty;
+  const requestedIndex = LEVELS.findIndex(
+    (level) => String(level.id) === String(requestedDifficulty),
+  );
+  const initialLevelIndex = requestedIndex >= 0 ? requestedIndex : 0;
+  const initialPuzzle = useMemo(
+    () => generatePuzzle(LEVELS[initialLevelIndex].size),
+    [initialLevelIndex],
+  );
+  const [maxUnlocked, setMaxUnlocked] = useState(initialLevelIndex);
+  const [levelIndex, setLevelIndex] = useState(initialLevelIndex);
+  const [grid, setGrid] = useState(() => initialPuzzle.grid);
+  const [startPos, setStartPos] = useState(() => initialPuzzle.startPos);
+  const [endPos, setEndPos] = useState(() => initialPuzzle.endPos);
   const [moves, setMoves] = useState(0);
   const [won, setWon] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
 
   // 加载已解锁的关卡进度
   useEffect(() => {
+    if (requestedIndex >= 0) return;
     getPipesMaxLevel().then((maxCompleted) => {
       const unlocked = Math.min(maxCompleted + 1, LEVELS.length - 1);
       if (unlocked > 0) {
@@ -43,7 +56,7 @@ export default function Game() {
         setEndPos(ep);
       }
     });
-  }, []);
+  }, [requestedIndex]);
 
   const gridSize = LEVELS[levelIndex].size;
 

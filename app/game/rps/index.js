@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
@@ -124,7 +124,13 @@ function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
 }
 
 export default function RockPaperScissors() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === 'ai'
+      ? MODE.LOCAL
+      : MODE.SELECT;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [playerChoice, setPlayerChoice] = useState(null);
   const [opponentChoice, setOpponentChoice] = useState(null);
   const [result, setResult] = useState(null);
@@ -158,6 +164,7 @@ export default function RockPaperScissors() {
   }));
 
   const gameModeRef = useRef(gameMode);
+  const launchHandledRef = useRef(false);
   gameModeRef.current = gameMode;
   const playerChoiceRef = useRef(playerChoice);
   playerChoiceRef.current = playerChoice;
@@ -288,6 +295,12 @@ export default function RockPaperScissors() {
       },
     });
   }, [onlineStatus, joinGame, resetAll, resetRound, opponentScale, resolveRound]);
+
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
     leaveGame();

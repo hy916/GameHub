@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
@@ -148,6 +148,10 @@ function aStarPath(cells, sr, sc, er, ec, size) {
 // ─── Game Component ───────────────────────────────────────────────
 
 export default function Game() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [difficulty, setDifficulty] = useState(null);
   const [maze, setMaze] = useState(null);
   const [playerPos, setPlayerPos] = useState([0, 0]);
@@ -159,6 +163,7 @@ export default function Game() {
   const [showHelp, setShowHelp] = useState(false);
 
   const timerRef = useRef(null);
+  const launchHandledRef = useRef(false);
   const posRef = useRef([0, 0]);
   const wonRef = useRef(false);
 
@@ -183,6 +188,19 @@ export default function Game() {
       if (!wonRef.current) setTime((t) => t + 1);
     }, 1000);
   }, []);
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTY[requestedDifficulty]
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    setDifficulty(requestedDifficulty);
+    initGame(requestedDifficulty);
+  }, [requestedDifficulty, initGame]);
 
   useEffect(() => {
     return () => {

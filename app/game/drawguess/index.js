@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -50,6 +50,8 @@ function renderStrokeDots(points, color) {
 }
 
 export default function DrawGuessGame() {
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const [phase, setPhase] = useState('menu'); // menu | local_draw | local_guess | online_wait | online_playing
   const [role, setRole] = useState(null);
   const [word, setWord] = useState('');
@@ -68,6 +70,7 @@ export default function DrawGuessGame() {
   const drawingRef = useRef(false);
 
   const wordsRemaining = useRef(shuffle(WORD_BANK));
+  const launchHandledRef = useRef(false);
 
   const {
     status: onlineStatus, myColor, opponentLeft,
@@ -202,6 +205,21 @@ export default function DrawGuessGame() {
       },
     });
   };
+
+  useEffect(() => {
+    if (launchHandledRef.current) return;
+    if (requestedMode === 'local') {
+      launchHandledRef.current = true;
+      startLocalDraw();
+      return;
+    }
+    if (requestedMode === 'online') {
+      launchHandledRef.current = true;
+      enterOnline();
+    }
+  // The launch intent is only consumed once when the game screen opens.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedMode]);
 
   const submitOnlineGuess = () => {
     if (!guess.trim() || role !== 'guess') return;

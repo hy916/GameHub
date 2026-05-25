@@ -1,5 +1,5 @@
 import { Audio } from 'expo-av';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -100,6 +100,10 @@ function randomPiece() {
 }
 
 export default function TetrisGame() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [screen, setScreen] = useState("select");
   const [difficulty, setDifficulty] = useState("medium");
   const [controlMode, setControlMode] = useState("swipe");
@@ -136,6 +140,7 @@ export default function TetrisGame() {
   difficultyRef.current = difficulty;
   const controlModeRef = useRef(controlMode);
   controlModeRef.current = controlMode;
+  const launchHandledRef = useRef(false);
 
   const selectSoundRef = useRef(null);
   const swooshSoundRef = useRef(null);
@@ -411,6 +416,18 @@ export default function TetrisGame() {
     difficultyRef.current = diff;
     controlModeRef.current = ctrl;
   }, [overlayOpacity]);
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTY[requestedDifficulty]
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    startGame(requestedDifficulty, controlModeRef.current);
+  }, [requestedDifficulty, startGame]);
 
   const restartGame = useCallback(() => {
     setBoard(createBoard());

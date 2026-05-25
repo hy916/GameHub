@@ -1,6 +1,6 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -123,7 +123,13 @@ function resultForPlayer(player, state) {
 }
 
 export default function Blackjack() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === "solo"
+      ? MODE.LOCAL
+      : MODE.SELECT;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [deck, setDeck] = useState(() => shuffle(createDeck()));
   const [playerHand, setPlayerHand] = useState([]);
   const [dealerHand, setDealerHand] = useState([]);
@@ -148,6 +154,7 @@ export default function Blackjack() {
   const onlineStateRef = useRef(onlineState);
   const myColorRef = useRef(myColor);
   const gameModeRef = useRef(gameMode);
+  const launchHandledRef = useRef(false);
   const soundRef = useRef(null);
   onlineStateRef.current = onlineState;
   myColorRef.current = myColor;
@@ -553,6 +560,12 @@ export default function Blackjack() {
       },
     });
   }, [applyHostAction, joinGame, onlineStatus, sendMsg]);
+
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
     leaveGame();

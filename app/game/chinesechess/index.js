@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -347,7 +347,13 @@ function OnlineWaiting({ onCancel }) {
 }
 
 export default function ChineseChessGame() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+      ? requestedMode
+      : MODE.LOCAL;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(RED);
   const [selected, setSelected] = useState(null);
@@ -356,6 +362,7 @@ export default function ChineseChessGame() {
   const [showHelp, setShowHelp] = useState(false);
   const [lastMove, setLastMove] = useState(null);
   const moveSoundRef = useRef(null);
+  const launchHandledRef = useRef(false);
   const captureSoundRef = useRef(null);
 
   useEffect(() => {
@@ -591,9 +598,15 @@ export default function ChineseChessGame() {
     });
   }, [onlineStatus, joinGame, restart]);
 
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
+
   const cancelMatch = useCallback(() => {
     leaveGame();
-    setGameMode(MODE.SELECT);
+    router.back();
   }, [leaveGame]);
 
   const handleBack = useCallback(() => {
@@ -610,7 +623,7 @@ export default function ChineseChessGame() {
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); setGameMode(MODE.SELECT); } },
+        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
       ]);
     }
   }, [opponentLeft, leaveGame, gameMode]);

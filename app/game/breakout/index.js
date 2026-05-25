@@ -1,6 +1,6 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -42,6 +42,7 @@ const DIFFICULTIES = [
   { label: "适中", rows: 6, speed: 5, desc: "标准难度" },
   { label: "困难", rows: 8, speed: 7, desc: "砖块多 · 球速快" },
 ];
+const DIFFICULTY_KEYS = ["easy", "medium", "hard"];
 
 const BRICK_COLORS = [
   "#ff6b6b",
@@ -72,6 +73,10 @@ function createBricks(level, rows) {
 }
 
 export default function BreakoutGame() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [difficulty, setDifficulty] = useState(null);
   const [paddleX, setPaddleX] = useState(width / 2 - PADDLE_WIDTH / 2);
   const [bricks, setBricks] = useState([]);
@@ -85,6 +90,7 @@ export default function BreakoutGame() {
 
   const diffRef = useRef(difficulty);
   diffRef.current = difficulty;
+  const launchHandledRef = useRef(false);
 
   const ballRef = useRef({
     x: width / 2,
@@ -121,6 +127,14 @@ export default function BreakoutGame() {
     initBall(diff.speed);
     overlayOpacity.value = 0;
   }, [initBall, overlayOpacity]);
+
+  useEffect(() => {
+    if (launchHandledRef.current || !requestedDifficulty) return;
+    const index = DIFFICULTY_KEYS.indexOf(requestedDifficulty);
+    if (index === -1) return;
+    launchHandledRef.current = true;
+    startGame(DIFFICULTIES[index]);
+  }, [requestedDifficulty, startGame]);
 
   const paddleXRef = useRef(paddleX);
   paddleXRef.current = paddleX;

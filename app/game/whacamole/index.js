@@ -1,6 +1,6 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -76,6 +76,10 @@ const DIFFICULTY = {
 };
 
 export default function WhackAMoleGame() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [screen, setScreen] = useState("select");
   const [difficulty, setDifficulty] = useState("medium");
   const [gameMode, setGameMode] = useState("countdown");
@@ -105,6 +109,7 @@ export default function WhackAMoleGame() {
   gameModeRef.current = gameMode;
   const bestScoreRef = useRef(bestScore);
   bestScoreRef.current = bestScore;
+  const launchHandledRef = useRef(false);
 
   const timerRef = useRef(null);
   const moleTimerRef = useRef(null);
@@ -276,6 +281,18 @@ export default function WhackAMoleGame() {
     },
     [overlayOpacity, startGameLoop],
   );
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTY[requestedDifficulty]
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    startGame(requestedDifficulty, gameModeRef.current);
+  }, [requestedDifficulty, startGame]);
 
   const whack = useCallback(
     (idx) => {

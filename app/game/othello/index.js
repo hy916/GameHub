@@ -1,6 +1,6 @@
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,7 +36,13 @@ function onlineColorToPlayer(color) {
 }
 
 export default function OthelloGame() {
-  const [mode, setMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+      ? requestedMode
+      : MODE.LOCAL;
+  const [mode, setMode] = useState(initialMode);
   const [game, setGame] = useState(createNewGame);
   const [showHelp, setShowHelp] = useState(false);
 
@@ -56,6 +62,7 @@ export default function OthelloGame() {
 
   const gameRef = useRef(game);
   const modeRef = useRef(mode);
+  const launchHandledRef = useRef(false);
   const soundRef = useRef(null);
   gameRef.current = game;
   modeRef.current = mode;
@@ -111,15 +118,10 @@ export default function OthelloGame() {
         { text: '取消', style: 'cancel' },
         { text: '确定退出', style: 'destructive', onPress: () => {
           leaveGame();
-          setMode(MODE.SELECT);
           setGame(createNewGame());
+          router.back();
         }},
       ]);
-      return;
-    }
-    if (modeRef.current !== MODE.SELECT) {
-      setMode(MODE.SELECT);
-      setGame(createNewGame());
       return;
     }
     router.back();
@@ -200,7 +202,7 @@ export default function OthelloGame() {
   useEffect(() => {
     if (modeRef.current === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); setMode(MODE.SELECT); setGame(createNewGame()); } },
+        { text: '确定', onPress: () => { leaveGame(); setGame(createNewGame()); router.back(); } },
       ]);
     }
   }, [leaveGame, opponentLeft]);
@@ -236,7 +238,7 @@ export default function OthelloGame() {
       },
     });
     if (!joined) {
-      setMode(MODE.SELECT);
+      setMode(MODE.LOCAL);
       Alert.alert('进入联机失败', '请确认服务器已连接后重试。');
     }
   }, [applyRemoteMove, joinGame, onlineStatus]);
@@ -252,10 +254,16 @@ export default function OthelloGame() {
     setGame(createNewGame());
   }, [enterOnline]);
 
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
+
   const cancelOnlineMode = useCallback(() => {
     cancelOnlineMatch();
-    setMode(MODE.SELECT);
     setGame(createNewGame());
+    router.back();
   }, [cancelOnlineMatch]);
 
   const handleRestart = useCallback(() => {

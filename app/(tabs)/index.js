@@ -1,730 +1,3527 @@
+import { FontAwesome, Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Dimensions,
+  Alert,
+  BackHandler,
   Image,
+  ImageBackground,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import {
-  getFavorites,
-  incrementPlayCount,
-  saveFavorites,
-} from "../../utils/storage";
-import { useEasterEgg } from "./_layout";
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from "react-native-svg";
+import { incrementPlayCount } from "../../utils/storage";
 
-const { width } = Dimensions.get("window");
-const GAP = 14;
-const PADDING = 16;
-const COL_COUNT = 3;
-const CARD_SIZE =
-  Math.floor((width - PADDING * 2 - GAP * (COL_COUNT - 1)) / COL_COUNT) - 2;
+const neon = {
+  bg: "#060913",
+  card: "#0c1226",
+  panel: "#10162d",
+  panel2: "#161c34",
+  stroke: "#26345d",
+  text: "#f8fbff",
+  muted: "#8d98b8",
+  blue: "#2f72ff",
+  cyan: "#25d9ff",
+  purple: "#9338ff",
+  green: "#20e889",
+  amber: "#ffcd50",
+  red: "#ff5a6d",
+};
 
-const FEATURED_IDS = ["animalchess", "spaceshooter", "stickmanarcher", "idiom"];
+const art = {
+  portal: require("../../assets/images/spaceshooter/background.png"),
+  login: require("../../assets/images/nexplay/login.png"),
+  gomokuHero: require("../../assets/images/nexplay/gomoku-hero.jpg"),
+  hero2048: require("../../assets/images/nexplay/2048-hero.jpg"),
+  ship: require("../../assets/images/spaceshooter/player.png"),
+  gomoku: require("../../assets/balls/gomoku.png"),
+  chess: require("../../assets/balls/chess.png"),
+  animal: require("../../assets/balls/animalchess.png"),
+  idiom: require("../../assets/balls/idiom.png"),
+  racing: require("../../assets/balls/temprun.png"),
+  cards: require("../../assets/balls/solitaire.png"),
+  star: require("../../assets/balls/star_purple.png"),
+  puzzle: require("../../assets/balls/puzzle.png"),
+  shooter: require("../../assets/balls/spaceshooter.png"),
+  avatar: require("../../assets/images/icon.png"),
+};
 
-const EASTER_EGG_GAMES = [
-  {
-    id: "quanbu",
-    name: "拳补高浩睿",
-    desc: "???",
-    route: null,
-    cat: "easter_egg",
-    color: "#CE93D8",
-    icon: require("../../assets/balls/2048.png"),
+const uiIcons = {
+  nav: {
+    home: require("../../assets/images/nexplay/ui-icons/nav-home.png"),
+    homeActive: require("../../assets/images/nexplay/ui-icons/nav-home-active.png"),
+    library: require("../../assets/images/nexplay/ui-icons/nav-library.png"),
+    libraryActive: require("../../assets/images/nexplay/ui-icons/nav-library-active.png"),
+    battle: require("../../assets/images/nexplay/ui-icons/func-local.png"),
+    battleActive: require("../../assets/images/nexplay/ui-icons/vs-blue.png"),
+    profile: require("../../assets/images/nexplay/ui-icons/nav-profile.png"),
+    profileActive: require("../../assets/images/nexplay/ui-icons/nav-profile-active.png"),
   },
-  {
-    id: "renji",
-    name: "人机高浩睿",
-    desc: "???",
-    route: null,
-    cat: "easter_egg",
-    color: "#CE93D8",
-    icon: require("../../assets/balls/2048.png"),
+  result: {
+    victory: require("../../assets/images/nexplay/ui-icons/victory.png"),
+    defeat: require("../../assets/images/nexplay/ui-icons/defeat.png"),
   },
-];
+  vs: require("../../assets/images/nexplay/ui-icons/vs-ring.png"),
+  achievements: [
+    require("../../assets/images/nexplay/ui-icons/ach-newbie.png"),
+    require("../../assets/images/nexplay/ui-icons/ach-versus.png"),
+    require("../../assets/images/nexplay/ui-icons/ach-strategy.png"),
+    require("../../assets/images/nexplay/ui-icons/ach-champion.png"),
+  ],
+  profile: {
+    rank: require("../../assets/images/nexplay/ui-icons/func-rank.png"),
+    favorite: require("../../assets/images/nexplay/ui-icons/func-favorite.png"),
+    recent: require("../../assets/images/nexplay/ui-icons/func-recent.png"),
+    settings: require("../../assets/images/nexplay/ui-icons/func-settings.png"),
+  },
+  feature: {
+    coin: require("../../assets/images/nexplay/ui-icons/func-coin.png"),
+    points: require("../../assets/images/nexplay/ui-icons/func-points.png"),
+    local: require("../../assets/images/nexplay/ui-icons/func-local.png"),
+    robot: require("../../assets/images/nexplay/ui-icons/func-robot.png"),
+    online: require("../../assets/images/nexplay/ui-icons/func-online.png"),
+    friends: require("../../assets/images/nexplay/ui-icons/func-friends.png"),
+    network: require("../../assets/images/nexplay/ui-icons/func-network.png"),
+  },
+};
 
-const CATEGORIES = [
-  { key: "board", name: "♟️ 棋类/策略类", color: "#8B7FCA" },
-  { key: "puzzle", name: "🧠 益智类", color: "#5B9DFF" },
-  { key: "match", name: "🎯 消除类", color: "#FF6B8A" },
-  { key: "action", name: "🎮 休闲动作类", color: "#5CDB7E" },
-  { key: "other", name: "🎲 其他趣味类", color: "#FFB84D" },
-];
-
-const GAMES = [
-  // ===== 棋类/策略类 =====
+const gameLibrary = [
   {
     id: "gomoku",
-    name: "五子棋",
-    desc: "五子连线即获胜",
+    title: "五子棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.8",
+    users: "12.4万人在玩",
+    icon: art.gomoku,
+    cardImage: art.gomokuHero,
+    heroImage: art.gomokuHero,
     route: "/game/gomoku",
-    cat: "board",
-    icon: require("../../assets/balls/gomoku.png"),
-  },
-  {
-    id: "chinesechess",
-    name: "中国象棋",
-    desc: "楚汉相争吃将获胜",
-    route: "/game/chinesechess",
-    cat: "board",
-    icon: require("../../assets/balls/chinesechess.png"),
-  },
-  {
-    id: "go",
-    name: "围棋",
-    desc: "围地吃子占地多胜",
-    route: "/game/go",
-    cat: "board",
-    icon: require("../../assets/balls/go.png"),
-  },
-  {
-    id: "tictactoe",
-    name: "井字棋",
-    desc: "三子连成一线获胜",
-    route: "/game/tictactoe",
-    cat: "board",
-    icon: require("../../assets/balls/tictactoe.png"),
-  },
-  {
-    id: "othello",
-    name: "黑白棋",
-    desc: "翻转棋子终局多胜",
-    route: "/game/othello",
-    cat: "board",
-    icon: require("../../assets/balls/othello.png"),
-  },
-  {
-    id: "animalchess",
-    name: "斗兽棋",
-    desc: "动物等级互吃制胜",
-    route: "/game/animalchess",
-    cat: "board",
-    icon: require("../../assets/balls/animalchess.png"),
-  },
-  {
-    id: "chess",
-    name: "国际象棋",
-    desc: "西洋棋吃掉王获胜",
-    route: "/game/chess",
-    cat: "board",
-    icon: require("../../assets/balls/chess.png"),
-  },
-  {
-    id: "solitaire",
-    name: "纸牌接龙",
-    desc: "按花色顺序清空桌面",
-    route: "/game/solitaire",
-    cat: "board",
-    icon: require("../../assets/balls/solitaire.png"),
-  },
-  {
-    id: "spider",
-    name: "蜘蛛纸牌",
-    desc: "多花色排序考验策略",
-    route: "/game/spider",
-    cat: "board",
-    icon: require("../../assets/balls/spider.png"),
-  },
-  // ===== 益智类 =====
-  {
-    id: "2048",
-    name: "2048",
-    desc: "数字合并合成2048",
-    route: "/game/2048",
-    cat: "puzzle",
-    icon: require("../../assets/balls/2048.png"),
   },
   {
     id: "sudoku",
-    name: "数独",
-    desc: "9×9数字填充推理",
+    title: "数独大师",
+    tag: "益智",
+    mode: "单机",
+    score: "4.7",
+    users: "8.7万人在玩",
+    icon: art.chess,
     route: "/game/sudoku",
-    cat: "puzzle",
-    icon: require("../../assets/balls/sudoku.png"),
   },
   {
-    id: "klotski",
-    name: "华容道",
-    desc: "滑块逃脱经典解谜",
-    route: "/game/klotski",
-    cat: "puzzle",
-    icon: require("../../assets/balls/klotski.png"),
-  },
-  {
-    id: "onestroke",
-    name: "一笔画",
-    desc: "一笔连接所有节点",
-    route: "/game/onestroke",
-    cat: "puzzle",
-    icon: require("../../assets/balls/onestroke.png"),
-  },
-  {
-    id: "pipes",
-    name: "管道连接",
-    desc: "旋转拼接管道通路",
-    route: "/game/pipes",
-    cat: "puzzle",
-    icon: require("../../assets/balls/pipes.png"),
-  },
-  {
-    id: "maze",
-    name: "迷宫闯关",
-    desc: "滑动控制走出迷宫",
-    route: "/game/maze",
-    cat: "puzzle",
-    icon: require("../../assets/balls/maze.png"),
-  },
-  {
-    id: "memory",
-    name: "记忆配对",
-    desc: "翻牌匹配训练记忆力",
-    route: "/game/memory",
-    cat: "puzzle",
-    icon: require("../../assets/balls/memory.png"),
-  },
-  // ===== 消除类 =====
-  {
-    id: "popstar",
-    name: "消灭星星",
-    desc: "点击连通块消除闯关",
-    route: "/game/popstar",
-    cat: "match",
-    icon: require("../../assets/balls/popstar.png"),
-  },
-  {
-    id: "bubble",
-    name: "泡泡龙",
-    desc: "发射泡泡匹配消除",
-    route: "/game/bubble",
-    cat: "match",
-    icon: require("../../assets/balls/bubble.png"),
-  },
-  {
-    id: "linklink",
-    name: "连连看",
-    desc: "连接相同图案消除",
-    route: "/game/linklink",
-    cat: "match",
-    icon: require("../../assets/balls/linklink.png"),
-  },
-  {
-    id: "fruitcrush",
-    name: "水果消除",
-    desc: "滑动水果匹配消除",
-    route: "/game/fruitcrush",
-    cat: "match",
-    icon: require("../../assets/balls/fruitcrush.png"),
-  },
-  {
-    id: "blockclear",
-    name: "方块消除",
-    desc: "填满行列消除方块",
-    route: "/game/blockclear",
-    cat: "match",
-    icon: require("../../assets/balls/blockclear.png"),
-  },
-
-  // ===== 休闲动作类 =====
-  {
-    id: "snake",
-    name: "贪吃蛇",
-    desc: "吃食物变长别撞墙",
-    route: "/game/snake",
-    cat: "action",
-    icon: require("../../assets/balls/snake.png"),
-  },
-  {
-    id: "tetris",
-    name: "俄罗斯方块",
-    desc: "旋转填满一行消除",
-    route: "/game/tetris",
-    cat: "action",
-    icon: require("../../assets/balls/tetris.png"),
-  },
-  {
-    id: "breakout",
-    name: "打砖块",
-    desc: "反弹小球击碎砖块",
-    route: "/game/breakout",
-    cat: "action",
-    icon: require("../../assets/balls/breakout.png"),
-  },
-  {
-    id: "flappy",
-    name: "Flappy Bird",
-    desc: "点击飞行避开管道",
-    route: "/game/flappy",
-    cat: "action",
-    icon: require("../../assets/balls/flappy.png"),
-  },
-  {
-    id: "whacamole",
-    name: "打地鼠",
-    desc: "快速点击冒出的地鼠",
-    route: "/game/whacamole",
-    cat: "action",
-    icon: require("../../assets/balls/whacamole.png"),
+    id: "2048",
+    title: "2048 传奇",
+    tag: "益智",
+    mode: "单机",
+    score: "4.6",
+    users: "6.1万人在玩",
+    icon: art.puzzle,
+    cardImage: art.hero2048,
+    heroImage: art.hero2048,
+    route: "/game/2048",
   },
   {
     id: "temprun",
-    name: "疯狂赛车手",
-    desc: "滑动躲避障碍赛车",
+    title: "像素赛车",
+    tag: "动作",
+    mode: "单机",
+    score: "4.5",
+    users: "5.2万人在玩",
+    icon: art.racing,
     route: "/game/temprun",
-    cat: "action",
-    icon: require("../../assets/balls/temprun.png"),
+  },
+  {
+    id: "maze",
+    title: "迷宫探险",
+    tag: "闯关",
+    mode: "单机",
+    score: "4.6",
+    users: "4.2万人在玩",
+    icon: art.idiom,
+    route: "/game/maze",
+  },
+  {
+    id: "solitaire",
+    title: "纸牌接龙",
+    tag: "卡牌",
+    mode: "单机",
+    score: "4.7",
+    users: "7.8万人在玩",
+    icon: art.cards,
+    route: "/game/solitaire",
+  },
+  {
+    id: "chinesechess",
+    title: "中国象棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.8",
+    users: "10.8万人在玩",
+    icon: require("../../assets/balls/chinesechess.png"),
+    route: "/game/chinesechess",
+  },
+  {
+    id: "go",
+    title: "围棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.7",
+    users: "7.9万人在玩",
+    icon: require("../../assets/balls/go.png"),
+    route: "/game/go",
+  },
+  {
+    id: "tictactoe",
+    title: "井字棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.4",
+    users: "5.4万人在玩",
+    icon: require("../../assets/balls/tictactoe.png"),
+    route: "/game/tictactoe",
+  },
+  {
+    id: "othello",
+    title: "黑白棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.6",
+    users: "6.6万人在玩",
+    icon: require("../../assets/balls/othello.png"),
+    route: "/game/othello",
+  },
+  {
+    id: "animalchess",
+    title: "斗兽棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.6",
+    users: "5.8万人在玩",
+    icon: require("../../assets/balls/animalchess.png"),
+    route: "/game/animalchess",
+  },
+  {
+    id: "chess",
+    title: "国际象棋",
+    tag: "棋类",
+    mode: "双人",
+    score: "4.7",
+    users: "7.2万人在玩",
+    icon: require("../../assets/balls/chess.png"),
+    route: "/game/chess",
+  },
+  {
+    id: "spider",
+    title: "蜘蛛纸牌",
+    tag: "卡牌",
+    mode: "单机",
+    score: "4.5",
+    users: "4.9万人在玩",
+    icon: require("../../assets/balls/spider.png"),
+    route: "/game/spider",
+  },
+  {
+    id: "klotski",
+    title: "华容道",
+    tag: "益智",
+    mode: "单机",
+    score: "4.6",
+    users: "6.3万人在玩",
+    icon: require("../../assets/balls/klotski.png"),
+    route: "/game/klotski",
+  },
+  {
+    id: "onestroke",
+    title: "一笔画",
+    tag: "益智",
+    mode: "单机",
+    score: "4.4",
+    users: "3.8万人在玩",
+    icon: require("../../assets/balls/onestroke.png"),
+    route: "/game/onestroke",
+  },
+  {
+    id: "pipes",
+    title: "管道连接",
+    tag: "益智",
+    mode: "单机",
+    score: "4.5",
+    users: "4.1万人在玩",
+    icon: require("../../assets/balls/pipes.png"),
+    route: "/game/pipes",
+  },
+  {
+    id: "memory",
+    title: "记忆配对",
+    tag: "益智",
+    mode: "单机",
+    score: "4.4",
+    users: "4.6万人在玩",
+    icon: require("../../assets/balls/memory.png"),
+    route: "/game/memory",
+  },
+  {
+    id: "popstar",
+    title: "消灭星星",
+    tag: "消除",
+    mode: "单机",
+    score: "4.7",
+    users: "9.2万人在玩",
+    icon: require("../../assets/balls/popstar.png"),
+    route: "/game/popstar",
+  },
+  {
+    id: "bubble",
+    title: "泡泡龙",
+    tag: "消除",
+    mode: "单机",
+    score: "4.5",
+    users: "6.7万人在玩",
+    icon: require("../../assets/balls/bubble.png"),
+    route: "/game/bubble",
+  },
+  {
+    id: "linklink",
+    title: "连连看",
+    tag: "消除",
+    mode: "单机",
+    score: "4.5",
+    users: "6.1万人在玩",
+    icon: require("../../assets/balls/linklink.png"),
+    route: "/game/linklink",
+  },
+  {
+    id: "fruitcrush",
+    title: "水果消除",
+    tag: "消除",
+    mode: "单机",
+    score: "4.4",
+    users: "5.7万人在玩",
+    icon: require("../../assets/balls/fruitcrush.png"),
+    route: "/game/fruitcrush",
+  },
+  {
+    id: "blockclear",
+    title: "方块消除",
+    tag: "消除",
+    mode: "单机",
+    score: "4.3",
+    users: "3.6万人在玩",
+    icon: require("../../assets/balls/blockclear.png"),
+    route: "/game/blockclear",
+  },
+  {
+    id: "snake",
+    title: "贪吃蛇",
+    tag: "动作",
+    mode: "单机",
+    score: "4.6",
+    users: "8.4万人在玩",
+    icon: require("../../assets/balls/snake.png"),
+    route: "/game/snake",
+  },
+  {
+    id: "tetris",
+    title: "俄罗斯方块",
+    tag: "动作",
+    mode: "单机",
+    score: "4.7",
+    users: "9.1万人在玩",
+    icon: require("../../assets/balls/tetris.png"),
+    route: "/game/tetris",
+  },
+  {
+    id: "breakout",
+    title: "打砖块",
+    tag: "动作",
+    mode: "单机",
+    score: "4.4",
+    users: "4.5万人在玩",
+    icon: require("../../assets/balls/breakout.png"),
+    route: "/game/breakout",
+  },
+  {
+    id: "flappy",
+    title: "Flappy Bird",
+    tag: "动作",
+    mode: "单机",
+    score: "4.2",
+    users: "4.4万人在玩",
+    icon: require("../../assets/balls/flappy.png"),
+    route: "/game/flappy",
+  },
+  {
+    id: "whacamole",
+    title: "打地鼠",
+    tag: "动作",
+    mode: "单机",
+    score: "4.3",
+    users: "3.9万人在玩",
+    icon: require("../../assets/balls/whacamole.png"),
+    route: "/game/whacamole",
   },
   {
     id: "runner",
-    name: "酷跑闯关",
-    desc: "跳跃滑行通过关卡",
-    route: "/game/runner",
-    cat: "action",
+    title: "酷跑闯关",
+    tag: "动作",
+    mode: "单机",
+    score: "4.5",
+    users: "5.9万人在玩",
     icon: require("../../assets/balls/runner.png"),
+    route: "/game/runner",
   },
   {
     id: "spaceshooter",
-    name: "太空射击",
-    desc: "飞船射击躲避子弹",
-    route: "/game/spaceshooter",
-    cat: "action",
+    title: "太空射击",
+    tag: "动作",
+    mode: "单机",
+    score: "4.8",
+    users: "8.8万人在玩",
     icon: require("../../assets/balls/spaceshooter.png"),
+    route: "/game/spaceshooter",
   },
   {
     id: "stickmanarcher",
-    name: "火柴人神射手",
-    desc: "滑动瞄准抛物线射箭",
-    route: "/game/stickmanarcher",
-    cat: "action",
+    title: "火柴人神射手",
+    tag: "动作",
+    mode: "单机",
+    score: "4.7",
+    users: "7.4万人在玩",
     icon: require("../../assets/balls/stickmanarcher.png"),
+    route: "/game/stickmanarcher",
   },
-
-  // ===== 其他趣味类 =====
   {
     id: "minesweeper",
-    name: "扫雷",
-    desc: "标记地雷揭开安全区",
-    route: "/game/minesweeper",
-    cat: "other",
+    title: "扫雷",
+    tag: "益智",
+    mode: "单机",
+    score: "4.4",
+    users: "4.8万人在玩",
     icon: require("../../assets/balls/minesweeper.png"),
+    route: "/game/minesweeper",
   },
   {
     id: "drawguess",
-    name: "你画我猜",
-    desc: "画图猜词多人对战",
-    route: "/game/drawguess",
-    cat: "other",
+    title: "你画我猜",
+    tag: "趣味",
+    mode: "多人",
+    score: "4.5",
+    users: "5.5万人在玩",
     icon: require("../../assets/balls/drawguess.png"),
+    route: "/game/drawguess",
   },
   {
     id: "idiom",
-    name: "成语接龙",
-    desc: "首尾字相连比词汇",
-    route: "/game/idiom",
-    cat: "other",
+    title: "成语接龙",
+    tag: "益智",
+    mode: "单机",
+    score: "4.6",
+    users: "6.4万人在玩",
     icon: require("../../assets/balls/idiom.png"),
+    route: "/game/idiom",
+  },
+  {
+    id: "chengyu",
+    title: "成语消消乐",
+    tag: "益智",
+    mode: "单机",
+    score: "4.8",
+    users: "8.9万人在玩",
+    icon: require("../../assets/balls/idiom.png"),
+    route: "/game/chengyu",
+  },
+  {
+    id: "codeandcode",
+    title: "码了个码",
+    tag: "益智",
+    mode: "单机",
+    score: "4.7",
+    users: "5.6万人在玩",
+    icon: require("../../assets/balls/slot.png"),
+    route: "/game/codeandcode",
+  },
+  {
+    id: "doggodog",
+    title: "狗了个狗",
+    tag: "益智",
+    mode: "单机",
+    score: "4.7",
+    users: "4.8万人在玩",
+    icon: require("../../assets/balls/animalchess.png"),
+    route: "/game/doggodog",
   },
   {
     id: "wheel",
-    name: "幸运转盘",
-    desc: "旋转转盘随机奖励",
-    route: "/game/wheel",
-    cat: "other",
+    title: "幸运转盘",
+    tag: "趣味",
+    mode: "单机",
+    score: "4.2",
+    users: "3.1万人在玩",
     icon: require("../../assets/balls/wheel.png"),
+    route: "/game/wheel",
   },
   {
     id: "rps",
-    name: "剪刀石头布",
-    desc: "经典手势人机对战",
-    route: "/game/rps",
-    cat: "other",
+    title: "剪刀石头布",
+    tag: "趣味",
+    mode: "单机",
+    score: "4.1",
+    users: "2.9万人在玩",
     icon: require("../../assets/balls/rps.png"),
+    route: "/game/rps",
   },
   {
     id: "guessnum",
-    name: "猜数字",
-    desc: "猜随机数大小提示",
-    route: "/game/guessnum",
-    cat: "other",
+    title: "猜数字",
+    tag: "趣味",
+    mode: "单机",
+    score: "4.1",
+    users: "2.6万人在玩",
     icon: require("../../assets/balls/guessnum.png"),
+    route: "/game/guessnum",
   },
   {
     id: "blackjack",
-    name: "21点",
-    desc: "纸牌点数接近21点",
-    route: "/game/blackjack",
-    cat: "other",
+    title: "21点",
+    tag: "卡牌",
+    mode: "单机",
+    score: "4.4",
+    users: "4.2万人在玩",
     icon: require("../../assets/balls/blackjack.png"),
+    route: "/game/blackjack",
   },
   {
     id: "spotdiff",
-    name: "找不同",
-    desc: "对比两张图找差异",
-    route: "/game/spotdiff",
-    cat: "other",
+    title: "找不同",
+    tag: "益智",
+    mode: "单机",
+    score: "4.3",
+    users: "3.7万人在玩",
     icon: require("../../assets/balls/spotdiff.png"),
+    route: "/game/spotdiff",
   },
   {
     id: "puzzle",
-    name: "拼图",
-    desc: "碎片拼接还原图片",
-    route: "/game/puzzle",
-    cat: "other",
+    title: "拼图",
+    tag: "益智",
+    mode: "单机",
+    score: "4.3",
+    users: "3.5万人在玩",
     icon: require("../../assets/balls/puzzle.png"),
+    route: "/game/puzzle",
   },
 ];
 
-function GameCard({ game, isFav, onLongPress, onPlay }) {
+const featuredGameIds = [
+  "animalchess",
+  "spaceshooter",
+  "stickmanarcher",
+  "idiom",
+];
+const featuredGames = featuredGameIds
+  .map((id) => gameLibrary.find((game) => game.id === id))
+  .filter(Boolean);
+
+const internalBackTargets = {
+  detail: "library",
+  match: "home",
+  room: "home",
+  battle: "home",
+  victory: "battle",
+  defeat: "battle",
+  rank: "profile",
+  pro: "profile",
+};
+
+const ranking = [
+  ["GameKing", 2560],
+  ["ChessMaster", 2410],
+  ["BrainStorm", 2310],
+  ["Alex", 1850],
+  ["SmartCat", 1730],
+  ["LogicBoy", 1620],
+  ["LuckyStar", 1510],
+];
+
+const playOptionConfig = {
+  gomoku: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏轮流落子"],
+      ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  chinesechess: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
+      ["ai", uiIcons.feature.robot, "人机对战", "挑战象棋 AI"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  go: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏轮流围地"],
+      ["ai", uiIcons.feature.robot, "人机对战", "与围棋 AI 对局"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  othello: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏翻转棋子"],
+      ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  animalchess: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
+      ["ai", uiIcons.feature.robot, "人机对战", "挑战斗兽棋 AI"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  chess: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
+      ["ai", uiIcons.feature.robot, "人机对战", "挑战国际象棋 AI"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  rps: {
+    title: "选择玩法",
+    options: [
+      ["ai", uiIcons.feature.robot, "人机对战", "与 AI 快速出拳"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
+  drawguess: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏画图猜词"],
+      ["online", uiIcons.feature.online, "联机对战", "远程同步画板"],
+    ],
+  },
+  blackjack: {
+    title: "选择玩法",
+    options: [
+      ["solo", uiIcons.feature.robot, "单人闯关", "和庄家比拼点数"],
+      ["online", uiIcons.feature.online, "联机对战", "两位玩家同桌挑战"],
+    ],
+  },
+  idiom: {
+    title: "选择玩法",
+    options: [
+      ["solo", uiIcons.feature.local, "练习模式", "自由接龙积累词库"],
+      ["ai", uiIcons.feature.robot, "人机挑战", "助手会根据难度应答"],
+      ["online", uiIcons.feature.online, "联机对战", "实时成语接龙"],
+    ],
+  },
+};
+
+const standardDifficultyOptions = [
+  ["easy", "简单", "轻松上手"],
+  ["medium", "适中", "标准挑战"],
+  ["hard", "困难", "高手挑战"],
+];
+
+const difficultyOptionConfig = {
+  sudoku: {
+    title: "选择难度",
+    options: [...standardDifficultyOptions, ["expert", "专家", "极限脑力考验"]],
+  },
+  maze: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  memory: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  spider: {
+    title: "选择难度",
+    options: [
+      ["1", "简单", "1 花色入门"],
+      ["2", "适中", "2 花色进阶"],
+      ["4", "困难", "4 花色挑战"],
+    ],
+  },
+  breakout: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  snake: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  tetris: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  linklink: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  whacamole: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  puzzle: {
+    title: "选择难度",
+    options: standardDifficultyOptions,
+  },
+  idiom: {
+    title: "人机难度",
+    modeKey: "ai",
+    options: [
+      ["easy", "简单", "助手随机接龙"],
+      ["normal", "适中", "助手略微卡位"],
+      ["hard", "困难", "助手优先选择难接词"],
+    ],
+  },
+  chengyu: {
+    title: "选择难度",
+    options: [
+      ["0", "初入门径", "简单 · 10 个成语"],
+      ["1", "渐入佳境", "中等 · 节奏更快"],
+      ["2", "登峰造极", "困难 · 组合更多"],
+      ["3", "地狱挑战", "极难 · 谨慎落子"],
+    ],
+  },
+  pipes: {
+    title: "选择难度",
+    options: [
+      ["1", "入门", "4x4 暖身"],
+      ["2", "简单", "5x5 初显身手"],
+      ["3", "普通", "6x6 稳扎稳打"],
+      ["4", "困难", "7x7 高手过招"],
+    ],
+  },
+};
+
+const gameDescriptions = {
+  gomoku:
+    "在未来科技风格的棋盘中展开激烈对决，通过精准布局与战术博弈率先连成五子即可获胜。每一步都考验你的预判能力与大局意识，体验智慧与竞技碰撞的乐趣。",
+  chinesechess:
+    "还原经典中国象棋玩法，车马炮兵各显神通。你需要合理排兵布阵、掌控攻防节奏，在对局中一步步击溃对手，感受传统棋艺文化与策略竞技结合的独特魅力。",
+  go: "在浩瀚星域棋盘中与对手展开地盘争夺战。通过黑白落子不断扩张势力范围，围困敌方棋子，体验围棋深邃复杂的战略魅力与思维艺术。",
+  tictactoe:
+    "简单易上手却充满策略性的井字棋玩法，支持双人对战与 AI 模式。通过快速思考与精准预判，在最短时间内完成三子连线，体验轻松有趣的头脑竞技。",
+  othello:
+    "经典黑白棋玩法全面进化，通过翻转棋子不断扩大自己的势力范围。合理布局、巧妙反转，在有限空间中完成局势逆袭，感受策略翻盘的快感。",
+  animalchess:
+    "融合动物克制机制与棋盘策略玩法，不同动物拥有独特能力与等级。通过合理移动与捕猎击败敌方阵营，在森林战场中争夺最终兽王荣耀。",
+  chess:
+    "沉浸式国际象棋竞技体验，支持残局挑战、在线匹配与大师 AI 对战。通过精密布局与长线思考，在王与王之间展开真正的智慧较量。",
+  solitaire:
+    "经典纸牌接龙玩法焕新升级，轻松拖动即可完成排序与消除，享受休闲放松的牌局时光。",
+  spider:
+    "通过合理排列纸牌完成整套消除，挑战更高难度与更复杂布局，在耐心与策略中体验成就感。",
+  sudoku:
+    "9x9 系统随机生成隐藏数字，你需要通过不断猜测与分析数字规律找出正确答案。玩法简单却极具挑战，非常适合锻炼逻辑与推理能力。",
+  2048: "滑动数字方块完成合并，不断挑战更高数字纪录。简单操作搭配极强策略性，让人轻松上头停不下来。",
+  klotski:
+    "经典华容道玩法升级，玩家需要移动不同方块帮助目标角色成功脱困。海量关卡层层递进，考验空间规划能力与逻辑推理能力。",
+  onestroke:
+    "通过一笔连接所有节点完成挑战，看似简单却暗藏玄机。丰富关卡搭配复杂路线设计，极度考验玩家的空间规划与思维能力。",
+  pipes:
+    "旋转不同方向的管道，将能源线路完整连接并成功点亮终端装置。随着关卡推进，机关与难度也会不断升级。",
+  maze: "进入未知迷宫世界，在复杂地图中寻找出口与隐藏秘密。机关、陷阱与谜题层出不穷，每一步都充满未知挑战。",
+  memory:
+    "翻开卡牌寻找对应图案，通过最少步数完成所有配对。游戏不仅轻松有趣，还能有效锻炼玩家的记忆力与专注能力。",
+  popstar:
+    "点击相同颜色的星星进行消除，触发震撼连锁爆炸效果。随着关卡推进，挑战节奏不断升级，带来超爽解压体验。",
+  bubble:
+    "发射彩色泡泡完成匹配消除，在限定步数内清空所有障碍。丰富道具与炫酷特效让每一次消除都充满成就感。",
+  linklink:
+    "连接相同图案完成消除，触发华丽连击与炫酷特效。多样主题与丰富关卡让你在轻松操作中体验极致解压乐趣。",
+  fruitcrush:
+    "连接相同水果完成消除挑战，收获丰厚奖励与连击特效。轻松治愈的画风搭配爽快玩法，适合随时随地畅玩。",
+  blockclear:
+    "通过移动方块完成排列与消除，挑战更高连击与分数纪录。玩法简单易上手，却极具策略性与挑战性。",
+  snake:
+    "控制小蛇不断吞噬资源成长进化，灵活躲避敌人并争夺排行榜第一，体验经典贪吃蛇玩法的全新升级。",
+  tetris:
+    "经典俄罗斯方块全面升级，搭配炫酷光效与高速模式。不断堆叠与消除方块，在极限节奏中刷新你的最高纪录。",
+  breakout:
+    "操控能量球击碎所有砖块，通过反弹与技能释放完成清场。经典街机玩法搭配未来科技风格，爽感十足。",
+  flappy:
+    "点击控制飞行节奏，穿越重重障碍与狭窄通道。简单操作却极具挑战，一不小心就会失败重来。",
+  whacamole:
+    "地鼠会从不同位置快速冒出，你需要用最快速度精准敲击。随着节奏加快，手速与反应能力将受到极限考验。",
+  temprun:
+    "融合动作闯关与跑酷玩法，在高速移动中完成各种高难度挑战。丰富地图与机关设计让冒险更加刺激。",
+  runner:
+    "穿越未来都市与霓虹赛道，不断奔跑、跳跃与滑行，避开各种危险障碍，挑战自己的极限速度。",
+  spaceshooter:
+    "驾驶未来战机深入宇宙战场，击败大量敌军与终极 Boss。炫酷弹幕与爆炸特效带来沉浸式太空射击体验。",
+  stickmanarcher:
+    "操控火柴人神射手精准击败目标，通过灵活操作与强力武器完成各种高难度战斗任务。",
+  minesweeper:
+    "在未知雷区中逐步探索，通过数字提示判断隐藏炸弹的位置。每一次点击都充满紧张感，既考验逻辑推理，也挑战你的心理素质。",
+  drawguess:
+    "发挥你的想象力进行绘画创作，让队友猜出正确答案。无论是灵魂画风还是搞笑互动，都能带来无限欢乐。",
+  idiom:
+    "通过成语接龙不断挑战自己的词汇储备与反应能力，在游戏中学习中华传统文化知识，寓教于乐。",
+  chengyu:
+    "将成语与消除玩法结合，通过连接文字完成消除挑战。在轻松娱乐中积累成语知识，体验趣味与学习并存的快乐。",
+  codeandcode:
+    "采用三层堆叠卡牌玩法，点击收集相同图案的卡牌，成功集齐三张即可自动消除。合理规划卡槽空间，避免卡牌堆积，当卡槽被全部填满时挑战失败。轻松上手却极具策略性，越玩越上头，带来停不下来的解压消除体验。",
+  doggodog:
+    "通过滑动操作寻找未被遮挡的相同砖块，成功匹配两个相同颜色即可完成消除。灵活控制砖块上下左右移动，合理规划消除顺序，逐步清空整个棋盘。玩法简单易上手，却十分考验观察力与策略思维，带来轻松又爽快的解压体验。",
+  wheel:
+    "转动幸运轮盘赢取随机奖励，多种惊喜道具与神秘大奖等你解锁，每一次旋转都充满未知与期待。",
+  rps: "石头剪刀布全新升级，多种竞技模式与趣味玩法等你挑战。通过心理博弈与运气较量不断连胜，享受轻松欢乐的对战体验。",
+  guessnum: "根据大小提示逼近答案，越少次数越厉害。",
+  blackjack:
+    "经典 21 点玩法结合炫酷赌场风格呈现。通过合理要牌与停牌策略挑战庄家，在风险与收益之间做出最佳决策，体验刺激紧张的牌局氛围。",
+  spotdiff:
+    "在两张几乎相同的图片中快速找出隐藏差异。随着难度提升，细节更加隐蔽，十分考验观察力与反应速度。",
+  puzzle:
+    "将零散碎片逐步拼接成完整图像，体验沉浸式拼图玩法。海量高清主题图片与不同难度自由选择，适合休闲放松。",
+};
+
+const opponentStones = [
+  [5, 5, "black"],
+  [6, 5, "white"],
+  [5, 6, "black"],
+  [6, 6, "white"],
+  [4, 6, "white"],
+  [7, 5, "black"],
+  [7, 6, "black"],
+  [5, 7, "white"],
+  [6, 7, "black"],
+  [4, 7, "white"],
+  [8, 6, "white"],
+  [6, 4, "black"],
+  [7, 4, "white"],
+  [8, 5, "black"],
+  [5, 4, "white"],
+  [4, 5, "black"],
+  [6, 8, "white"],
+];
+
+function GradientLayer({ colors, radius }) {
+  const gradientId = useMemo(
+    () => `g-${Math.random().toString(36).slice(2)}`,
+    [],
+  );
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  const handleLayout = ({ nativeEvent }) => {
+    const width = Math.round(nativeEvent.layout.width);
+    const height = Math.round(nativeEvent.layout.height);
+    if (width !== size.width || height !== size.height) {
+      setSize({ width, height });
+    }
+  };
+
+  return (
+    <View
+      pointerEvents="none"
+      onLayout={handleLayout}
+      style={[
+        StyleSheet.absoluteFill,
+        { borderRadius: radius, overflow: "hidden" },
+      ]}
+    >
+      {size.width > 0 && size.height > 0 && (
+        <Svg
+          width={size.width}
+          height={size.height}
+          viewBox={`0 0 ${size.width} ${size.height}`}
+          preserveAspectRatio="none"
+        >
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={colors[0]} />
+              <Stop offset="1" stopColor={colors[1]} />
+            </LinearGradient>
+          </Defs>
+          <Rect
+            x="0"
+            y="0"
+            width={size.width}
+            height={size.height}
+            rx={radius}
+            ry={radius}
+            fill={`url(#${gradientId})`}
+          />
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+function Gradient({
+  children,
+  colors = ["#2d6bff", "#9829f7"],
+  style,
+  radius = 18,
+}) {
+  return (
+    <View
+      style={[
+        {
+          borderRadius: radius,
+          overflow: "hidden",
+          backgroundColor: colors[0],
+        },
+        style,
+      ]}
+    >
+      <GradientLayer colors={colors} radius={radius} />
+      {children}
+    </View>
+  );
+}
+
+function ButtonGradient({ radius = 15, colors = ["#2d6bff", "#9829f7"] }) {
+  return <GradientLayer colors={colors} radius={radius} />;
+}
+
+function PrimaryButton({ children, onPress, style }) {
   return (
     <TouchableOpacity
-      style={[styles.card, { backgroundColor: game.bg }]}
-      activeOpacity={0.7}
-      onPress={() => onPlay(game.id, game.route)}
-      onLongPress={onLongPress}
-      delayLongPress={400}
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={[styles.primaryButtonTouch, style]}
     >
-      {isFav && <Text style={styles.favStar}>⭐</Text>}
-      <View style={[styles.iconWrap, { backgroundColor: game.color }]}>
-        {game.icon ? (
-          <Image source={game.icon} style={styles.icon} />
-        ) : (
-          <Text style={styles.emojiIcon}>{game.emoji ?? "🎮"}</Text>
-        )}
-      </View>
-      <Text style={styles.gameName} numberOfLines={1}>
-        {game.name}
-      </Text>
-      <Text style={styles.gameDesc} numberOfLines={1}>
-        {game.desc}
+      <ButtonGradient radius={15} />
+      <Text style={styles.primaryText} numberOfLines={1} adjustsFontSizeToFit>
+        {children}
       </Text>
     </TouchableOpacity>
   );
 }
 
-export default function GameList() {
-  const [query, setQuery] = useState("");
-  const [favorites, setFavorites] = useState(new Set());
-  const [loaded, setLoaded] = useState(false);
-  const { unlocked: easterEggUnlocked, visible: easterEggVisible } =
-    useEasterEgg();
-
-  useEffect(() => {
-    (async () => {
-      const favs = await getFavorites();
-      setFavorites(new Set(favs));
-      setLoaded(true);
-    })();
-  }, []);
-
-  const toggleFav = async (id) => {
-    const next = new Set(favorites);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    setFavorites(next);
-    await saveFavorites(next);
-  };
-
-  const handlePlay = async (gameId, route) => {
-    await incrementPlayCount(gameId);
-    router.push(route);
-  };
-
-  const favGames = useMemo(
-    () => GAMES.filter((g) => favorites.has(g.id)),
-    [favorites],
-  );
-
-  const featuredGames = useMemo(
-    () => GAMES.filter((g) => FEATURED_IDS.includes(g.id)),
-    [],
-  );
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return GAMES;
-
-    const catMatch = CATEGORIES.find(
-      (c) => c.name.includes(q) || c.key.includes(q),
-    );
-    return GAMES.filter((g) => {
-      if (catMatch && g.cat === catMatch.key) return true;
-      return (
-        g.name.toLowerCase().includes(q) ||
-        g.desc.toLowerCase().includes(q) ||
-        g.id.toLowerCase().includes(q)
-      );
-    });
-  }, [query]);
-
-  const grouped = useMemo(() => {
-    const map = {};
-    for (const g of filtered) {
-      if (!map[g.cat]) map[g.cat] = [];
-      map[g.cat].push(g);
-    }
-    return CATEGORIES.filter((c) => map[c.key]).map((c) => ({
-      ...c,
-      games: map[c.key],
-    }));
-  }, [filtered]);
-
+function AssetIcon({ source, size = 28, style }) {
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+    <Image
+      source={source}
+      style={[{ width: size, height: size, resizeMode: "contain" }, style]}
+    />
+  );
+}
+
+function Background({ children, tight = false, edges = ["top", "bottom"] }) {
+  return (
+    <ImageBackground
+      source={art.portal}
+      style={styles.background}
+      imageStyle={styles.backgroundImage}
     >
-      <View style={styles.searchWrap}>
-        <TextInput
-          style={styles.searchInput}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="搜索游戏名称、简介、类别..."
-          placeholderTextColor="#bbb"
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-        />
-        {query !== "" && (
-          <Text style={styles.searchResult}>找到 {filtered.length} 个游戏</Text>
-        )}
-      </View>
+      <View style={styles.starWash} />
+      <SafeAreaView
+        style={[styles.safe, tight && styles.safeTight]}
+        edges={edges}
+      >
+        {children}
+      </SafeAreaView>
+    </ImageBackground>
+  );
+}
 
-      {loaded && (
-        <View>
-          <View style={styles.catHeader}>
-            <Text style={styles.catTitle}>⭐ 我的收藏</Text>
-            <View style={[styles.catBadge, { backgroundColor: "#FFB84D" }]}>
-              <Text style={styles.catBadgeText}>{favGames.length}</Text>
-            </View>
-            <Text style={styles.favHint}>长按收藏</Text>
+function AuthScreen({ onEnter }) {
+  return (
+    <ImageBackground
+      source={art.login}
+      style={styles.authBackground}
+      imageStyle={styles.authBackgroundImage}
+    >
+      <View style={styles.authShade} />
+      <SafeAreaView style={styles.authSafe} edges={["top", "bottom"]}>
+        <View style={styles.authSpacer} />
+        <View style={styles.authControls}>
+          <PrimaryButton onPress={onEnter} style={styles.authPrimary}>
+            立即登录
+          </PrimaryButton>
+          <TouchableOpacity style={styles.guestButton} onPress={onEnter}>
+            <Text style={styles.guestText}>游客模式</Text>
+          </TouchableOpacity>
+          <View style={styles.otherLoginRow}>
+            <View style={styles.otherLine} />
+            <Text style={styles.otherLoginText}>其他登录方式</Text>
+            <View style={styles.otherLine} />
           </View>
-          {favGames.length > 0 ? (
-            <View style={styles.grid}>
-              {favGames.map((game) => (
-                <GameCard
-                  key={game.id}
-                  game={game}
-                  isFav
-                  onLongPress={() => toggleFav(game.id)}
-                  onPlay={handlePlay}
-                />
-              ))}
-            </View>
-          ) : (
-            <Text style={styles.favEmpty}>
-              还没有收藏游戏，长按游戏卡片即可收藏
-            </Text>
-          )}
-        </View>
-      )}
-
-      {/* Easter Egg Games */}
-      {easterEggUnlocked && easterEggVisible && (
-        <View>
-          <View style={styles.catHeader}>
-            <Text style={styles.catTitle}>🥚 彩蛋游戏</Text>
-            <View style={[styles.catBadge, { backgroundColor: "#9C27B0" }]}>
-              <Text style={styles.catBadgeText}>{EASTER_EGG_GAMES.length}</Text>
-            </View>
-          </View>
-          <View style={styles.grid}>
-            {EASTER_EGG_GAMES.map((game) => (
-              <GameCard
-                key={game.id}
-                game={{ ...game, bg: "#f3e5f5" }}
-                isFav={false}
-                onLongPress={() => {}}
-                onPlay={() => {}}
-              />
+          <View style={styles.socialRow}>
+            {[
+              ["apple", "苹果账号登录"],
+              ["weixin", "微信登录"],
+              ["qq", "QQ 登录"],
+            ].map(([icon, label]) => (
+              <TouchableOpacity
+                key={icon}
+                style={styles.social}
+                accessibilityLabel={label}
+              >
+                <FontAwesome name={icon} size={22} color="#fff" />
+              </TouchableOpacity>
             ))}
           </View>
+          <Text style={styles.policy}>我已阅读并同意 用户协议 和 隐私政策</Text>
         </View>
-      )}
+      </SafeAreaView>
+    </ImageBackground>
+  );
+}
 
-      {/* Featured Games */}
-      <View>
-        <View style={styles.catHeader}>
-          <Text style={styles.catTitle}>✨ 精选游戏</Text>
-          <View style={[styles.catBadge, { backgroundColor: "#FF4578" }]}>
-            <Text style={styles.catBadgeText}>{featuredGames.length}</Text>
-          </View>
+function Header({ onSearch, onNotify }) {
+  return (
+    <View style={styles.header}>
+      <View style={styles.avatarFrame}>
+        <Image source={art.avatar} style={styles.avatar} />
+        <View style={styles.levelBadge}>
+          <Text style={styles.levelText}>Lv.30</Text>
         </View>
-        <View style={styles.grid}>
+      </View>
+      <View style={styles.headerCopy}>
+        <Text style={styles.hello}>Hi, Alex</Text>
+        <Text style={styles.question}>今天想玩什么游戏?</Text>
+      </View>
+      <View style={styles.wallet}>
+        <View style={styles.walletLine}>
+          <Ionicons name="logo-bitcoin" size={14} color={neon.amber} />
+          <Text style={styles.walletText}>12,560</Text>
+        </View>
+        <View style={styles.walletLine}>
+          <Ionicons name="diamond" size={13} color="#bb64ff" />
+          <Text style={styles.walletText}>860</Text>
+        </View>
+      </View>
+      <TouchableOpacity style={styles.iconButton} onPress={onNotify}>
+        <Ionicons name="notifications-outline" size={20} color="#fff" />
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.iconButton} onPress={onSearch}>
+        <Ionicons name="search" size={19} color="#fff" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function Hero({ onPlay, onDetail }) {
+  return (
+    <TouchableOpacity activeOpacity={0.92} onPress={onDetail}>
+      <Gradient style={styles.hero} radius={18} colors={["#131a38", "#0b1026"]}>
+        <ImageBackground
+          source={art.portal}
+          style={styles.heroBg}
+          imageStyle={styles.heroImage}
+        >
+          <View style={styles.heroShade} />
+          <View style={styles.heroText}>
+            <Text style={styles.heroTitle}>星际五子棋</Text>
+            <Text style={styles.heroSub}>策略 · 精英</Text>
+            <PrimaryButton onPress={onPlay} style={styles.heroButton}>
+              立即开局
+            </PrimaryButton>
+          </View>
+          <Image source={art.ship} style={styles.ship} />
+        </ImageBackground>
+      </Gradient>
+    </TouchableOpacity>
+  );
+}
+
+function QuickActions({ onMode }) {
+  const actions = [
+    [uiIcons.vs, "随机开局", "match"],
+    [uiIcons.feature.friends, "好友房间", "room"],
+    [uiIcons.feature.points, "段位匹配", "match"],
+    [uiIcons.feature.local, "本地双人", "room"],
+  ];
+  return (
+    <View style={styles.quickRow}>
+      {actions.map(([iconSource, label, target]) => (
+        <TouchableOpacity
+          key={label}
+          style={styles.quickCard}
+          onPress={() => onMode(target)}
+        >
+          <Gradient style={styles.quickIcon} radius={18}>
+            <AssetIcon source={iconSource} size={34} />
+          </Gradient>
+          <Text style={styles.quickLabel}>{label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
+function ContinueCard({ game, progress, onPress }) {
+  return (
+    <TouchableOpacity style={styles.continueCard} onPress={onPress}>
+      <Image source={game.icon} style={styles.continueImg} />
+      <View style={styles.continueInfo}>
+        <Text style={styles.continueTitle}>{game.title}</Text>
+        <Text style={styles.continueMeta}>上次游玩 20分钟</Text>
+        <View style={styles.progressTrack}>
+          <Gradient
+            style={[styles.progressFill, { width: `${progress}%` }]}
+            radius={8}
+          />
+        </View>
+      </View>
+      <Text style={styles.progressText}>{progress}%</Text>
+    </TouchableOpacity>
+  );
+}
+
+function HomeScreen({ setScreen, openSearch, openNotify, openGameDetail }) {
+  return (
+    <Background tight>
+      <Header onSearch={openSearch} onNotify={openNotify} />
+      <ScrollView
+        contentContainerStyle={styles.pageContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Hero
+          onPlay={() => setScreen("match")}
+          onDetail={() => setScreen("detail")}
+        />
+        <QuickActions onMode={setScreen} />
+        <SectionTitle title="继续游戏" action="多" />
+        <View style={styles.continueGrid}>
+          <ContinueCard
+            game={gameLibrary[1]}
+            progress={68}
+            onPress={() => openGameDetail(gameLibrary[1])}
+          />
+          <ContinueCard
+            game={gameLibrary[0]}
+            progress={45}
+            onPress={() => openGameDetail(gameLibrary[0])}
+          />
+        </View>
+        <SectionTitle title="热门游戏" action="更多" />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.hotStrip}
+        >
           {featuredGames.map((game) => (
-            <GameCard
+            <SmallGameCard
               key={game.id}
               game={game}
-              isFav={favorites.has(game.id)}
-              onLongPress={() => toggleFav(game.id)}
-              onPlay={handlePlay}
+              onPress={() => openGameDetail(game)}
             />
+          ))}
+        </ScrollView>
+      </ScrollView>
+    </Background>
+  );
+}
+
+function SectionTitle({ title, action }) {
+  return (
+    <View style={styles.sectionHead}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text style={styles.sectionAction}>{action} &gt;</Text>
+    </View>
+  );
+}
+
+function SmallGameCard({ game, onPress }) {
+  return (
+    <TouchableOpacity style={styles.smallGame} onPress={onPress}>
+      <Image source={game.icon} style={styles.smallGameImg} />
+      <Text style={styles.smallGameTitle} numberOfLines={1}>
+        {game.title}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+function LibraryScreen({ openSearch, openGameDetail }) {
+  const tabs = ["全部", "益智", "棋类", "卡牌", "动作", "消除", "趣味"];
+  const [activeTab, setActiveTab] = useState("全部");
+  const visibleGames = useMemo(
+    () =>
+      activeTab === "全部"
+        ? gameLibrary
+        : gameLibrary.filter((game) => game.tag === activeTab),
+    [activeTab],
+  );
+
+  return (
+    <Background tight>
+      <View style={styles.libraryHeader}>
+        <Text style={styles.libraryTitle}>游戏库</Text>
+        <TouchableOpacity onPress={openSearch} style={styles.iconButton}>
+          <Ionicons name="search" size={20} color="#fff" />
+        </TouchableOpacity>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryTabs}
+      >
+        {tabs.map((tab) => (
+          <TouchableOpacity
+            key={tab}
+            style={[
+              styles.categoryPill,
+              activeTab === tab && styles.categoryActive,
+            ]}
+            onPress={() => setActiveTab(tab)}
+          >
+            <Text
+              style={[
+                styles.categoryText,
+                activeTab === tab && styles.categoryTextActive,
+              ]}
+            >
+              {tab}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+      <ScrollView
+        style={styles.libraryScroll}
+        contentContainerStyle={styles.libraryGrid}
+        showsVerticalScrollIndicator={false}
+      >
+        {visibleGames.map((game) => (
+          <TouchableOpacity
+            key={game.id}
+            style={styles.libraryCard}
+            onPress={() => openGameDetail(game)}
+          >
+            <Image
+              source={game.cardImage ?? game.icon}
+              style={styles.libraryImg}
+            />
+            <View style={styles.libraryCardBody}>
+              <View style={styles.tagRow}>
+                <Text style={styles.microTag}>{game.tag}</Text>
+                <Text style={styles.microTag}>{game.mode}</Text>
+              </View>
+              <Text style={styles.libraryName}>{game.title}</Text>
+              <View style={styles.ratingRow}>
+                <Ionicons name="star" size={12} color={neon.amber} />
+                <Text style={styles.ratingText}>{game.score}</Text>
+                <Text style={styles.users}>{game.users}</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </Background>
+  );
+}
+
+function DetailScreen({ game, setScreen, onPlayGame }) {
+  const currentGame = game ?? gameLibrary[0];
+  const playConfig = playOptionConfig[currentGame.id];
+  const difficultyConfig = difficultyOptionConfig[currentGame.id];
+  const insets = useSafeAreaInsets();
+  const [selectedMode, setSelectedMode] = useState(
+    playConfig?.options[0]?.[0] ?? "solo",
+  );
+  const [selectedDifficulty, setSelectedDifficulty] = useState(
+    difficultyConfig?.options[0]?.[0] ?? "normal",
+  );
+
+  useEffect(() => {
+    setSelectedMode(playConfig?.options[0]?.[0] ?? "solo");
+    setSelectedDifficulty(difficultyConfig?.options[0]?.[0] ?? "normal");
+  }, [currentGame.id, difficultyConfig, playConfig]);
+
+  const visibleDifficulty =
+    difficultyConfig &&
+    (!difficultyConfig.modeKey || difficultyConfig.modeKey === selectedMode);
+
+  const startGame = () => {
+    onPlayGame(currentGame, {
+      mode: selectedMode,
+      difficulty: visibleDifficulty ? selectedDifficulty : undefined,
+    });
+  };
+
+  return (
+    <Background tight edges={["bottom"]}>
+      <ImageBackground
+        source={currentGame.heroImage ?? art.portal}
+        style={styles.detailHero}
+        imageStyle={[
+          styles.detailHeroImage,
+          currentGame.heroImage && styles.detailHeroImageLoaded,
+        ]}
+      >
+        <View style={styles.detailHeroShade} />
+        <View style={styles.detailHeroFloor} />
+        {currentGame.heroImage ? null : currentGame.id === "gomoku" ? (
+          <GomokuBoard mini />
+        ) : (
+          <View style={styles.detailIconStage}>
+            <Image source={currentGame.icon} style={styles.detailGameIcon} />
+          </View>
+        )}
+        <View style={styles.detailHeroCopy}>
+          <Text style={styles.detailTitle}>{currentGame.title}</Text>
+          <View style={styles.detailTagRow}>
+            <Text style={styles.microTag}>{currentGame.tag}</Text>
+            <Text style={styles.microTag}>{currentGame.mode}</Text>
+          </View>
+        </View>
+      </ImageBackground>
+      <ScrollView contentContainerStyle={styles.detailContent}>
+        <View style={styles.detailStats}>
+          <Ionicons name="star" size={14} color={neon.amber} />
+          <Text style={styles.detailScore}>{currentGame.score}</Text>
+          <Text style={styles.detailUsers}>{currentGame.users}</Text>
+        </View>
+        <Text style={styles.detailDesc}>
+          {gameDescriptions[currentGame.id] ?? "随时进入游戏，轻松来一局。"}
+        </Text>
+        {playConfig ? (
+          <>
+            <Text style={styles.chooseTitle}>{playConfig.title}</Text>
+            {playConfig.options.map(([key, iconSource, title, sub]) => {
+              const selected = selectedMode === key;
+              return (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.modeRow, selected && styles.optionSelected]}
+                  onPress={() => setSelectedMode(key)}
+                >
+                  <AssetIcon
+                    source={iconSource}
+                    size={34}
+                    style={styles.modeAssetIcon}
+                  />
+                  <View style={styles.modeCopy}>
+                    <Text
+                      style={[
+                        styles.modeTitle,
+                        selected && styles.optionTitleSelected,
+                      ]}
+                    >
+                      {title}
+                    </Text>
+                    <Text style={styles.modeSub}>{sub}</Text>
+                  </View>
+                  {selected && (
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={19}
+                      color={neon.cyan}
+                    />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </>
+        ) : (
+          <View style={styles.singlePlayCard}>
+            <Image source={currentGame.icon} style={styles.singlePlayIcon} />
+            <View style={styles.singlePlayCopy}>
+              <Text style={styles.singlePlayTitle}>单人模式</Text>
+              <Text style={styles.singlePlaySub}>点击上方按钮立即进入游戏</Text>
+            </View>
+          </View>
+        )}
+        {visibleDifficulty && (
+          <>
+            <Text style={styles.chooseTitle}>{difficultyConfig.title}</Text>
+            <View style={styles.difficultyGrid}>
+              {difficultyConfig.options.map(([key, title, sub]) => {
+                const selected = selectedDifficulty === key;
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    style={[
+                      styles.difficultyCard,
+                      selected && styles.optionSelected,
+                    ]}
+                    onPress={() => setSelectedDifficulty(key)}
+                  >
+                    <Text
+                      style={[
+                        styles.difficultyTitle,
+                        selected && styles.optionTitleSelected,
+                      ]}
+                    >
+                      {title}
+                    </Text>
+                    <Text style={styles.difficultySub}>{sub}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        )}
+        <PrimaryButton onPress={startGame} style={styles.detailPlay}>
+          开始游戏
+        </PrimaryButton>
+      </ScrollView>
+      <View pointerEvents="box-none" style={[styles.detailTop]}>
+        <TouchableOpacity
+          onPress={() => setScreen("library")}
+          style={styles.detailIconButton}
+        >
+          <Ionicons name="chevron-back" size={28} color="#fff" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.detailIconButton}>
+          <Ionicons name="share-outline" size={23} color="#fff" />
+        </TouchableOpacity>
+      </View>
+    </Background>
+  );
+}
+
+function MatchScreen({ setScreen }) {
+  const [seconds, setSeconds] = useState(7);
+  useEffect(() => {
+    const timer = setInterval(
+      () => setSeconds((s) => (s >= 58 ? 7 : s + 1)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <Background>
+      <View style={styles.centerScreen}>
+        <Text style={styles.matchTitle}>正在匹配对手</Text>
+        <Text style={styles.matchSub}>预计等待时间 05s</Text>
+        <View style={styles.radar}>
+          <Svg width="100%" height="100%" viewBox="0 0 250 250">
+            <Circle
+              cx="125"
+              cy="125"
+              r="104"
+              stroke="#124aff"
+              strokeWidth="2"
+              fill="none"
+              opacity="0.7"
+            />
+            <Circle
+              cx="125"
+              cy="125"
+              r="76"
+              stroke="#24d8ff"
+              strokeWidth="2"
+              fill="none"
+              opacity="0.45"
+            />
+            <Circle
+              cx="125"
+              cy="125"
+              r="47"
+              stroke="#843cff"
+              strokeWidth="2"
+              fill="none"
+              opacity="0.45"
+            />
+            <Path
+              d="M125 125 L226 100 A104 104 0 0 1 200 196 Z"
+              fill="#663dff"
+              opacity="0.65"
+            />
+            <Circle cx="125" cy="125" r="22" fill="#081124" stroke="#21dfff" />
+          </Svg>
+          <Text style={styles.matchTimer}>
+            00:{String(seconds).padStart(2, "0")}
+          </Text>
+        </View>
+        <Text style={styles.waitingText}>正在寻找实力相近的对手...</Text>
+        <TouchableOpacity
+          style={styles.cancelMatch}
+          onPress={() => setScreen("home")}
+        >
+          <Text style={styles.cancelText}>取消匹配</Text>
+        </TouchableOpacity>
+      </View>
+    </Background>
+  );
+}
+
+function RoomScreen({ setScreen }) {
+  const slots = [
+    ["Alex", "房主", art.avatar, true],
+    ["等待中...", "", null, false],
+    ["等待中...", "", null, false],
+    ["Tom", "已加入", art.avatar, true],
+    ["Amy", "已加入", art.avatar, true],
+    ["等待中...", "", null, false],
+  ];
+  return (
+    <Background>
+      <View style={styles.roomHeader}>
+        <TouchableOpacity
+          onPress={() => setScreen("home")}
+          style={styles.iconButton}
+        >
+          <Ionicons name="chevron-back" size={23} color="#fff" />
+        </TouchableOpacity>
+        <View>
+          <Text style={styles.roomTitle}>房间号 888888</Text>
+          <Text style={styles.roomSub}>经典五子棋</Text>
+        </View>
+        <View style={styles.iconButton} />
+      </View>
+      <View style={styles.roomGrid}>
+        {slots.map(([name, role, image, joined], i) => (
+          <View key={`${name}-${i}`} style={styles.playerSlot}>
+            <View style={[styles.playerAvatar, joined && styles.playerJoined]}>
+              {image ? (
+                <Image source={image} style={styles.playerImg} />
+              ) : (
+                <Ionicons
+                  name={i % 2 ? "add" : "close"}
+                  size={18}
+                  color="#fff"
+                />
+              )}
+            </View>
+            <Text style={styles.playerName}>{name}</Text>
+            <Text style={[styles.playerRole, joined && styles.playerReady]}>
+              {role || "等待中..."}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <PrimaryButton
+        onPress={() => setScreen("battle")}
+        style={styles.roomStart}
+      >
+        开始游戏
+      </PrimaryButton>
+      <View style={styles.chatBar}>
+        <Text style={styles.chatText}>Alex：大家准备好了吗?</Text>
+        <Ionicons name="chatbubble-ellipses-outline" size={18} color="#fff" />
+      </View>
+    </Background>
+  );
+}
+
+function BattleScreen({ setScreen }) {
+  return (
+    <Background tight>
+      <View style={styles.battleHeader}>
+        <PlayerBadge name="Alex" score="1250" color={neon.cyan} />
+        <View style={styles.vsBlock}>
+          <AssetIcon source={uiIcons.vs} size={78} style={styles.vsAsset} />
+          <Text style={styles.battleTime}>09:45</Text>
+        </View>
+        <PlayerBadge name="Tom" score="980" color={neon.red} />
+      </View>
+      <View style={styles.boardPanel}>
+        <GomokuBoard />
+      </View>
+      <View style={styles.actionRow}>
+        {["悔棋", "提示", "表情", "投降"].map((label, i) => (
+          <TouchableOpacity
+            key={label}
+            style={[styles.battleAction, i === 3 && styles.dangerAction]}
+            onPress={() => i === 3 && setScreen("defeat")}
+          >
+            <Text
+              style={[styles.battleActionText, i === 3 && styles.dangerText]}
+            >
+              {label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <View style={styles.turnBar}>
+        <Text style={styles.turnText}>Tom 落于：H6</Text>
+        <Ionicons name="leaf-outline" size={15} color={neon.green} />
+      </View>
+      <TouchableOpacity
+        style={styles.winShortcut}
+        onPress={() => setScreen("victory")}
+      >
+        <Text style={styles.winShortcutText}>模拟胜利</Text>
+      </TouchableOpacity>
+    </Background>
+  );
+}
+
+function PlayerBadge({ name, score, color }) {
+  return (
+    <View style={[styles.playerBadge, { borderColor: color }]}>
+      <Image source={art.avatar} style={styles.playerBadgeImg} />
+      <View>
+        <Text style={styles.playerBadgeName}>{name}</Text>
+        <Text style={[styles.playerBadgeScore, { color }]}>{score}</Text>
+      </View>
+    </View>
+  );
+}
+
+function GomokuBoard({ mini = false }) {
+  const size = mini ? 170 : 302;
+  const cell = size / 10;
+  return (
+    <View style={[styles.gomoku, { width: size, height: size }]}>
+      <Svg width={size} height={size}>
+        {Array.from({ length: 11 }).map((_, i) => (
+          <Line
+            key={`h${i}`}
+            x1={0}
+            y1={i * cell}
+            x2={size}
+            y2={i * cell}
+            stroke="#31405e"
+            strokeWidth="1"
+          />
+        ))}
+        {Array.from({ length: 11 }).map((_, i) => (
+          <Line
+            key={`v${i}`}
+            x1={i * cell}
+            y1={0}
+            x2={i * cell}
+            y2={size}
+            stroke="#31405e"
+            strokeWidth="1"
+          />
+        ))}
+        {opponentStones.map(([x, y, type], i) => (
+          <Circle
+            key={`s${i}`}
+            cx={x * cell}
+            cy={y * cell}
+            r={mini ? 7 : 11}
+            fill={type === "black" ? "#111827" : "#dce4f2"}
+            stroke={type === "black" ? "#67708a" : "#fff"}
+            strokeWidth="1.5"
+          />
+        ))}
+        <Circle
+          cx={6 * cell}
+          cy={5 * cell}
+          r={mini ? 10 : 14}
+          fill="none"
+          stroke="#ffcd50"
+          strokeWidth="1"
+          opacity="0.8"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+function ResultScreen({ setScreen, victory = true }) {
+  return (
+    <Background>
+      <View style={styles.resultScreen}>
+        <Image
+          source={victory ? uiIcons.result.victory : uiIcons.result.defeat}
+          style={styles.resultBadgeImage}
+        />
+        <Text
+          style={[
+            styles.resultTitle,
+            victory ? styles.victoryText : styles.defeatText,
+          ]}
+        >
+          {victory ? "VICTORY" : "DEFEAT"}
+        </Text>
+        {victory ? (
+          <>
+            <Text style={styles.xp}>+120 XP</Text>
+            <View style={styles.rewardRow}>
+              <Reward icon={uiIcons.feature.coin} text="金币 +30" />
+              <Reward icon={uiIcons.feature.points} text="段位积分 +18" />
+            </View>
+          </>
+        ) : (
+          <View style={styles.defeatPanel}>
+            <Text style={styles.defeatPanelTitle}>本局表现</Text>
+            <View style={styles.performanceRow}>
+              <Text style={styles.performance}>最佳操作{"\n"}3 次</Text>
+              <Text style={styles.performance}>失误决策{"\n"}2 次</Text>
+            </View>
+            <Text style={styles.aiAdvice}>
+              你在第 8 步选择了防守，更优解能控制左上角。
+            </Text>
+          </View>
+        )}
+        <PrimaryButton
+          onPress={() => setScreen("battle")}
+          style={styles.resultButton}
+        >
+          {victory ? "再来一局" : "复盘分析"}
+        </PrimaryButton>
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => setScreen("match")}
+        >
+          <Text style={styles.secondaryText}>
+            {victory ? "分享战绩" : "再战一局"}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => setScreen("home")}
+        >
+          <Text style={styles.secondaryText}>返回大厅</Text>
+        </TouchableOpacity>
+      </View>
+    </Background>
+  );
+}
+
+function Reward({ icon, text }) {
+  return (
+    <View style={styles.reward}>
+      <AssetIcon source={icon} size={38} />
+      <Text style={styles.rewardText}>{text}</Text>
+    </View>
+  );
+}
+
+function RankingScreen() {
+  return (
+    <Background tight>
+      <View style={styles.rankTabs}>
+        <Gradient style={styles.rankTab} radius={10}>
+          <Text style={styles.rankTabText}>全球榜</Text>
+        </Gradient>
+        <View style={styles.rankTabMuted}>
+          <Text style={styles.rankMutedText}>好友榜</Text>
+        </View>
+      </View>
+      <ScrollView contentContainerStyle={styles.rankList}>
+        {ranking.map(([name, score], i) => (
+          <View
+            key={name}
+            style={[styles.rankRow, name === "Alex" && styles.rankMe]}
+          >
+            <Text style={styles.rankNo}>{i + 1}</Text>
+            <Image source={art.avatar} style={styles.rankAvatar} />
+            <Text style={styles.rankName}>{name}</Text>
+            <Text style={styles.rankScore}>{score}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <View style={styles.myRank}>
+        <Text style={styles.myRankText}>我的排名：4</Text>
+        <Text style={styles.myRankScore}>1850 &gt;</Text>
+      </View>
+    </Background>
+  );
+}
+
+function ProfileScreen({ setScreen }) {
+  return (
+    <Background tight>
+      <ScrollView
+        contentContainerStyle={styles.profileContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.profileHead}>
+          <Image source={art.avatar} style={styles.profileAvatar} />
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName}>Alex</Text>
+            <View style={styles.profileMeta}>
+              <Text style={styles.vipPill}>Lv.39</Text>
+              <Text style={styles.profileTiny}>经验 5680/9000</Text>
+            </View>
+          </View>
+        </View>
+        <Gradient
+          style={styles.proCard}
+          radius={16}
+          colors={["#8b5d17", "#171a2b"]}
+        >
+          <View>
+            <Text style={styles.proTitle}>PRO 会员</Text>
+            <Text style={styles.proSub}>2025.12.31 到期</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.proButton}
+            onPress={() => setScreen("pro")}
+          >
+            <Text style={styles.proButtonText}>立即续费</Text>
+          </TouchableOpacity>
+        </Gradient>
+        <View style={styles.profileStats}>
+          <Stat label="总场次" value="680" />
+          <Stat label="胜率" value="68%" />
+          <Stat label="最高连胜" value="12" />
+        </View>
+        <SectionTitle title="我的成就" action="多" />
+        <View style={styles.badges}>
+          {uiIcons.achievements.map((iconSource, i) => (
+            <View key={i} style={styles.badge}>
+              <Image source={iconSource} style={styles.badgeImage} />
+            </View>
+          ))}
+        </View>
+        {[
+          ["排行榜", uiIcons.profile.rank, "4", () => setScreen("rank")],
+          ["收藏游戏", uiIcons.profile.favorite, "28"],
+          ["最近对局", uiIcons.profile.recent, ""],
+          ["设置", uiIcons.profile.settings, ""],
+        ].map(([label, iconSource, extra, action]) => (
+          <TouchableOpacity
+            key={label}
+            style={styles.profileRow}
+            onPress={action}
+          >
+            <AssetIcon
+              source={iconSource}
+              size={34}
+              style={styles.profileAssetIcon}
+            />
+            <Text style={styles.profileRowText}>{label}</Text>
+            <Text style={styles.profileRowExtra}>{extra}</Text>
+            <Ionicons name="chevron-forward" size={18} color={neon.muted} />
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </Background>
+  );
+}
+
+function Stat({ label, value }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function ProScreen({ setScreen }) {
+  const plans = [
+    ["月度会员", "18"],
+    ["年度会员", "98"],
+    ["永久会员", "198"],
+  ];
+  return (
+    <Background>
+      <View style={styles.proScreen}>
+        <Text style={styles.proLogo}>NEXPLAY PRO</Text>
+        <Text style={styles.proHeadline}>解锁完整竞技体验</Text>
+        <View style={styles.proBenefits}>
+          {[
+            [uiIcons.feature.points, "解锁高级段位房"],
+            [uiIcons.achievements[2], "专属游戏皮肤"],
+            [uiIcons.feature.network, "无广告体验"],
+            [uiIcons.profile.rank, "战绩复盘分析"],
+            [uiIcons.achievements[3], "云端存档同步"],
+          ].map(([iconSource, text]) => (
+            <View key={text} style={styles.benefitRow}>
+              <AssetIcon
+                source={iconSource}
+                size={34}
+                style={styles.benefitAssetIcon}
+              />
+              <Text style={styles.benefitText}>{text}</Text>
+              <Ionicons name="chevron-forward" size={16} color={neon.muted} />
+            </View>
+          ))}
+        </View>
+        <View style={styles.plans}>
+          {plans.map(([name, price], i) => (
+            <TouchableOpacity
+              key={name}
+              style={[styles.plan, i === 1 && styles.planActive]}
+            >
+              {i === 1 && <Text style={styles.hotBadge}>热门推荐</Text>}
+              <Text style={styles.planName}>{name}</Text>
+              <Text style={styles.planPrice}>¥ {price}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <PrimaryButton
+          onPress={() => Alert.alert("已选择年度会员", "支付功能后续接入。")}
+        >
+          立即开通
+        </PrimaryButton>
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => setScreen("profile")}
+        >
+          <Text style={styles.secondaryText}>返回我的</Text>
+        </TouchableOpacity>
+      </View>
+    </Background>
+  );
+}
+
+function TabBar({ tab, setScreen }) {
+  const tabs = [
+    ["home", "大厅", uiIcons.nav.home, uiIcons.nav.homeActive],
+    ["library", "游戏库", uiIcons.nav.library, uiIcons.nav.libraryActive],
+    ["battle", "对战", uiIcons.nav.battle, uiIcons.nav.battleActive],
+    ["profile", "我的", uiIcons.nav.profile, uiIcons.nav.profileActive],
+  ];
+  return (
+    <View style={styles.tabBar}>
+      {tabs.map(([key, label, icon, activeIcon]) => {
+        const active = tab === key;
+        return (
+          <TouchableOpacity
+            key={key}
+            style={styles.tabItem}
+            onPress={() => {
+              setScreen(key);
+            }}
+          >
+            <Image
+              source={active ? activeIcon : icon}
+              style={[
+                styles.tabIconImage,
+                key === "battle" && styles.tabBattleIcon,
+                ["home", "library", "profile"].includes(key) &&
+                  active &&
+                  styles.tabActiveIcon,
+              ]}
+            />
+            <Text style={[styles.tabLabel, active && styles.tabActive]}>
+              {label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+function SearchModal({ visible, onClose, openGameDetail }) {
+  const [q, setQ] = useState("");
+  const filtered = useMemo(() => {
+    const text = q.trim().toLowerCase();
+    if (!text) return gameLibrary.slice(0, 8);
+    return gameLibrary.filter(
+      (game) =>
+        game.title.toLowerCase().includes(text) ||
+        game.tag.toLowerCase().includes(text) ||
+        game.id.toLowerCase().includes(text),
+    );
+  }, [q]);
+  return (
+    <Modal visible={visible} animationType="fade" transparent>
+      <View style={styles.modalOverlay}>
+        <View style={styles.searchModal}>
+          <View style={styles.searchLine}>
+            <Ionicons name="search" size={18} color={neon.muted} />
+            <TextInput
+              value={q}
+              onChangeText={setQ}
+              style={styles.searchInput}
+              placeholder="搜索游戏"
+              placeholderTextColor={neon.muted}
+              autoFocus
+            />
+            <TouchableOpacity onPress={onClose}>
+              <Ionicons name="close" size={20} color="#fff" />
+            </TouchableOpacity>
+          </View>
+          {filtered.map((game) => (
+            <TouchableOpacity
+              key={game.id}
+              style={styles.searchResult}
+              onPress={() => {
+                onClose();
+                openGameDetail(game);
+              }}
+            >
+              <Image source={game.icon} style={styles.searchIcon} />
+              <Text style={styles.searchName}>{game.title}</Text>
+              <Ionicons name="chevron-forward" size={16} color={neon.muted} />
+            </TouchableOpacity>
           ))}
         </View>
       </View>
+    </Modal>
+  );
+}
 
-      {grouped.map((cat) => (
-        <View key={cat.key}>
-          <View style={styles.catHeader}>
-            <Text style={styles.catTitle}>{cat.name}</Text>
-            <View style={[styles.catBadge, { backgroundColor: cat.color }]}>
-              <Text style={styles.catBadgeText}>{cat.games.length}</Text>
-            </View>
-          </View>
-          <View style={styles.grid}>
-            {cat.games.map((game) => (
-              <GameCard
-                key={game.id}
-                game={game}
-                isFav={favorites.has(game.id)}
-                onLongPress={() => toggleFav(game.id)}
-                onPlay={handlePlay}
-              />
-            ))}
-          </View>
+function NotifyModal({ visible, onClose }) {
+  return (
+    <Modal visible={visible} animationType="fade" transparent>
+      <Pressable style={styles.modalOverlay} onPress={onClose}>
+        <View style={styles.noticeCard}>
+          <Text style={styles.noticeTitle}>消息中心</Text>
+          <Text style={styles.noticeText}>
+            今日登录奖励已到账。好友 Tom 邀请你进行一局五子棋。
+          </Text>
         </View>
-      ))}
+      </Pressable>
+    </Modal>
+  );
+}
 
-      {filtered.length === 0 && (
-        <View style={styles.emptyWrap}>
-          <Text style={styles.emptyText}>没有找到匹配的游戏</Text>
+export default function NexplayPrototype() {
+  const navigation = useNavigation();
+  const { width } = useWindowDimensions();
+  const [entered, setEntered] = useState(false);
+  const [screen, setScreen] = useState("home");
+  const [selectedGame, setSelectedGame] = useState(gameLibrary[0]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const appWidth = Math.min(width, 460);
+
+  const handleInternalBack = useCallback(() => {
+    if (searchOpen) {
+      setSearchOpen(false);
+      return true;
+    }
+    if (noticeOpen) {
+      setNoticeOpen(false);
+      return true;
+    }
+    if (!entered) return false;
+
+    const target = internalBackTargets[screen];
+    if (!target) return false;
+
+    setScreen(target);
+    return true;
+  }, [entered, noticeOpen, screen, searchOpen]);
+
+  const canHandleInternalBack = useCallback(
+    () =>
+      searchOpen ||
+      noticeOpen ||
+      (entered && Boolean(internalBackTargets[screen])),
+    [entered, noticeOpen, screen, searchOpen],
+  );
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      handleInternalBack,
+    );
+    return () => subscription.remove();
+  }, [handleInternalBack]);
+
+  useEffect(() => {
+    return navigation.addListener("beforeRemove", (event) => {
+      if (!canHandleInternalBack()) return;
+      event.preventDefault();
+      handleInternalBack();
+    });
+  }, [canHandleInternalBack, handleInternalBack, navigation]);
+
+  const playGame = async (game, options = {}) => {
+    if (!game?.route) return;
+    await incrementPlayCount(game.id);
+    router.push({
+      pathname: game.route,
+      params: {
+        source: "detail",
+        ...(options.mode ? { mode: options.mode } : {}),
+        ...(options.difficulty ? { difficulty: options.difficulty } : {}),
+      },
+    });
+  };
+
+  const openGameDetail = (game) => {
+    setSelectedGame(game);
+    setScreen("detail");
+  };
+
+  if (!entered) {
+    return (
+      <View style={styles.desktopStage}>
+        <View style={[styles.shell, { maxWidth: appWidth }]}>
+          <AuthScreen onEnter={() => setEntered(true)} />
         </View>
-      )}
-    </ScrollView>
+      </View>
+    );
+  }
+
+  const showTab = ["home", "library", "profile"].includes(screen);
+  const activeTab = screen;
+
+  return (
+    <View style={styles.desktopStage}>
+      <View style={[styles.shell, { maxWidth: appWidth }]}>
+        {screen === "home" && (
+          <HomeScreen
+            setScreen={setScreen}
+            openSearch={() => setSearchOpen(true)}
+            openNotify={() => setNoticeOpen(true)}
+            openGameDetail={openGameDetail}
+          />
+        )}
+        {screen === "library" && (
+          <LibraryScreen
+            openSearch={() => setSearchOpen(true)}
+            openGameDetail={openGameDetail}
+          />
+        )}
+        {screen === "detail" && (
+          <DetailScreen
+            game={selectedGame}
+            setScreen={setScreen}
+            onPlayGame={playGame}
+          />
+        )}
+        {screen === "match" && <MatchScreen setScreen={setScreen} />}
+        {screen === "room" && <RoomScreen setScreen={setScreen} />}
+        {screen === "battle" && <BattleScreen setScreen={setScreen} />}
+        {screen === "victory" && <ResultScreen setScreen={setScreen} victory />}
+        {screen === "defeat" && (
+          <ResultScreen setScreen={setScreen} victory={false} />
+        )}
+        {screen === "rank" && <RankingScreen />}
+        {screen === "profile" && <ProfileScreen setScreen={setScreen} />}
+        {screen === "pro" && <ProScreen setScreen={setScreen} />}
+        {showTab && <TabBar tab={activeTab} setScreen={setScreen} />}
+        <SearchModal
+          visible={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          openGameDetail={openGameDetail}
+        />
+        <NotifyModal
+          visible={noticeOpen}
+          onClose={() => setNoticeOpen(false)}
+        />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  desktopStage: {
     flex: 1,
-    backgroundColor: "#f8f9fc",
-  },
-  content: {
-    paddingBottom: 32,
-  },
-  searchWrap: {
-    paddingHorizontal: PADDING,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  searchInput: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: "#333",
-    borderWidth: 1,
-    borderColor: "#e8ecf0",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  searchResult: {
-    fontSize: 12,
-    color: "#999",
-    marginTop: 6,
-    marginLeft: 4,
-  },
-  catHeader: {
-    flexDirection: "row",
+    backgroundColor: "#03050d",
     alignItems: "center",
-    paddingHorizontal: PADDING,
-    paddingTop: 20,
-    paddingBottom: 8,
-    gap: 8,
   },
-  catTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#333",
+  shell: {
+    flex: 1,
+    width: "100%",
+    backgroundColor: neon.bg,
   },
-  catBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
+  background: {
+    flex: 1,
+    backgroundColor: neon.bg,
   },
-  catBadgeText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#fff",
+  backgroundImage: {
+    opacity: 0.28,
   },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    paddingHorizontal: PADDING,
-    paddingTop: 4,
-    justifyContent: "flex-start",
-    columnGap: GAP,
+  starWash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(3, 6, 18, 0.78)",
   },
-  card: {
-    width: CARD_SIZE,
-    height: CARD_SIZE + 20,
-    borderRadius: 16,
+  safe: {
+    flex: 1,
+    paddingHorizontal: 16,
+  },
+  safeTight: {
+    paddingBottom: 74,
+  },
+  authBackground: {
+    flex: 1,
+    backgroundColor: "#03050d",
+  },
+  authBackgroundImage: {
+    resizeMode: "cover",
+  },
+  authShade: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0, 0, 0, 0.08)",
+  },
+  authSafe: {
+    flex: 1,
+    paddingHorizontal: 18,
+  },
+  authSpacer: {
+    flex: 1,
+  },
+  authControls: {
+    alignItems: "center",
+    paddingBottom: 28,
+    paddingTop: 18,
+  },
+  authPrimary: {
+    width: "100%",
+  },
+  primaryButtonTouch: {
+    minWidth: 190,
+    height: 52,
+    borderRadius: 15,
+    alignSelf: "center",
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: GAP,
-    paddingVertical: 12,
-    backgroundColor: "#EEF4FF",
+    overflow: "hidden",
+    backgroundColor: neon.blue,
+    paddingHorizontal: 22,
   },
-  iconWrap: {
-    width: 48,
+  primaryText: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 16,
+    includeFontPadding: false,
+    textAlign: "center",
+  },
+  guestButton: {
+    width: "100%",
     height: 48,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginTop: 12,
+    backgroundColor: "rgba(255,255,255,0.05)",
   },
-  icon: {
-    width: 45,
-    height: 45,
+  guestText: {
+    color: "#fff",
+    fontWeight: "700",
   },
-  emojiIcon: {
-    fontSize: 30,
-    lineHeight: 34,
+  otherLoginRow: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 24,
   },
-  favStar: {
+  otherLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "rgba(185, 197, 255, 0.24)",
+  },
+  otherLoginText: {
+    color: "#b5bedc",
+    fontSize: 12,
+  },
+  socialRow: {
+    flexDirection: "row",
+    gap: 24,
+    marginTop: 26,
+  },
+  social: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+  },
+  policy: {
+    color: neon.muted,
+    fontSize: 11,
+    marginTop: 24,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 6,
+    gap: 10,
+  },
+  avatarFrame: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: "#745cff",
+    padding: 2,
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 22,
+  },
+  levelBadge: {
     position: "absolute",
-    top: 6,
-    right: 8,
-    fontSize: 14,
+    bottom: -7,
+    left: 8,
+    backgroundColor: "#5836ff",
+    borderRadius: 8,
+    paddingHorizontal: 5,
+  },
+  levelText: {
+    color: "#fff",
+    fontSize: 8,
+    fontWeight: "800",
+  },
+  headerCopy: {
+    flex: 1,
+  },
+  hello: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  question: {
+    color: neon.muted,
+    fontSize: 12,
+    marginTop: 3,
+  },
+  wallet: {
+    gap: 2,
+  },
+  walletLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  walletText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  iconButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pageContent: {
+    paddingTop: 16,
+    paddingBottom: 16,
+  },
+  hero: {
+    height: 180,
+    borderWidth: 1,
+    borderColor: "#293a6a",
+  },
+  heroBg: {
+    flex: 1,
+    overflow: "hidden",
+    borderRadius: 18,
+  },
+  heroImage: {
+    opacity: 0.92,
+  },
+  heroShade: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(5, 8, 23, 0.32)",
+  },
+  heroText: {
+    position: "absolute",
+    left: 18,
+    bottom: 18,
     zIndex: 2,
   },
-  gameName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#333",
+  heroTitle: {
+    color: "#fff",
+    fontSize: 27,
+    fontWeight: "900",
   },
-  gameDesc: {
-    fontSize: 11,
-    color: "#999",
-    marginTop: 2,
-  },
-  emptyWrap: {
-    alignItems: "center",
-    paddingTop: 60,
-  },
-  emptyText: {
-    fontSize: 15,
-    color: "#999",
-  },
-  favHint: {
-    fontSize: 11,
-    color: "#ccc",
-    marginLeft: 4,
-  },
-  favEmpty: {
+  heroSub: {
+    color: "#d5dbff",
     fontSize: 13,
-    color: "#bbb",
+    marginTop: 5,
+    marginBottom: 12,
+  },
+  heroButton: {
+    alignSelf: "flex-start",
+  },
+  ship: {
+    position: "absolute",
+    right: 8,
+    bottom: 14,
+    width: 132,
+    height: 132,
+    resizeMode: "contain",
+  },
+  quickRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 16,
+  },
+  quickCard: {
+    flex: 1,
+    backgroundColor: "rgba(15, 22, 45, 0.94)",
+    borderColor: neon.stroke,
+    borderWidth: 1,
+    borderRadius: 13,
+    alignItems: "center",
+    paddingVertical: 12,
+  },
+  quickIcon: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickLabel: {
+    color: "#fff",
+    fontSize: 11,
+    marginTop: 8,
+    fontWeight: "700",
+  },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 18,
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  sectionAction: {
+    color: neon.muted,
+    fontSize: 12,
+  },
+  continueGrid: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  continueCard: {
+    flex: 1,
+    minHeight: 88,
+    borderRadius: 14,
+    backgroundColor: "rgba(13, 20, 43, 0.95)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    padding: 9,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+  continueImg: {
+    width: 46,
+    height: 46,
+    borderRadius: 9,
+  },
+  continueInfo: {
+    flex: 1,
+  },
+  continueTitle: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  continueMeta: {
+    color: neon.muted,
+    fontSize: 10,
+    marginVertical: 5,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 4,
+    backgroundColor: "#27304a",
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+  },
+  progressText: {
+    color: neon.muted,
+    fontSize: 10,
+  },
+  hotStrip: {
+    gap: 12,
+    paddingRight: 8,
+  },
+  smallGame: {
+    width: 116,
+    backgroundColor: "rgba(14, 20, 42, 0.94)",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    padding: 9,
+  },
+  smallGameImg: {
+    width: "100%",
+    height: 76,
+    borderRadius: 10,
+  },
+  smallGameTitle: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 12,
+    marginTop: 8,
+  },
+  libraryHeader: {
+    paddingTop: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  libraryTitle: {
+    color: "#fff",
+    fontSize: 19,
+    fontWeight: "900",
+  },
+  categoryTabs: {
+    gap: 8,
+    paddingVertical: 14,
+  },
+  categoryPill: {
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    justifyContent: "center",
+    backgroundColor: "rgba(17, 24, 49, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+  },
+  categoryActive: {
+    backgroundColor: neon.blue,
+    borderColor: neon.blue,
+  },
+  categoryText: {
+    color: neon.muted,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  categoryTextActive: {
+    color: "#fff",
+  },
+  libraryScroll: {
+    marginHorizontal: -16,
+  },
+  libraryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    paddingBottom: 10,
+    paddingHorizontal: 16,
+  },
+  libraryCard: {
+    width: "48%",
+    minHeight: 214,
+    borderRadius: 14,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    overflow: "hidden",
+  },
+  libraryImg: {
+    width: "100%",
+    height: 132,
+    resizeMode: "cover",
+  },
+  libraryCardBody: {
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+  },
+  tagRow: {
+    flexDirection: "row",
+    gap: 7,
+    flexWrap: "wrap",
+    marginTop: 8,
+  },
+  microTag: {
+    color: "#b6c5ff",
+    fontSize: 11,
+    backgroundColor: "rgba(91, 123, 255, 0.16)",
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  libraryName: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 15,
+    marginTop: 8,
+  },
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 8,
+  },
+  ratingText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  users: {
+    color: neon.muted,
+    fontSize: 10,
+  },
+  detailTop: {
+    position: "absolute",
+    top: 25,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    zIndex: 20,
+    elevation: 20,
+  },
+  detailIconButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detailContent: {
+    paddingBottom: 28,
+  },
+  detailHero: {
+    marginHorizontal: -16,
+    aspectRatio: 16 / 9,
+    borderRadius: 0,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detailHeroImage: {
+    opacity: 0.85,
+    resizeMode: "cover",
+  },
+  detailHeroImageLoaded: {
+    opacity: 1,
+  },
+  detailHeroShade: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(2, 5, 16, 0.08)",
+  },
+  detailHeroFloor: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 0,
+    backgroundColor: "rgba(3, 6, 18, 0.58)",
+  },
+  detailHeroCopy: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    bottom: 24,
+    zIndex: 2,
+  },
+  detailIconStage: {
+    width: 154,
+    height: 154,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(8, 13, 32, 0.78)",
+    borderWidth: 1,
+    borderColor: "rgba(97, 118, 255, 0.35)",
+  },
+  detailGameIcon: {
+    width: 118,
+    height: 118,
+    resizeMode: "contain",
+  },
+  detailTitle: {
+    color: "#fff",
+    fontSize: 34,
+    fontWeight: "900",
+    textShadowColor: "rgba(0,0,0,0.6)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 10,
+  },
+  detailTagRow: {
+    flexDirection: "row",
+    gap: 7,
+    flexWrap: "wrap",
+    marginTop: 10,
+  },
+  detailStats: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 18,
+  },
+  detailScore: {
+    color: "#fff",
+    fontWeight: "900",
+  },
+  detailUsers: {
+    color: neon.muted,
+    fontSize: 12,
+  },
+  detailDesc: {
+    color: "#d5ddff",
+    fontSize: 13,
+    lineHeight: 21,
+    marginTop: 18,
+  },
+  detailPlay: {
+    marginTop: 20,
+  },
+  chooseTitle: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 16,
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  modeRow: {
+    minHeight: 64,
+    borderRadius: 12,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    gap: 12,
+    marginBottom: 10,
+  },
+  optionSelected: {
+    borderColor: neon.cyan,
+    backgroundColor: "rgba(37, 217, 255, 0.12)",
+    shadowColor: neon.cyan,
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+  },
+  modeCopy: {
+    flex: 1,
+  },
+  modeTitle: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 14,
+  },
+  optionTitleSelected: {
+    color: neon.cyan,
+  },
+  modeSub: {
+    color: neon.muted,
+    fontSize: 11,
+    marginTop: 3,
+  },
+  modeAssetIcon: {
+    borderRadius: 9,
+  },
+  difficultyGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  difficultyCard: {
+    width: "48%",
+    minHeight: 76,
+    borderRadius: 12,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    padding: 12,
+    justifyContent: "center",
+  },
+  difficultyTitle: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  difficultySub: {
+    color: neon.muted,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 5,
+  },
+  singlePlayCard: {
+    minHeight: 82,
+    borderRadius: 14,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    marginTop: 22,
+  },
+  singlePlayIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+  },
+  singlePlayCopy: {
+    flex: 1,
+  },
+  singlePlayTitle: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  singlePlaySub: {
+    color: neon.muted,
+    fontSize: 12,
+    marginTop: 5,
+  },
+  centerScreen: {
+    flex: 1,
+    alignItems: "center",
+    paddingTop: 58,
+  },
+  matchTitle: {
+    color: "#fff",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  matchSub: {
+    color: neon.muted,
+    marginTop: 8,
+  },
+  radar: {
+    width: 250,
+    height: 250,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 48,
+  },
+  matchTimer: {
+    position: "absolute",
+    color: neon.cyan,
+    fontSize: 29,
+    fontWeight: "900",
+  },
+  waitingText: {
+    color: "#d7defe",
+    marginTop: 44,
+  },
+  cancelMatch: {
+    position: "absolute",
+    bottom: 38,
+    left: 0,
+    right: 0,
+    height: 50,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#394463",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.04)",
+  },
+  cancelText: {
+    color: "#fff",
+    fontWeight: "800",
+  },
+  roomHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  roomTitle: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "900",
     textAlign: "center",
+  },
+  roomSub: {
+    color: neon.muted,
+    textAlign: "center",
+    marginTop: 4,
+  },
+  roomGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-around",
+    rowGap: 38,
+    marginTop: 58,
+  },
+  playerSlot: {
+    width: "31%",
+    alignItems: "center",
+  },
+  playerAvatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: "#526080",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.05)",
+  },
+  playerJoined: {
+    borderColor: neon.cyan,
+  },
+  playerImg: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 32,
+  },
+  playerName: {
+    color: "#fff",
+    fontWeight: "800",
+    marginTop: 8,
+    fontSize: 12,
+  },
+  playerRole: {
+    color: neon.muted,
+    fontSize: 11,
+    marginTop: 3,
+  },
+  playerReady: {
+    color: neon.green,
+  },
+  roomStart: {
+    marginTop: 44,
+    alignSelf: "center",
+  },
+  chatBar: {
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 24,
+  },
+  chatText: {
+    color: "#d9e1ff",
+    fontSize: 12,
+  },
+  battleHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  playerBadge: {
+    minWidth: 118,
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 8,
+  },
+  playerBadgeImg: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+  playerBadgeName: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  playerBadgeScore: {
+    fontSize: 10,
+    marginTop: 2,
+    fontWeight: "800",
+  },
+  vsBlock: {
+    alignItems: "center",
+  },
+  vsAsset: {
+    marginBottom: -14,
+  },
+  battleTime: {
+    color: "#fff",
+    fontSize: 11,
+  },
+  aiBanner: {
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: "rgba(12, 18, 38, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 10,
+    marginTop: 12,
+  },
+  aiBannerAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+  aiBannerTitle: {
+    color: "#fff",
+    fontWeight: "800",
+  },
+  aiBannerSub: {
+    color: neon.muted,
+    fontSize: 11,
+  },
+  boardPanel: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gomoku: {
+    backgroundColor: "rgba(13, 18, 34, 0.76)",
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 9,
+    marginBottom: 10,
+  },
+  battleAction: {
+    flex: 1,
+    height: 44,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#536078",
+    backgroundColor: "rgba(255,255,255,0.04)",
+  },
+  dangerAction: {
+    borderColor: "#974b42",
+  },
+  battleActionText: {
+    color: "#fff",
+    fontWeight: "800",
+  },
+  dangerText: {
+    color: "#ff7a64",
+  },
+  turnBar: {
+    minHeight: 38,
+    borderRadius: 12,
+    backgroundColor: "rgba(11, 18, 38, 0.95)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  turnText: {
+    color: "#d9e1ff",
+    fontSize: 12,
+  },
+  winShortcut: {
+    alignSelf: "center",
+    paddingVertical: 5,
+  },
+  winShortcutText: {
+    color: neon.cyan,
+    fontSize: 12,
+  },
+  resultScreen: {
+    flex: 1,
+    alignItems: "center",
+    paddingTop: 34,
+  },
+  resultBadgeImage: {
+    width: 178,
+    height: 178,
+    resizeMode: "contain",
+    marginTop: 4,
+  },
+  resultTitle: {
+    fontSize: 43,
+    fontWeight: "900",
+    marginTop: 12,
+  },
+  victoryText: {
+    color: "#ffdc75",
+  },
+  defeatText: {
+    color: "#9eb6ff",
+  },
+  xp: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "900",
+    marginTop: 18,
+  },
+  rewardRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 28,
+    width: "100%",
+  },
+  reward: {
+    flex: 1,
+    height: 78,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  rewardText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  resultButton: {
+    width: "100%",
+    marginTop: 28,
+  },
+  secondaryButton: {
+    width: "100%",
+    height: 48,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    marginTop: 12,
+  },
+  secondaryText: {
+    color: "#fff",
+    fontWeight: "800",
+  },
+  defeatPanel: {
+    width: "100%",
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    padding: 16,
+    marginTop: 28,
+  },
+  defeatPanelTitle: {
+    color: "#fff",
+    textAlign: "center",
+    fontWeight: "800",
+  },
+  performanceRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    marginTop: 14,
+  },
+  performance: {
+    color: "#fff",
+    textAlign: "center",
+    fontSize: 15,
+    lineHeight: 26,
+  },
+  aiAdvice: {
+    color: "#c8d2ff",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#263b6d",
+    padding: 12,
+    marginTop: 16,
+    lineHeight: 20,
+  },
+  rankTabs: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 10,
+  },
+  rankTab: {
+    flex: 1,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rankTabMuted: {
+    flex: 1,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: "rgba(15, 22, 45, 0.9)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rankTabText: {
+    color: "#fff",
+    fontWeight: "900",
+  },
+  rankMutedText: {
+    color: neon.muted,
+    fontWeight: "800",
+  },
+  rankList: {
     paddingVertical: 16,
+    gap: 10,
+  },
+  rankRow: {
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    gap: 12,
+  },
+  rankMe: {
+    backgroundColor: "rgba(67, 86, 255, 0.72)",
+    borderColor: neon.purple,
+  },
+  rankNo: {
+    width: 24,
+    color: neon.amber,
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  rankAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  rankName: {
+    color: "#fff",
+    flex: 1,
+    fontWeight: "800",
+  },
+  rankScore: {
+    color: "#fff",
+    fontWeight: "900",
+  },
+  myRank: {
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    marginBottom: 8,
+  },
+  myRankText: {
+    color: "#fff",
+  },
+  myRankScore: {
+    color: "#fff",
+    fontWeight: "900",
+  },
+  profileContent: {
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  profileHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  profileAvatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 2,
+    borderColor: neon.cyan,
+  },
+  profileInfo: {
+    flex: 1,
+  },
+  profileName: {
+    color: "#fff",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  profileMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 7,
+  },
+  vipPill: {
+    color: "#1b1320",
+    backgroundColor: neon.amber,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  profileTiny: {
+    color: neon.muted,
+    fontSize: 11,
+  },
+  proCard: {
+    height: 82,
+    marginTop: 22,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  proTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  proSub: {
+    color: "#f3d48a",
+    fontSize: 12,
+    marginTop: 5,
+  },
+  proButton: {
+    backgroundColor: "#ffe29a",
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  proButtonText: {
+    color: "#3b2b07",
+    fontWeight: "900",
+    fontSize: 12,
+  },
+  profileStats: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 18,
+  },
+  stat: {
+    flex: 1,
+    alignItems: "center",
+  },
+  statValue: {
+    color: "#fff",
+    fontSize: 19,
+    fontWeight: "900",
+  },
+  statLabel: {
+    color: neon.muted,
+    fontSize: 11,
+    marginTop: 5,
+  },
+  badges: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 14,
+  },
+  badge: {
+    flex: 1,
+    height: 60,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeImage: {
+    width: 54,
+    height: 54,
+    resizeMode: "contain",
+  },
+  profileRow: {
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 13,
+    gap: 10,
+    marginBottom: 10,
+  },
+  profileRowText: {
+    color: "#fff",
+    flex: 1,
+    fontWeight: "800",
+  },
+  profileRowExtra: {
+    color: neon.muted,
+  },
+  profileAssetIcon: {
+    borderRadius: 9,
+  },
+  proScreen: {
+    flex: 1,
+    alignItems: "center",
+    paddingTop: 58,
+  },
+  proLogo: {
+    color: "#ffe27b",
+    fontSize: 24,
+    fontWeight: "900",
+  },
+  proHeadline: {
+    color: "#fff",
+    fontSize: 17,
+    marginTop: 12,
+    marginBottom: 36,
+  },
+  proBenefits: {
+    width: "100%",
+    borderRadius: 15,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    paddingVertical: 8,
+  },
+  benefitRow: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  benefitAssetIcon: {
+    borderRadius: 9,
+  },
+  benefitText: {
+    color: "#fff",
+    flex: 1,
+    fontWeight: "800",
+  },
+  plans: {
+    flexDirection: "row",
+    gap: 9,
+    marginVertical: 28,
+  },
+  plan: {
+    flex: 1,
+    minHeight: 92,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  planActive: {
+    borderColor: neon.purple,
+  },
+  hotBadge: {
+    position: "absolute",
+    top: -12,
+    color: "#6b1d00",
+    backgroundColor: "#ffb05b",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    fontSize: 10,
+    fontWeight: "900",
+  },
+  planName: {
+    color: "#fff",
+    fontWeight: "800",
+  },
+  planPrice: {
+    color: "#fff",
+    fontSize: 26,
+    fontWeight: "900",
+    marginTop: 8,
+  },
+  tabBar: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    bottom: 12,
+    height: 64,
+    borderRadius: 18,
+    backgroundColor: "rgba(9, 14, 30, 0.97)",
+    borderWidth: 1,
+    borderColor: "#26365f",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  tabItem: {
+    alignItems: "center",
+    gap: 4,
+    minWidth: 54,
+  },
+  tabIconImage: {
+    width: 25,
+    height: 25,
+    resizeMode: "contain",
+  },
+  tabActiveIcon: {
+    width: 40,
+    height: 40,
+    marginTop: -4,
+    marginBottom: -2,
+  },
+  tabBattleIcon: {
+    width: 34,
+    height: 30,
+  },
+  tabLabel: {
+    color: neon.muted,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  tabActive: {
+    color: neon.cyan,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.62)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 18,
+  },
+  searchModal: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: 18,
+    backgroundColor: "#0c1226",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    padding: 14,
+  },
+  searchLine: {
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: "#151c34",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingHorizontal: 12,
+  },
+  searchInput: {
+    flex: 1,
+    color: "#fff",
+  },
+  searchResult: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.06)",
+  },
+  searchIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+  },
+  searchName: {
+    color: "#fff",
+    flex: 1,
+    fontWeight: "800",
+  },
+  noticeCard: {
+    width: "100%",
+    maxWidth: 360,
+    borderRadius: 18,
+    backgroundColor: "#0c1226",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    padding: 18,
+  },
+  noticeTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  noticeText: {
+    color: "#cdd6f8",
+    marginTop: 10,
+    lineHeight: 22,
   },
 });

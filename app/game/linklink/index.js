@@ -1,6 +1,6 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -325,6 +325,10 @@ function GameOverOverlay({ result, score, onRestart, onBack }) {
 }
 
 export default function Game() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [difficulty, setDifficulty] = useState(null);
   const [board, setBoard] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -335,6 +339,7 @@ export default function Game() {
   const [timeLeft, setTimeLeft] = useState(60);
   const [gameKey, setGameKey] = useState(0);
   const soundRef = useRef(null);
+  const launchHandledRef = useRef(false);
   const timeRef = useRef(0);
 
   const config = difficulty ? DIFFICULTIES[difficulty] : null;
@@ -521,6 +526,18 @@ export default function Game() {
     setDifficulty(diff);
     setGameKey((prev) => prev + 1);
   }, []);
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTIES[requestedDifficulty]
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    startGame(requestedDifficulty);
+  }, [requestedDifficulty, startGame]);
 
   const backToMenu = useCallback(() => {
     setDifficulty(null);

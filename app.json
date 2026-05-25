@@ -29,7 +29,7 @@
       "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#57D5EA",
+        "backgroundColor": "#040714",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -55,11 +55,11 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "cover",
-          "backgroundColor": "#57D5EA",
+          "backgroundColor": "#040714",
           "dark": {
             "image": "./assets/images/splash-icon.png",
             "resizeMode": "cover",
-            "backgroundColor": "#57D5EA"
+            "backgroundColor": "#040714"
           }
         }
       ]

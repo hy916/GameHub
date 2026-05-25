@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -265,7 +265,13 @@ function chooseAIMove(board, side) {
 }
 
 export default function ChessGame() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+      ? requestedMode
+      : MODE.LOCAL;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(WHITE);
   const [selected, setSelected] = useState(null);
@@ -288,6 +294,7 @@ export default function ChessGame() {
   } = useOnline();
 
   const moveSoundRef = useRef(null);
+  const launchHandledRef = useRef(false);
   const captureSoundRef = useRef(null);
 
   useEffect(() => {
@@ -419,7 +426,7 @@ export default function ChessGame() {
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
+        { text: '确定', onPress: () => { leaveGame(); restart(); router.back(); } },
       ]);
     }
   }, [gameMode, leaveGame, opponentLeft, restart]);
@@ -461,6 +468,12 @@ export default function ChessGame() {
       onGameStart: () => restart(),
     });
   }, [commitMove, joinGame, onlineStatus, restart]);
+
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
 
   const handleBack = useCallback(() => {
     if (gameModeRef.current === MODE.ONLINE) {
@@ -518,7 +531,7 @@ export default function ChessGame() {
     return (
       <SafeAreaView style={s.container} edges={['top']}>
         <View style={s.topBar}>
-          <TouchableOpacity onPress={() => { leaveGame(); setGameMode(MODE.SELECT); }}>
+          <TouchableOpacity onPress={() => { leaveGame(); router.back(); }}>
             <Text style={s.backText}>← 返回</Text>
           </TouchableOpacity>
           <Text style={s.title}>国际象棋</Text>

@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { Audio } from "expo-av";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -201,7 +201,13 @@ function getMoves(board, r, c) {
 
 // ==== 游戏组件 ====
 export default function AnimalChessGame() {
-  const [gameMode, setGameMode] = useState(MODE.SELECT);
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+      ? requestedMode
+      : MODE.LOCAL;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(RED);
   const [selected, setSelected] = useState(null);
@@ -223,6 +229,7 @@ export default function AnimalChessGame() {
   } = useOnline();
 
   const boardRef = useRef(board);
+  const launchHandledRef = useRef(false);
   boardRef.current = board;
   const turnRef = useRef(turn);
   turnRef.current = turn;
@@ -289,7 +296,7 @@ export default function AnimalChessGame() {
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(MODE.SELECT); } },
+        { text: '确定', onPress: () => { leaveGame(); restart(); router.back(); } },
       ]);
     }
   }, [gameMode, opponentLeft, restart, leaveGame]);
@@ -417,6 +424,12 @@ export default function AnimalChessGame() {
     });
   }, [onlineStatus, joinGame, restart]);
 
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
+
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
       Alert.alert('退出对战', '确定要退出当前对局吗？', [
@@ -492,7 +505,7 @@ export default function AnimalChessGame() {
           <TouchableOpacity
             onPress={() => {
               leaveGame();
-              setGameMode(MODE.SELECT);
+              router.back();
             }}
           >
             <Text style={ss.backText}>← 返回</Text>

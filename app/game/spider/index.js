@@ -1,5 +1,5 @@
 import { Audio } from 'expo-av';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -91,6 +91,10 @@ function canPlaceOn(card, targetPile) {
 }
 
 export default function SpiderSolitaireGame() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [difficulty, setDifficulty] = useState(null); // null = 选难度
   const [game, setGame] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -98,6 +102,7 @@ export default function SpiderSolitaireGame() {
   const [showHelp, setShowHelp] = useState(false);
   const [animCol, setAnimCol] = useState(null);
   const historyRef = useRef([]);
+  const launchHandledRef = useRef(false);
   const soundRef = useRef(null);
 
   useEffect(() => {
@@ -120,14 +125,26 @@ export default function SpiderSolitaireGame() {
     } catch {}
   }, []);
 
-  const startGame = (suits) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const startGame = useCallback((suits, shouldHaptic = true) => {
+    if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setDifficulty(suits);
     setGame(initGame(suits));
     setSelected(null);
     setWinner(null);
     historyRef.current = [];
-  };
+  }, []);
+
+  useEffect(() => {
+    const suits = Number(requestedDifficulty);
+    if (
+      launchHandledRef.current ||
+      !DIFFICULTIES.some((item) => item.suits === suits)
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    startGame(suits, false);
+  }, [requestedDifficulty, startGame]);
 
   const selectPile = useCallback((col, cardIdx) => {
     if (winner || !game) return;

@@ -1,6 +1,6 @@
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -103,6 +103,10 @@ function FlipCard({ card, onPress, disabled, tileSize }) {
 }
 
 export default function Game() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [difficulty, setDifficulty] = useState(null);
   const [config, setConfig] = useState(null);
   const [cards, setCards] = useState([]);
@@ -117,6 +121,7 @@ export default function Game() {
   const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
   const timerRef = useRef(null);
+  const launchHandledRef = useRef(false);
 
   const tileSize = config ? Math.floor((width - PAD * 2) / config.cols) : 0;
   const pairCount = config ? (config.rows * config.cols) / 2 : 0;
@@ -161,8 +166,8 @@ export default function Game() {
     };
   }, [config, won, gameOver]);
 
-  const startGame = (key) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const startGame = useCallback((key, shouldHaptic = true) => {
+    if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const cfg = DIFFICULTIES[key];
     setConfig(cfg);
     setDifficulty(key);
@@ -175,7 +180,19 @@ export default function Game() {
     setLocked(false);
     setWon(false);
     setGameOver(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTIES[requestedDifficulty]
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    startGame(requestedDifficulty, false);
+  }, [requestedDifficulty, startGame]);
 
   const handleCardPress = useCallback((id) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

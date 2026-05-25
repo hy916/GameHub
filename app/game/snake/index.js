@@ -1,6 +1,6 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
@@ -184,6 +184,10 @@ function segStyle(i, total) {
 
 // ---- 主组件 ----
 export default function SnakeGame() {
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
   const [screen, setScreen] = useState("select");
   const [difficulty, setDifficulty] = useState("medium");
   const [controlMode, setControlMode] = useState("swipe");
@@ -207,6 +211,7 @@ export default function SnakeGame() {
   const speedRef = useRef(speed); speedRef.current = speed;
   const difficultyRef = useRef(difficulty); difficultyRef.current = difficulty;
   const controlModeRef = useRef(controlMode); controlModeRef.current = controlMode;
+  const launchHandledRef = useRef(false);
 
   const headScale = useSharedValue(1);
   const foodScale = useSharedValue(1);
@@ -341,6 +346,18 @@ export default function SnakeGame() {
     difficultyRef.current = diff;
     controlModeRef.current = ctrl;
   }, [overlayOpacity]);
+
+  useEffect(() => {
+    if (
+      launchHandledRef.current ||
+      !requestedDifficulty ||
+      !DIFFICULTY[requestedDifficulty]
+    ) {
+      return;
+    }
+    launchHandledRef.current = true;
+    startGame(requestedDifficulty, controlModeRef.current);
+  }, [requestedDifficulty, startGame]);
 
   const restartGame = useCallback(() => {
     const cfg = DIFFICULTY[difficultyRef.current];
