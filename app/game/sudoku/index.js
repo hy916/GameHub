@@ -763,7 +763,7 @@ export default function Game() {
     : difficultyParam;
   const initialDifficulty = DIFFICULTIES.some((item) => item.key === requestedDifficulty)
     ? requestedDifficulty
-    : null;
+    : 'easy';
   const [difficulty, setDifficulty] = useState(initialDifficulty);
 
   if (!difficulty) {
@@ -773,7 +773,7 @@ export default function Game() {
   return (
     <GameScreen
       difficulty={difficulty}
-      onBack={() => setDifficulty(null)}
+      onBack={() => router.back()}
     />
   );
 }

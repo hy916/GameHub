@@ -77,7 +77,11 @@ export default function BreakoutGame() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [difficulty, setDifficulty] = useState(null);
+  const initialDifficultyIndex = Math.max(
+    DIFFICULTY_KEYS.indexOf(requestedDifficulty || "easy"),
+    0,
+  );
+  const [difficulty, setDifficulty] = useState(DIFFICULTIES[initialDifficultyIndex]);
   const [paddleX, setPaddleX] = useState(width / 2 - PADDLE_WIDTH / 2);
   const [bricks, setBricks] = useState([]);
   const [score, setScore] = useState(0);
@@ -129,8 +133,8 @@ export default function BreakoutGame() {
   }, [initBall, overlayOpacity]);
 
   useEffect(() => {
-    if (launchHandledRef.current || !requestedDifficulty) return;
-    const index = DIFFICULTY_KEYS.indexOf(requestedDifficulty);
+    if (launchHandledRef.current) return;
+    const index = DIFFICULTY_KEYS.indexOf(requestedDifficulty || "easy");
     if (index === -1) return;
     launchHandledRef.current = true;
     startGame(DIFFICULTIES[index]);

@@ -1,10 +1,12 @@
 import { FontAwesome, Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   BackHandler,
+  FlatList,
   Image,
   ImageBackground,
   Modal,
@@ -17,10 +19,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, {
   Circle,
   Defs,
@@ -30,7 +29,17 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { incrementPlayCount } from "../../utils/storage";
+import {
+  addGameReward,
+  getAvatarFrameLevel,
+  getFavorites,
+  getPlayCounts,
+  getPlayerLevel,
+  getPlayerProfile,
+  getRecentGames,
+  incrementPlayCount,
+  savePlayerProfile,
+} from "../../utils/storage";
 
 const neon = {
   bg: "#060913",
@@ -50,20 +59,56 @@ const neon = {
 
 const art = {
   portal: require("../../assets/images/spaceshooter/background.png"),
-  login: require("../../assets/images/nexplay/login.png"),
-  gomokuHero: require("../../assets/images/nexplay/gomoku-hero.jpg"),
-  hero2048: require("../../assets/images/nexplay/2048-hero.jpg"),
   ship: require("../../assets/images/spaceshooter/player.png"),
-  gomoku: require("../../assets/balls/gomoku.png"),
-  chess: require("../../assets/balls/chess.png"),
-  animal: require("../../assets/balls/animalchess.png"),
-  idiom: require("../../assets/balls/idiom.png"),
-  racing: require("../../assets/balls/temprun.png"),
-  cards: require("../../assets/balls/solitaire.png"),
-  star: require("../../assets/balls/star_purple.png"),
-  puzzle: require("../../assets/balls/puzzle.png"),
-  shooter: require("../../assets/balls/spaceshooter.png"),
+  shooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
+  login: require("../../assets/images/nexplay/login.png"),
+
+  sudoku: require("../../assets/images/nexplay/optimized/sudoku.jpg"),
+  hero2048: require("../../assets/images/nexplay/optimized/2048-hero.jpg"),
+  gomoku: require("../../assets/images/nexplay/optimized/gomoku.jpg"),
+
+  chess: require("../../assets/images/nexplay/optimized/chess.jpg"),
+  animal: require("../../assets/images/nexplay/optimized/animalchess.jpg"),
+  animalchess: require("../../assets/images/nexplay/optimized/animalchess.jpg"),
+  idiom: require("../../assets/images/nexplay/optimized/idiom.jpg"),
+  maze: require("../../assets/images/nexplay/optimized/maze.jpg"),
+  temprun: require("../../assets/images/nexplay/optimized/temprun.jpg"),
+  cards: require("../../assets/images/nexplay/optimized/solitaire.jpg"),
+  solitaire: require("../../assets/images/nexplay/optimized/solitaire.jpg"),
+  popstar: require("../../assets/images/nexplay/optimized/popstar.jpg"),
+  puzzle: require("../../assets/images/nexplay/optimized/puzzle.jpg"),
   avatar: require("../../assets/images/icon.png"),
+  chinesechess: require("../../assets/images/nexplay/optimized/chinesechess.jpg"),
+  go: require("../../assets/images/nexplay/optimized/go.jpg"),
+  tictactoe: require("../../assets/images/nexplay/optimized/tictactoe.jpg"),
+  othello: require("../../assets/images/nexplay/optimized/othello.jpg"),
+  blackjack: require("../../assets/images/nexplay/optimized/blackjack.jpg"),
+  drawguess: require("../../assets/images/nexplay/optimized/drawguess.jpg"),
+  minesweeper: require("../../assets/images/nexplay/optimized/minesweeper.jpg"),
+  whacamole: require("../../assets/images/nexplay/optimized/whacamole.jpg"),
+  snake: require("../../assets/images/nexplay/optimized/snake.jpg"),
+  tetris: require("../../assets/images/nexplay/optimized/tetris.jpg"),
+  breakout: require("../../assets/images/nexplay/optimized/breakout.jpg"),
+  flappy: require("../../assets/images/nexplay/optimized/flappy.jpg"),
+  runner: require("../../assets/images/nexplay/optimized/runner.jpg"),
+  spaceshooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
+  stickmanarcher: require("../../assets/images/nexplay/optimized/stickmanarcher.jpg"),
+  bubble: require("../../assets/images/nexplay/optimized/bubble.jpg"),
+  klotski: require("../../assets/images/nexplay/optimized/klotski.jpg"),
+  onestroke: require("../../assets/images/nexplay/optimized/onestroke.jpg"),
+  pipes: require("../../assets/images/nexplay/optimized/pipes.jpg"),
+  spider: require("../../assets/images/nexplay/optimized/spider.jpg"),
+  memory: require("../../assets/images/nexplay/optimized/memory.jpg"),
+  linklink: require("../../assets/images/nexplay/optimized/linklink.jpg"),
+  fruitcrush: require("../../assets/images/nexplay/optimized/fruitcrush.jpg"),
+  blockclear: require("../../assets/images/nexplay/optimized/blockclear.jpg"),
+  rps: require("../../assets/images/nexplay/optimized/rps.jpg"),
+  guessnum: require("../../assets/images/nexplay/optimized/guessnum.jpg"),
+  spotdiff: require("../../assets/images/nexplay/optimized/spotdiff.jpg"),
+  chengyu: require("../../assets/images/nexplay/optimized/chengyu.jpg"),
+  codeandcode: require("../../assets/images/nexplay/optimized/codeandcode.jpg"),
+  doggodog: require("../../assets/images/nexplay/optimized/doggodog.jpg"),
+  wheel: require("../../assets/images/nexplay/optimized/wheel.jpg"),
 };
 
 const uiIcons = {
@@ -82,6 +127,7 @@ const uiIcons = {
     defeat: require("../../assets/images/nexplay/ui-icons/defeat.png"),
   },
   vs: require("../../assets/images/nexplay/ui-icons/vs-ring.png"),
+  searchGlow: require("../../assets/images/nexplay/ui-icons/search-glow.png"),
   achievements: [
     require("../../assets/images/nexplay/ui-icons/ach-newbie.png"),
     require("../../assets/images/nexplay/ui-icons/ach-versus.png"),
@@ -105,6 +151,26 @@ const uiIcons = {
   },
 };
 
+const avatarFrames = [
+  require("../../assets/images/nexplay/profile/avatar-frame-1.png"),
+  require("../../assets/images/nexplay/profile/avatar-frame-2.png"),
+  require("../../assets/images/nexplay/profile/avatar-frame-3.png"),
+  require("../../assets/images/nexplay/profile/avatar-frame-4.png"),
+  require("../../assets/images/nexplay/profile/avatar-frame-5.png"),
+  require("../../assets/images/nexplay/profile/avatar-frame-6.png"),
+];
+
+const profileArt = {
+  rank: require("../../assets/images/nexplay/profile/rank-podium.jpg"),
+  favorite: require("../../assets/images/nexplay/profile/rank-star.jpg"),
+  recent: require("../../assets/images/nexplay/profile/recent-clock.jpg"),
+  settings: require("../../assets/images/nexplay/profile/settings-gear.jpg"),
+  coin: require("../../assets/images/nexplay/profile/coin-star.jpg"),
+  exp: require("../../assets/images/nexplay/profile/crown.jpg"),
+  male: require("../../assets/images/nexplay/profile/gender-male.png"),
+  female: require("../../assets/images/nexplay/profile/gender-female.png"),
+};
+
 const gameLibrary = [
   {
     id: "gomoku",
@@ -113,41 +179,41 @@ const gameLibrary = [
     mode: "双人",
     score: "4.8",
     users: "12.4万人在玩",
-    icon: art.gomoku,
-    cardImage: art.gomokuHero,
-    heroImage: art.gomokuHero,
+    cardImage: art.gomoku,
+    heroImage: art.gomoku,
     route: "/game/gomoku",
   },
   {
     id: "sudoku",
-    title: "数独大师",
+    title: "数独",
     tag: "益智",
     mode: "单机",
     score: "4.7",
     users: "8.7万人在玩",
-    icon: art.chess,
+    cardImage: art.sudoku,
+    heroImage: art.sudoku,
     route: "/game/sudoku",
   },
   {
     id: "2048",
-    title: "2048 传奇",
+    title: "2048",
     tag: "益智",
     mode: "单机",
     score: "4.6",
     users: "6.1万人在玩",
-    icon: art.puzzle,
     cardImage: art.hero2048,
     heroImage: art.hero2048,
     route: "/game/2048",
   },
   {
     id: "temprun",
-    title: "像素赛车",
+    title: "赛车",
     tag: "动作",
     mode: "单机",
     score: "4.5",
     users: "5.2万人在玩",
-    icon: art.racing,
+    cardImage: art.temprun,
+    heroImage: art.temprun,
     route: "/game/temprun",
   },
   {
@@ -157,7 +223,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.6",
     users: "4.2万人在玩",
-    icon: art.idiom,
+    cardImage: art.maze,
+    heroImage: art.maze,
     route: "/game/maze",
   },
   {
@@ -167,7 +234,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.7",
     users: "7.8万人在玩",
-    icon: art.cards,
+    cardImage: art.solitaire,
+    heroImage: art.solitaire,
     route: "/game/solitaire",
   },
   {
@@ -177,7 +245,8 @@ const gameLibrary = [
     mode: "双人",
     score: "4.8",
     users: "10.8万人在玩",
-    icon: require("../../assets/balls/chinesechess.png"),
+    cardImage: art.chinesechess,
+    heroImage: art.chinesechess,
     route: "/game/chinesechess",
   },
   {
@@ -187,7 +256,8 @@ const gameLibrary = [
     mode: "双人",
     score: "4.7",
     users: "7.9万人在玩",
-    icon: require("../../assets/balls/go.png"),
+    cardImage: art.go,
+    heroImage: art.go,
     route: "/game/go",
   },
   {
@@ -197,7 +267,8 @@ const gameLibrary = [
     mode: "双人",
     score: "4.4",
     users: "5.4万人在玩",
-    icon: require("../../assets/balls/tictactoe.png"),
+    cardImage: art.tictactoe,
+    heroImage: art.tictactoe,
     route: "/game/tictactoe",
   },
   {
@@ -207,7 +278,8 @@ const gameLibrary = [
     mode: "双人",
     score: "4.6",
     users: "6.6万人在玩",
-    icon: require("../../assets/balls/othello.png"),
+    cardImage: art.othello,
+    heroImage: art.othello,
     route: "/game/othello",
   },
   {
@@ -217,7 +289,8 @@ const gameLibrary = [
     mode: "双人",
     score: "4.6",
     users: "5.8万人在玩",
-    icon: require("../../assets/balls/animalchess.png"),
+    cardImage: art.animalchess,
+    heroImage: art.animalchess,
     route: "/game/animalchess",
   },
   {
@@ -227,7 +300,8 @@ const gameLibrary = [
     mode: "双人",
     score: "4.7",
     users: "7.2万人在玩",
-    icon: require("../../assets/balls/chess.png"),
+    cardImage: art.chess,
+    heroImage: art.chess,
     route: "/game/chess",
   },
   {
@@ -237,7 +311,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.5",
     users: "4.9万人在玩",
-    icon: require("../../assets/balls/spider.png"),
+    cardImage: art.spider,
+    heroImage: art.spider,
     route: "/game/spider",
   },
   {
@@ -247,7 +322,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.6",
     users: "6.3万人在玩",
-    icon: require("../../assets/balls/klotski.png"),
+    cardImage: art.klotski,
+    heroImage: art.klotski,
     route: "/game/klotski",
   },
   {
@@ -257,7 +333,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.4",
     users: "3.8万人在玩",
-    icon: require("../../assets/balls/onestroke.png"),
+    cardImage: art.onestroke,
+    heroImage: art.onestroke,
     route: "/game/onestroke",
   },
   {
@@ -267,7 +344,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.5",
     users: "4.1万人在玩",
-    icon: require("../../assets/balls/pipes.png"),
+    cardImage: art.pipes,
+    heroImage: art.pipes,
     route: "/game/pipes",
   },
   {
@@ -277,7 +355,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.4",
     users: "4.6万人在玩",
-    icon: require("../../assets/balls/memory.png"),
+    cardImage: art.memory,
+    heroImage: art.memory,
     route: "/game/memory",
   },
   {
@@ -287,7 +366,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.7",
     users: "9.2万人在玩",
-    icon: require("../../assets/balls/popstar.png"),
+    cardImage: art.popstar,
+    heroImage: art.popstar,
     route: "/game/popstar",
   },
   {
@@ -297,7 +377,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.5",
     users: "6.7万人在玩",
-    icon: require("../../assets/balls/bubble.png"),
+    cardImage: art.bubble,
+    heroImage: art.bubble,
     route: "/game/bubble",
   },
   {
@@ -307,7 +388,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.5",
     users: "6.1万人在玩",
-    icon: require("../../assets/balls/linklink.png"),
+    cardImage: art.linklink,
+    heroImage: art.linklink,
     route: "/game/linklink",
   },
   {
@@ -317,7 +399,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.4",
     users: "5.7万人在玩",
-    icon: require("../../assets/balls/fruitcrush.png"),
+    cardImage: art.fruitcrush,
+    heroImage: art.fruitcrush,
     route: "/game/fruitcrush",
   },
   {
@@ -327,7 +410,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.3",
     users: "3.6万人在玩",
-    icon: require("../../assets/balls/blockclear.png"),
+    cardImage: art.blockclear,
+    heroImage: art.blockclear,
     route: "/game/blockclear",
   },
   {
@@ -337,7 +421,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.6",
     users: "8.4万人在玩",
-    icon: require("../../assets/balls/snake.png"),
+    cardImage: art.snake,
+    heroImage: art.snake,
     route: "/game/snake",
   },
   {
@@ -347,7 +432,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.7",
     users: "9.1万人在玩",
-    icon: require("../../assets/balls/tetris.png"),
+    cardImage: art.tetris,
+    heroImage: art.tetris,
     route: "/game/tetris",
   },
   {
@@ -357,7 +443,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.4",
     users: "4.5万人在玩",
-    icon: require("../../assets/balls/breakout.png"),
+    cardImage: art.breakout,
+    heroImage: art.breakout,
     route: "/game/breakout",
   },
   {
@@ -367,7 +454,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.2",
     users: "4.4万人在玩",
-    icon: require("../../assets/balls/flappy.png"),
+    cardImage: art.flappy,
+    heroImage: art.flappy,
     route: "/game/flappy",
   },
   {
@@ -377,7 +465,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.3",
     users: "3.9万人在玩",
-    icon: require("../../assets/balls/whacamole.png"),
+    cardImage: art.whacamole,
+    heroImage: art.whacamole,
     route: "/game/whacamole",
   },
   {
@@ -387,7 +476,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.5",
     users: "5.9万人在玩",
-    icon: require("../../assets/balls/runner.png"),
+    cardImage: art.runner,
+    heroImage: art.runner,
     route: "/game/runner",
   },
   {
@@ -397,7 +487,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.8",
     users: "8.8万人在玩",
-    icon: require("../../assets/balls/spaceshooter.png"),
+    cardImage: art.spaceshooter,
+    heroImage: art.spaceshooter,
     route: "/game/spaceshooter",
   },
   {
@@ -407,7 +498,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.7",
     users: "7.4万人在玩",
-    icon: require("../../assets/balls/stickmanarcher.png"),
+    cardImage: art.stickmanarcher,
+    heroImage: art.stickmanarcher,
     route: "/game/stickmanarcher",
   },
   {
@@ -417,7 +509,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.4",
     users: "4.8万人在玩",
-    icon: require("../../assets/balls/minesweeper.png"),
+    cardImage: art.minesweeper,
+    heroImage: art.minesweeper,
     route: "/game/minesweeper",
   },
   {
@@ -427,7 +520,8 @@ const gameLibrary = [
     mode: "多人",
     score: "4.5",
     users: "5.5万人在玩",
-    icon: require("../../assets/balls/drawguess.png"),
+    cardImage: art.drawguess,
+    heroImage: art.drawguess,
     route: "/game/drawguess",
   },
   {
@@ -437,7 +531,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.6",
     users: "6.4万人在玩",
-    icon: require("../../assets/balls/idiom.png"),
+    cardImage: art.idiom,
+    heroImage: art.idiom,
     route: "/game/idiom",
   },
   {
@@ -447,17 +542,19 @@ const gameLibrary = [
     mode: "单机",
     score: "4.8",
     users: "8.9万人在玩",
-    icon: require("../../assets/balls/idiom.png"),
+    cardImage: art.chengyu,
+    heroImage: art.chengyu,
     route: "/game/chengyu",
   },
   {
     id: "codeandcode",
-    title: "码了个码",
+    title: "喵了个喵",
     tag: "益智",
     mode: "单机",
     score: "4.7",
     users: "5.6万人在玩",
-    icon: require("../../assets/balls/slot.png"),
+    cardImage: art.codeandcode,
+    heroImage: art.codeandcode,
     route: "/game/codeandcode",
   },
   {
@@ -467,7 +564,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.7",
     users: "4.8万人在玩",
-    icon: require("../../assets/balls/animalchess.png"),
+    cardImage: art.doggodog,
+    heroImage: art.doggodog,
     route: "/game/doggodog",
   },
   {
@@ -477,7 +575,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.2",
     users: "3.1万人在玩",
-    icon: require("../../assets/balls/wheel.png"),
+    cardImage: art.wheel,
+    heroImage: art.wheel,
     route: "/game/wheel",
   },
   {
@@ -487,7 +586,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.1",
     users: "2.9万人在玩",
-    icon: require("../../assets/balls/rps.png"),
+    cardImage: art.rps,
+    heroImage: art.rps,
     route: "/game/rps",
   },
   {
@@ -497,7 +597,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.1",
     users: "2.6万人在玩",
-    icon: require("../../assets/balls/guessnum.png"),
+    cardImage: art.guessnum,
+    heroImage: art.guessnum,
     route: "/game/guessnum",
   },
   {
@@ -507,7 +608,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.4",
     users: "4.2万人在玩",
-    icon: require("../../assets/balls/blackjack.png"),
+    cardImage: art.blackjack,
+    heroImage: art.blackjack,
     route: "/game/blackjack",
   },
   {
@@ -517,7 +619,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.3",
     users: "3.7万人在玩",
-    icon: require("../../assets/balls/spotdiff.png"),
+    cardImage: art.spotdiff,
+    heroImage: art.spotdiff,
     route: "/game/spotdiff",
   },
   {
@@ -527,7 +630,8 @@ const gameLibrary = [
     mode: "单机",
     score: "4.3",
     users: "3.5万人在玩",
-    icon: require("../../assets/balls/puzzle.png"),
+    cardImage: art.puzzle,
+    heroImage: art.puzzle,
     route: "/game/puzzle",
   },
 ];
@@ -542,6 +646,8 @@ const featuredGames = featuredGameIds
   .map((id) => gameLibrary.find((game) => game.id === id))
   .filter(Boolean);
 
+const getGameImage = (game) => game?.cardImage ?? game?.heroImage ?? game?.icon;
+
 const internalBackTargets = {
   detail: "library",
   match: "home",
@@ -550,6 +656,7 @@ const internalBackTargets = {
   victory: "battle",
   defeat: "battle",
   rank: "profile",
+  profileEdit: "profile",
   pro: "profile",
 };
 
@@ -557,7 +664,7 @@ const ranking = [
   ["GameKing", 2560],
   ["ChessMaster", 2410],
   ["BrainStorm", 2310],
-  ["Alex", 1850],
+  ["玩家", 1850],
   ["SmartCat", 1730],
   ["LogicBoy", 1620],
   ["LuckyStar", 1510],
@@ -928,6 +1035,59 @@ function AssetIcon({ source, size = 28, style }) {
   );
 }
 
+function getAvatarSource(profile) {
+  return profile?.avatarUri ? { uri: profile.avatarUri } : art.avatar;
+}
+
+function getGenderIcon(gender) {
+  return gender === "女" ? profileArt.female : profileArt.male;
+}
+
+function AvatarWithFrame({ profile, size = 76, editable = false, onEdit }) {
+  const frameIndex = getAvatarFrameLevel(profile?.exp) - 1;
+  const badgeSize = Math.round(size * 0.34);
+  return (
+    <View style={[styles.avatarFrameWrap, { width: size, height: size }]}>
+      <Image
+        source={getAvatarSource(profile)}
+        style={[
+          styles.profileAvatarImage,
+          {
+            width: Math.round(size * 0.66),
+            height: Math.round(size * 0.66),
+            borderRadius: Math.round(size * 0.33),
+          },
+        ]}
+      />
+      <Image
+        source={avatarFrames[frameIndex]}
+        style={styles.avatarFrameImage}
+      />
+      {editable && (
+        <TouchableOpacity
+          activeOpacity={0.82}
+          onPress={onEdit}
+          accessibilityLabel="编辑资料"
+          style={[
+            styles.avatarEditButton,
+            {
+              width: badgeSize,
+              height: badgeSize,
+              borderRadius: badgeSize / 2,
+            },
+          ]}
+        >
+          <Ionicons
+            name="create-outline"
+            size={Math.max(14, size * 0.17)}
+            color="#fff"
+          />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 function Background({ children, tight = false, edges = ["top", "bottom"] }) {
   return (
     <ImageBackground
@@ -990,60 +1150,119 @@ function AuthScreen({ onEnter }) {
   );
 }
 
-function Header({ onSearch, onNotify }) {
+function Header({ profile, onNotify }) {
+  const level = getPlayerLevel(profile?.exp);
   return (
     <View style={styles.header}>
-      <View style={styles.avatarFrame}>
-        <Image source={art.avatar} style={styles.avatar} />
-        <View style={styles.levelBadge}>
-          <Text style={styles.levelText}>Lv.30</Text>
-        </View>
-      </View>
+      <AvatarWithFrame profile={profile} size={58} />
       <View style={styles.headerCopy}>
-        <Text style={styles.hello}>Hi, Alex</Text>
+        <Text style={styles.hello}>Hi, {profile?.nickname || "玩家"}</Text>
         <Text style={styles.question}>今天想玩什么游戏?</Text>
       </View>
       <View style={styles.wallet}>
         <View style={styles.walletLine}>
-          <Ionicons name="logo-bitcoin" size={14} color={neon.amber} />
-          <Text style={styles.walletText}>12,560</Text>
+          <AssetIcon
+            source={profileArt.coin}
+            size={18}
+            style={styles.walletAsset}
+          />
+          <Text style={styles.walletText}>{profile?.coins ?? 0}</Text>
         </View>
         <View style={styles.walletLine}>
-          <Ionicons name="diamond" size={13} color="#bb64ff" />
-          <Text style={styles.walletText}>860</Text>
+          <AssetIcon
+            source={profileArt.exp}
+            size={18}
+            style={styles.walletAsset}
+          />
+          <Text style={styles.walletText}>Lv.{level}</Text>
         </View>
       </View>
       <TouchableOpacity style={styles.iconButton} onPress={onNotify}>
         <Ionicons name="notifications-outline" size={20} color="#fff" />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.iconButton} onPress={onSearch}>
-        <Ionicons name="search" size={19} color="#fff" />
-      </TouchableOpacity>
     </View>
   );
 }
 
-function Hero({ onPlay, onDetail }) {
+function HeroCarousel({ games, openGameDetail }) {
+  const scrollRef = useRef(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [pageWidth, setPageWidth] = useState(0);
+
+  useEffect(() => {
+    if (!pageWidth || games.length < 2) return undefined;
+
+    const timer = setInterval(() => {
+      setActiveIndex((current) => {
+        const next = (current + 1) % games.length;
+        scrollRef.current?.scrollTo({
+          x: next * pageWidth,
+          animated: true,
+        });
+        return next;
+      });
+    }, 4200);
+
+    return () => clearInterval(timer);
+  }, [games.length, pageWidth]);
+
+  const handleLayout = ({ nativeEvent }) => {
+    const width = Math.round(nativeEvent.layout.width);
+    if (width > 0 && width !== pageWidth) {
+      setPageWidth(width);
+    }
+  };
+
+  const handleMomentumEnd = ({ nativeEvent }) => {
+    if (!pageWidth) return;
+    const next = Math.round(nativeEvent.contentOffset.x / pageWidth);
+    setActiveIndex(Math.max(0, Math.min(next, games.length - 1)));
+  };
+
   return (
-    <TouchableOpacity activeOpacity={0.92} onPress={onDetail}>
-      <Gradient style={styles.hero} radius={18} colors={["#131a38", "#0b1026"]}>
-        <ImageBackground
-          source={art.portal}
-          style={styles.heroBg}
-          imageStyle={styles.heroImage}
-        >
-          <View style={styles.heroShade} />
-          <View style={styles.heroText}>
-            <Text style={styles.heroTitle}>星际五子棋</Text>
-            <Text style={styles.heroSub}>策略 · 精英</Text>
-            <PrimaryButton onPress={onPlay} style={styles.heroButton}>
-              立即开局
-            </PrimaryButton>
-          </View>
-          <Image source={art.ship} style={styles.ship} />
-        </ImageBackground>
-      </Gradient>
-    </TouchableOpacity>
+    <View style={styles.hero} onLayout={handleLayout}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handleMomentumEnd}
+        scrollEventThrottle={16}
+        style={styles.heroScroller}
+      >
+        {games.map((game) => (
+          <TouchableOpacity
+            key={game.id}
+            activeOpacity={0.9}
+            onPress={() => openGameDetail(game)}
+            style={[styles.heroSlide, { width: pageWidth || "100%" }]}
+          >
+            <ImageBackground
+              source={game.heroImage ?? game.cardImage}
+              style={styles.heroBg}
+              imageStyle={styles.heroImage}
+            >
+              <View style={styles.heroShade} />
+              <View style={styles.heroText}>
+                <Text style={styles.heroTitle}>{game.title}</Text>
+                <View style={styles.heroTypeRow}>
+                  <Text style={styles.heroType}>{game.tag}</Text>
+                  <Text style={styles.heroType}>{game.mode}</Text>
+                </View>
+              </View>
+            </ImageBackground>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+      <View style={styles.heroDots}>
+        {games.map((game, index) => (
+          <View
+            key={game.id}
+            style={[styles.heroDot, activeIndex === index && styles.heroDotOn]}
+          />
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -1075,7 +1294,7 @@ function QuickActions({ onMode }) {
 function ContinueCard({ game, progress, onPress }) {
   return (
     <TouchableOpacity style={styles.continueCard} onPress={onPress}>
-      <Image source={game.icon} style={styles.continueImg} />
+      <Image source={getGameImage(game)} style={styles.continueImg} />
       <View style={styles.continueInfo}>
         <Text style={styles.continueTitle}>{game.title}</Text>
         <Text style={styles.continueMeta}>上次游玩 20分钟</Text>
@@ -1091,18 +1310,15 @@ function ContinueCard({ game, progress, onPress }) {
   );
 }
 
-function HomeScreen({ setScreen, openSearch, openNotify, openGameDetail }) {
+function HomeScreen({ profile, setScreen, openNotify, openGameDetail }) {
   return (
     <Background tight>
-      <Header onSearch={openSearch} onNotify={openNotify} />
+      <Header profile={profile} onNotify={openNotify} />
       <ScrollView
         contentContainerStyle={styles.pageContent}
         showsVerticalScrollIndicator={false}
       >
-        <Hero
-          onPlay={() => setScreen("match")}
-          onDetail={() => setScreen("detail")}
-        />
+        <HeroCarousel games={featuredGames} openGameDetail={openGameDetail} />
         <QuickActions onMode={setScreen} />
         <SectionTitle title="继续游戏" action="多" />
         <View style={styles.continueGrid}>
@@ -1148,7 +1364,7 @@ function SectionTitle({ title, action }) {
 function SmallGameCard({ game, onPress }) {
   return (
     <TouchableOpacity style={styles.smallGame} onPress={onPress}>
-      <Image source={game.icon} style={styles.smallGameImg} />
+      <Image source={getGameImage(game)} style={styles.smallGameImg} />
       <Text style={styles.smallGameTitle} numberOfLines={1}>
         {game.title}
       </Text>
@@ -1156,9 +1372,10 @@ function SmallGameCard({ game, onPress }) {
   );
 }
 
-function LibraryScreen({ openSearch, openGameDetail }) {
+function LibraryScreen({ openGameDetail }) {
   const tabs = ["全部", "益智", "棋类", "卡牌", "动作", "消除", "趣味"];
   const [activeTab, setActiveTab] = useState("全部");
+  const [query, setQuery] = useState("");
   const visibleGames = useMemo(
     () =>
       activeTab === "全部"
@@ -1166,14 +1383,31 @@ function LibraryScreen({ openSearch, openGameDetail }) {
         : gameLibrary.filter((game) => game.tag === activeTab),
     [activeTab],
   );
+  const filteredGames = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    if (!text) return visibleGames;
+
+    return visibleGames.filter(
+      (game) =>
+        game.title.toLowerCase().includes(text) ||
+        game.tag.toLowerCase().includes(text) ||
+        game.mode.toLowerCase().includes(text) ||
+        game.id.toLowerCase().includes(text),
+    );
+  }, [query, visibleGames]);
 
   return (
     <Background tight>
-      <View style={styles.libraryHeader}>
-        <Text style={styles.libraryTitle}>游戏库</Text>
-        <TouchableOpacity onPress={openSearch} style={styles.iconButton}>
-          <Ionicons name="search" size={20} color="#fff" />
-        </TouchableOpacity>
+      <View style={styles.librarySearchBox}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          style={styles.librarySearchInput}
+          placeholder="搜索游戏名称或类型"
+          placeholderTextColor={neon.muted}
+          returnKeyType="search"
+        />
+        <Image source={uiIcons.searchGlow} style={styles.librarySearchArt} />
       </View>
       <ScrollView
         horizontal
@@ -1200,20 +1434,33 @@ function LibraryScreen({ openSearch, openGameDetail }) {
           </TouchableOpacity>
         ))}
       </ScrollView>
-      <ScrollView
+      <FlatList
+        data={filteredGames}
+        keyExtractor={(game) => game.id}
+        numColumns={2}
         style={styles.libraryScroll}
         contentContainerStyle={styles.libraryGrid}
+        columnWrapperStyle={styles.libraryRow}
         showsVerticalScrollIndicator={false}
-      >
-        {visibleGames.map((game) => (
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews
+        ListEmptyComponent={
+          <Text style={styles.libraryEmpty}>没有找到相关游戏</Text>
+        }
+        renderItem={({ item: game }) => (
           <TouchableOpacity
-            key={game.id}
             style={styles.libraryCard}
             onPress={() => openGameDetail(game)}
+            activeOpacity={0.82}
           >
             <Image
-              source={game.cardImage ?? game.icon}
+              source={getGameImage(game)}
               style={styles.libraryImg}
+              resizeMethod="resize"
+              progressiveRenderingEnabled
+              fadeDuration={120}
             />
             <View style={styles.libraryCardBody}>
               <View style={styles.tagRow}>
@@ -1228,8 +1475,8 @@ function LibraryScreen({ openSearch, openGameDetail }) {
               </View>
             </View>
           </TouchableOpacity>
-        ))}
-      </ScrollView>
+        )}
+      />
     </Background>
   );
 }
@@ -1238,7 +1485,6 @@ function DetailScreen({ game, setScreen, onPlayGame }) {
   const currentGame = game ?? gameLibrary[0];
   const playConfig = playOptionConfig[currentGame.id];
   const difficultyConfig = difficultyOptionConfig[currentGame.id];
-  const insets = useSafeAreaInsets();
   const [selectedMode, setSelectedMode] = useState(
     playConfig?.options[0]?.[0] ?? "solo",
   );
@@ -1278,7 +1524,10 @@ function DetailScreen({ game, setScreen, onPlayGame }) {
           <GomokuBoard mini />
         ) : (
           <View style={styles.detailIconStage}>
-            <Image source={currentGame.icon} style={styles.detailGameIcon} />
+            <Image
+              source={getGameImage(currentGame)}
+              style={styles.detailGameIcon}
+            />
           </View>
         )}
         <View style={styles.detailHeroCopy}>
@@ -1338,7 +1587,10 @@ function DetailScreen({ game, setScreen, onPlayGame }) {
           </>
         ) : (
           <View style={styles.singlePlayCard}>
-            <Image source={currentGame.icon} style={styles.singlePlayIcon} />
+            <Image
+              source={getGameImage(currentGame)}
+              style={styles.singlePlayIcon}
+            />
             <View style={styles.singlePlayCopy}>
               <Text style={styles.singlePlayTitle}>单人模式</Text>
               <Text style={styles.singlePlaySub}>点击上方按钮立即进入游戏</Text>
@@ -1460,13 +1712,14 @@ function MatchScreen({ setScreen }) {
   );
 }
 
-function RoomScreen({ setScreen }) {
+function RoomScreen({ profile, setScreen }) {
+  const playerName = profile?.nickname || "玩家";
   const slots = [
-    ["Alex", "房主", art.avatar, true],
+    [playerName, "房主", getAvatarSource(profile), true],
     ["等待中...", "", null, false],
     ["等待中...", "", null, false],
-    ["Tom", "已加入", art.avatar, true],
-    ["Amy", "已加入", art.avatar, true],
+    ["对手", "已加入", art.avatar, true],
+    ["队友", "已加入", art.avatar, true],
     ["等待中...", "", null, false],
   ];
   return (
@@ -1512,18 +1765,24 @@ function RoomScreen({ setScreen }) {
         开始游戏
       </PrimaryButton>
       <View style={styles.chatBar}>
-        <Text style={styles.chatText}>Alex：大家准备好了吗?</Text>
+        <Text style={styles.chatText}>{playerName}：大家准备好了吗?</Text>
         <Ionicons name="chatbubble-ellipses-outline" size={18} color="#fff" />
       </View>
     </Background>
   );
 }
 
-function BattleScreen({ setScreen }) {
+function BattleScreen({ profile, setScreen }) {
+  const playerName = profile?.nickname || "玩家";
   return (
     <Background tight>
       <View style={styles.battleHeader}>
-        <PlayerBadge name="Alex" score="1250" color={neon.cyan} />
+        <PlayerBadge
+          name={playerName}
+          score={`${profile?.exp ?? 0}`}
+          color={neon.cyan}
+          profile={profile}
+        />
         <View style={styles.vsBlock}>
           <AssetIcon source={uiIcons.vs} size={78} style={styles.vsAsset} />
           <Text style={styles.battleTime}>09:45</Text>
@@ -1562,10 +1821,17 @@ function BattleScreen({ setScreen }) {
   );
 }
 
-function PlayerBadge({ name, score, color }) {
+function PlayerBadge({ name, score, color, profile }) {
   return (
     <View style={[styles.playerBadge, { borderColor: color }]}>
-      <Image source={art.avatar} style={styles.playerBadgeImg} />
+      {profile ? (
+        <Image
+          source={getAvatarSource(profile)}
+          style={styles.playerBadgeImg}
+        />
+      ) : (
+        <Image source={art.avatar} style={styles.playerBadgeImg} />
+      )}
       <View>
         <Text style={styles.playerBadgeName}>{name}</Text>
         <Text style={[styles.playerBadgeScore, { color }]}>{score}</Text>
@@ -1627,7 +1893,17 @@ function GomokuBoard({ mini = false }) {
   );
 }
 
-function ResultScreen({ setScreen, victory = true }) {
+function ResultScreen({ setScreen, victory = true, onProfileChange }) {
+  const rewardedRef = useRef(false);
+
+  useEffect(() => {
+    if (!victory || rewardedRef.current) return;
+    rewardedRef.current = true;
+    addGameReward({ coins: 10, exp: 10 })
+      .then((nextProfile) => onProfileChange?.(nextProfile))
+      .catch(() => {});
+  }, [onProfileChange, victory]);
+
   return (
     <Background>
       <View style={styles.resultScreen}>
@@ -1645,10 +1921,10 @@ function ResultScreen({ setScreen, victory = true }) {
         </Text>
         {victory ? (
           <>
-            <Text style={styles.xp}>+120 XP</Text>
+            <Text style={styles.xp}>+10 经验</Text>
             <View style={styles.rewardRow}>
-              <Reward icon={uiIcons.feature.coin} text="金币 +30" />
-              <Reward icon={uiIcons.feature.points} text="段位积分 +18" />
+              <Reward icon={profileArt.coin} text="金币 +10" />
+              <Reward icon={profileArt.exp} text="经验 +10" />
             </View>
           </>
         ) : (
@@ -1697,7 +1973,15 @@ function Reward({ icon, text }) {
   );
 }
 
-function RankingScreen() {
+function RankingScreen({ profile }) {
+  const profileName = profile?.nickname || "玩家";
+  const visibleRanking = ranking.map(([name, score]) => [
+    name === "玩家" ? profileName : name,
+    score,
+  ]);
+  const myRankIndex = visibleRanking.findIndex(
+    ([name]) => name === profileName,
+  );
   return (
     <Background tight>
       <View style={styles.rankTabs}>
@@ -1709,10 +1993,10 @@ function RankingScreen() {
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.rankList}>
-        {ranking.map(([name, score], i) => (
+        {visibleRanking.map(([name, score], i) => (
           <View
             key={name}
-            style={[styles.rankRow, name === "Alex" && styles.rankMe]}
+            style={[styles.rankRow, name === profileName && styles.rankMe]}
           >
             <Text style={styles.rankNo}>{i + 1}</Text>
             <Image source={art.avatar} style={styles.rankAvatar} />
@@ -1722,14 +2006,46 @@ function RankingScreen() {
         ))}
       </ScrollView>
       <View style={styles.myRank}>
-        <Text style={styles.myRankText}>我的排名：4</Text>
-        <Text style={styles.myRankScore}>1850 &gt;</Text>
+        <Text style={styles.myRankText}>我的排名：{myRankIndex + 1}</Text>
+        <Text style={styles.myRankScore}>
+          {visibleRanking[myRankIndex]?.[1] ?? 0} &gt;
+        </Text>
       </View>
     </Background>
   );
 }
 
-function ProfileScreen({ setScreen }) {
+function ProfileScreen({ profile, setScreen }) {
+  const [summary, setSummary] = useState({
+    totalGames: 0,
+    favorites: 0,
+    recent: 0,
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([getPlayCounts(), getFavorites(), getRecentGames(20)])
+      .then(([counts, favorites, recent]) => {
+        if (!mounted) return;
+        setSummary({
+          totalGames: Object.values(counts).reduce(
+            (sum, count) => sum + count,
+            0,
+          ),
+          favorites: favorites.length,
+          recent: recent.length,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [profile]);
+
+  const exp = profile?.exp ?? 0;
+  const currentLevelExp = exp % 100;
+  const expProgress = Math.max(0, Math.min(100, currentLevelExp));
+
   return (
     <Background tight>
       <ScrollView
@@ -1737,49 +2053,57 @@ function ProfileScreen({ setScreen }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.profileHead}>
-          <Image source={art.avatar} style={styles.profileAvatar} />
+          <AvatarWithFrame
+            profile={profile}
+            size={92}
+            editable
+            onEdit={() => setScreen("profileEdit")}
+          />
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>Alex</Text>
+            <View style={styles.profileNameRow}>
+              <Text style={styles.profileName}>
+                {profile?.nickname || "玩家"}
+              </Text>
+              <Image
+                source={getGenderIcon(profile?.gender)}
+                style={styles.profileGenderIcon}
+              />
+            </View>
             <View style={styles.profileMeta}>
-              <Text style={styles.vipPill}>Lv.39</Text>
-              <Text style={styles.profileTiny}>经验 5680/9000</Text>
+              <Text style={styles.vipPill}>Lv.{getPlayerLevel(exp)}</Text>
+              <View style={styles.profileExpTrack}>
+                <Gradient
+                  style={[styles.profileExpFill, { width: `${expProgress}%` }]}
+                  radius={8}
+                  colors={["#1fcfff", "#855cff"]}
+                />
+                <View style={styles.profileExpValue}>
+                  <AssetIcon source={profileArt.exp} size={18} />
+                  <Text style={styles.profileExpText}>
+                    {currentLevelExp}/100
+                  </Text>
+                </View>
+              </View>
             </View>
+            <Text style={styles.profileSignature} numberOfLines={2}>
+              {profile?.signature || "这个人还没有留下签名"}
+            </Text>
           </View>
         </View>
-        <Gradient
-          style={styles.proCard}
-          radius={16}
-          colors={["#8b5d17", "#171a2b"]}
-        >
-          <View>
-            <Text style={styles.proTitle}>PRO 会员</Text>
-            <Text style={styles.proSub}>2025.12.31 到期</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.proButton}
-            onPress={() => setScreen("pro")}
-          >
-            <Text style={styles.proButtonText}>立即续费</Text>
-          </TouchableOpacity>
-        </Gradient>
         <View style={styles.profileStats}>
-          <Stat label="总场次" value="680" />
-          <Stat label="胜率" value="68%" />
-          <Stat label="最高连胜" value="12" />
-        </View>
-        <SectionTitle title="我的成就" action="多" />
-        <View style={styles.badges}>
-          {uiIcons.achievements.map((iconSource, i) => (
-            <View key={i} style={styles.badge}>
-              <Image source={iconSource} style={styles.badgeImage} />
-            </View>
-          ))}
+          <Stat
+            icon={profileArt.coin}
+            label="金币"
+            value={profile?.coins ?? 0}
+          />
+          <Stat icon={profileArt.exp} label="经验" value={profile?.exp ?? 0} />
+          <Stat label="总场次" value={summary.totalGames} />
         </View>
         {[
-          ["排行榜", uiIcons.profile.rank, "4", () => setScreen("rank")],
-          ["收藏游戏", uiIcons.profile.favorite, "28"],
-          ["最近对局", uiIcons.profile.recent, ""],
-          ["设置", uiIcons.profile.settings, ""],
+          ["排行榜", profileArt.rank, "", () => setScreen("rank")],
+          ["收藏游戏", profileArt.favorite, String(summary.favorites)],
+          ["最近对局", profileArt.recent, String(summary.recent)],
+          ["设置", profileArt.settings, ""],
         ].map(([label, iconSource, extra, action]) => (
           <TouchableOpacity
             key={label}
@@ -1801,9 +2125,157 @@ function ProfileScreen({ setScreen }) {
   );
 }
 
-function Stat({ label, value }) {
+function ProfileEditScreen({ profile, setScreen, onProfileChange }) {
+  const [draft, setDraft] = useState(() => ({
+    nickname: profile?.nickname || "玩家",
+    avatarUri: profile?.avatarUri || null,
+    gender: profile?.gender === "女" ? "女" : "男",
+    signature: profile?.signature || "",
+  }));
+
+  useEffect(() => {
+    setDraft({
+      nickname: profile?.nickname || "玩家",
+      avatarUri: profile?.avatarUri || null,
+      gender: profile?.gender === "女" ? "女" : "男",
+      signature: profile?.signature || "",
+    });
+  }, [profile]);
+
+  const pickAvatar = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert("需要相册权限", "允许访问相册后才能选择头像。");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets?.length > 0) {
+      setDraft((current) => ({
+        ...current,
+        avatarUri: result.assets[0].uri,
+      }));
+    }
+  };
+
+  const saveProfile = async () => {
+    const nextProfile = await savePlayerProfile({
+      ...draft,
+      nickname: draft.nickname || "玩家",
+    });
+    onProfileChange?.(nextProfile);
+    setScreen("profile");
+  };
+
+  return (
+    <Background>
+      <View style={styles.editHeader}>
+        <TouchableOpacity
+          onPress={() => setScreen("profile")}
+          style={styles.detailIconButton}
+        >
+          <Ionicons name="chevron-back" size={28} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.editPageTitle}>编辑资料</Text>
+        <View style={styles.detailIconButton} />
+      </View>
+      <ScrollView
+        contentContainerStyle={styles.editContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <TouchableOpacity
+          activeOpacity={0.86}
+          onPress={pickAvatar}
+          accessibilityLabel="选择头像"
+          style={styles.editAvatarTap}
+        >
+          <AvatarWithFrame
+            profile={{ ...profile, avatarUri: draft.avatarUri }}
+            size={118}
+          />
+          <View style={styles.editAvatarBadge}>
+            <Ionicons name="image-outline" size={18} color="#fff" />
+          </View>
+        </TouchableOpacity>
+        <FieldLabel text="昵称" count={`${draft.nickname.length}/6`} />
+        <TextInput
+          value={draft.nickname}
+          onChangeText={(value) =>
+            setDraft((current) => ({ ...current, nickname: value.slice(0, 6) }))
+          }
+          maxLength={6}
+          style={styles.editTextInput}
+          placeholder="输入昵称"
+          placeholderTextColor={neon.muted}
+        />
+        <FieldLabel text="性别" />
+        <View style={styles.genderRow}>
+          {[
+            ["男", profileArt.male],
+            ["女", profileArt.female],
+          ].map(([gender, icon]) => {
+            const selected = draft.gender === gender;
+            return (
+              <TouchableOpacity
+                key={gender}
+                activeOpacity={0.82}
+                onPress={() => setDraft((current) => ({ ...current, gender }))}
+                style={[styles.genderOption, selected && styles.genderSelected]}
+              >
+                <Image source={icon} style={styles.genderIcon} />
+                <Text
+                  style={[
+                    styles.genderText,
+                    selected && styles.genderTextSelected,
+                  ]}
+                >
+                  {gender}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <FieldLabel text="个性签名" count={`${draft.signature.length}/30`} />
+        <TextInput
+          value={draft.signature}
+          onChangeText={(value) =>
+            setDraft((current) => ({
+              ...current,
+              signature: value.slice(0, 30),
+            }))
+          }
+          maxLength={30}
+          multiline
+          style={[styles.editTextInput, styles.signatureInput]}
+          placeholder="写一句自己的游戏宣言"
+          placeholderTextColor={neon.muted}
+        />
+        <PrimaryButton onPress={saveProfile} style={styles.saveProfileButton}>
+          保存资料
+        </PrimaryButton>
+      </ScrollView>
+    </Background>
+  );
+}
+
+function FieldLabel({ text, count }) {
+  return (
+    <View style={styles.fieldLabelRow}>
+      <Text style={styles.fieldLabel}>{text}</Text>
+      {count ? <Text style={styles.fieldCount}>{count}</Text> : null}
+    </View>
+  );
+}
+
+function Stat({ icon, label, value }) {
   return (
     <View style={styles.stat}>
+      {icon ? (
+        <AssetIcon source={icon} size={26} style={styles.statIcon} />
+      ) : null}
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -1907,56 +2379,6 @@ function TabBar({ tab, setScreen }) {
   );
 }
 
-function SearchModal({ visible, onClose, openGameDetail }) {
-  const [q, setQ] = useState("");
-  const filtered = useMemo(() => {
-    const text = q.trim().toLowerCase();
-    if (!text) return gameLibrary.slice(0, 8);
-    return gameLibrary.filter(
-      (game) =>
-        game.title.toLowerCase().includes(text) ||
-        game.tag.toLowerCase().includes(text) ||
-        game.id.toLowerCase().includes(text),
-    );
-  }, [q]);
-  return (
-    <Modal visible={visible} animationType="fade" transparent>
-      <View style={styles.modalOverlay}>
-        <View style={styles.searchModal}>
-          <View style={styles.searchLine}>
-            <Ionicons name="search" size={18} color={neon.muted} />
-            <TextInput
-              value={q}
-              onChangeText={setQ}
-              style={styles.searchInput}
-              placeholder="搜索游戏"
-              placeholderTextColor={neon.muted}
-              autoFocus
-            />
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={20} color="#fff" />
-            </TouchableOpacity>
-          </View>
-          {filtered.map((game) => (
-            <TouchableOpacity
-              key={game.id}
-              style={styles.searchResult}
-              onPress={() => {
-                onClose();
-                openGameDetail(game);
-              }}
-            >
-              <Image source={game.icon} style={styles.searchIcon} />
-              <Text style={styles.searchName}>{game.title}</Text>
-              <Ionicons name="chevron-forward" size={16} color={neon.muted} />
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 function NotifyModal({ visible, onClose }) {
   return (
     <Modal visible={visible} animationType="fade" transparent>
@@ -1978,15 +2400,17 @@ export default function NexplayPrototype() {
   const [entered, setEntered] = useState(false);
   const [screen, setScreen] = useState("home");
   const [selectedGame, setSelectedGame] = useState(gameLibrary[0]);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const [profile, setProfile] = useState(null);
   const appWidth = Math.min(width, 460);
 
+  const refreshProfile = useCallback(async () => {
+    const nextProfile = await getPlayerProfile();
+    setProfile(nextProfile);
+    return nextProfile;
+  }, []);
+
   const handleInternalBack = useCallback(() => {
-    if (searchOpen) {
-      setSearchOpen(false);
-      return true;
-    }
     if (noticeOpen) {
       setNoticeOpen(false);
       return true;
@@ -1998,14 +2422,11 @@ export default function NexplayPrototype() {
 
     setScreen(target);
     return true;
-  }, [entered, noticeOpen, screen, searchOpen]);
+  }, [entered, noticeOpen, screen]);
 
   const canHandleInternalBack = useCallback(
-    () =>
-      searchOpen ||
-      noticeOpen ||
-      (entered && Boolean(internalBackTargets[screen])),
-    [entered, noticeOpen, screen, searchOpen],
+    () => noticeOpen || (entered && Boolean(internalBackTargets[screen])),
+    [entered, noticeOpen, screen],
   );
 
   useEffect(() => {
@@ -2024,9 +2445,15 @@ export default function NexplayPrototype() {
     });
   }, [canHandleInternalBack, handleInternalBack, navigation]);
 
+  useEffect(() => {
+    if (entered) {
+      refreshProfile().catch(() => {});
+    }
+  }, [entered, refreshProfile]);
+
   const playGame = async (game, options = {}) => {
     if (!game?.route) return;
-    await incrementPlayCount(game.id);
+    await incrementPlayCount(game.id, game.title);
     router.push({
       pathname: game.route,
       params: {
@@ -2060,17 +2487,14 @@ export default function NexplayPrototype() {
       <View style={[styles.shell, { maxWidth: appWidth }]}>
         {screen === "home" && (
           <HomeScreen
+            profile={profile}
             setScreen={setScreen}
-            openSearch={() => setSearchOpen(true)}
             openNotify={() => setNoticeOpen(true)}
             openGameDetail={openGameDetail}
           />
         )}
         {screen === "library" && (
-          <LibraryScreen
-            openSearch={() => setSearchOpen(true)}
-            openGameDetail={openGameDetail}
-          />
+          <LibraryScreen openGameDetail={openGameDetail} />
         )}
         {screen === "detail" && (
           <DetailScreen
@@ -2080,21 +2504,35 @@ export default function NexplayPrototype() {
           />
         )}
         {screen === "match" && <MatchScreen setScreen={setScreen} />}
-        {screen === "room" && <RoomScreen setScreen={setScreen} />}
-        {screen === "battle" && <BattleScreen setScreen={setScreen} />}
-        {screen === "victory" && <ResultScreen setScreen={setScreen} victory />}
+        {screen === "room" && (
+          <RoomScreen profile={profile} setScreen={setScreen} />
+        )}
+        {screen === "battle" && (
+          <BattleScreen profile={profile} setScreen={setScreen} />
+        )}
+        {screen === "victory" && (
+          <ResultScreen
+            setScreen={setScreen}
+            victory
+            onProfileChange={setProfile}
+          />
+        )}
         {screen === "defeat" && (
           <ResultScreen setScreen={setScreen} victory={false} />
         )}
-        {screen === "rank" && <RankingScreen />}
-        {screen === "profile" && <ProfileScreen setScreen={setScreen} />}
+        {screen === "rank" && <RankingScreen profile={profile} />}
+        {screen === "profile" && (
+          <ProfileScreen profile={profile} setScreen={setScreen} />
+        )}
+        {screen === "profileEdit" && (
+          <ProfileEditScreen
+            profile={profile}
+            setScreen={setScreen}
+            onProfileChange={setProfile}
+          />
+        )}
         {screen === "pro" && <ProScreen setScreen={setScreen} />}
         {showTab && <TabBar tab={activeTab} setScreen={setScreen} />}
-        <SearchModal
-          visible={searchOpen}
-          onClose={() => setSearchOpen(false)}
-          openGameDetail={openGameDetail}
-        />
         <NotifyModal
           visible={noticeOpen}
           onClose={() => setNoticeOpen(false)}
@@ -2235,6 +2673,29 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     gap: 10,
   },
+  avatarFrameWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileAvatarImage: {
+    backgroundColor: "#121a34",
+  },
+  avatarFrameImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+    resizeMode: "contain",
+  },
+  avatarEditButton: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: neon.blue,
+    borderWidth: 2,
+    borderColor: "#091024",
+  },
   avatarFrame: {
     width: 48,
     height: 48,
@@ -2282,6 +2743,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
   },
+  walletAsset: {
+    borderRadius: 0,
+  },
   walletText: {
     color: "#fff",
     fontSize: 12,
@@ -2300,48 +2764,76 @@ const styles = StyleSheet.create({
   },
   hero: {
     height: 180,
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: "#0b1026",
     borderWidth: 1,
     borderColor: "#293a6a",
   },
-  heroBg: {
+  heroScroller: {
     flex: 1,
+  },
+  heroSlide: {
+    height: "100%",
+  },
+  heroBg: {
+    width: "100%",
+    height: "100%",
     overflow: "hidden",
     borderRadius: 18,
   },
   heroImage: {
-    opacity: 0.92,
+    resizeMode: "cover",
   },
   heroShade: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(5, 8, 23, 0.32)",
+    backgroundColor: "transparent",
   },
   heroText: {
     position: "absolute",
     left: 18,
     bottom: 18,
     zIndex: 2,
+    maxWidth: "68%",
   },
   heroTitle: {
     color: "#fff",
     fontSize: 27,
     fontWeight: "900",
   },
-  heroSub: {
-    color: "#d5dbff",
-    fontSize: 13,
-    marginTop: 5,
-    marginBottom: 12,
+  heroTypeRow: {
+    flexDirection: "row",
+    gap: 7,
+    marginTop: 8,
+    flexWrap: "wrap",
   },
-  heroButton: {
-    alignSelf: "flex-start",
+  heroType: {
+    color: "#dce5ff",
+    fontSize: 12,
+    fontWeight: "800",
+    backgroundColor: "rgba(91, 123, 255, 0.28)",
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    overflow: "hidden",
   },
-  ship: {
+  heroDots: {
     position: "absolute",
-    right: 8,
-    bottom: 14,
-    width: 132,
-    height: 132,
-    resizeMode: "contain",
+    right: 16,
+    bottom: 24,
+    flexDirection: "row",
+    gap: 5,
+    zIndex: 3,
+  },
+  heroDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255,255,255,0.38)",
+  },
+  heroDotOn: {
+    width: 17,
+    backgroundColor: "#fff",
   },
   quickRow: {
     flexDirection: "row",
@@ -2455,15 +2947,31 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 8,
   },
-  libraryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  librarySearchBox: {
+    width: "100%",
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(14, 20, 42, 0.96)",
+    overflow: "hidden",
+    justifyContent: "center",
   },
-  libraryTitle: {
+  librarySearchInput: {
+    height: "100%",
+    paddingLeft: 15,
+    paddingRight: 58,
     color: "#fff",
-    fontSize: 19,
-    fontWeight: "900",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  librarySearchArt: {
+    position: "absolute",
+    right: 4,
+    width: 44,
+    height: 44,
+    resizeMode: "contain",
+    pointerEvents: "none",
   },
   categoryTabs: {
     gap: 8,
@@ -2495,11 +3003,19 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   libraryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
     paddingBottom: 10,
     paddingHorizontal: 16,
+  },
+  libraryRow: {
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  libraryEmpty: {
+    color: neon.muted,
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 36,
   },
   libraryCard: {
     width: "48%",
@@ -3223,10 +3739,20 @@ const styles = StyleSheet.create({
   profileInfo: {
     flex: 1,
   },
+  profileNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   profileName: {
     color: "#fff",
     fontSize: 22,
     fontWeight: "900",
+  },
+  profileGenderIcon: {
+    width: 24,
+    height: 24,
+    resizeMode: "contain",
   },
   profileMeta: {
     flexDirection: "row",
@@ -3246,6 +3772,40 @@ const styles = StyleSheet.create({
   profileTiny: {
     color: neon.muted,
     fontSize: 11,
+  },
+  profileExpTrack: {
+    flex: 1,
+    height: 22,
+    borderRadius: 11,
+    overflow: "hidden",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(127, 149, 255, 0.38)",
+  },
+  profileExpFill: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    minWidth: 24,
+  },
+  profileExpValue: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  profileExpText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  profileSignature: {
+    color: "#cdd6ff",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 8,
   },
   proCard: {
     height: 82,
@@ -3284,6 +3844,9 @@ const styles = StyleSheet.create({
   stat: {
     flex: 1,
     alignItems: "center",
+  },
+  statIcon: {
+    marginBottom: 3,
   },
   statValue: {
     color: "#fff",
@@ -3337,6 +3900,109 @@ const styles = StyleSheet.create({
   },
   profileAssetIcon: {
     borderRadius: 9,
+  },
+  editHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 8,
+  },
+  editPageTitle: {
+    color: "#fff",
+    fontSize: 19,
+    fontWeight: "900",
+  },
+  editContent: {
+    paddingTop: 22,
+    paddingBottom: 32,
+  },
+  editAvatarTap: {
+    width: 128,
+    height: 128,
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 24,
+  },
+  editAvatarBadge: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: neon.blue,
+    borderWidth: 2,
+    borderColor: "#091024",
+  },
+  fieldLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  fieldLabel: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 14,
+  },
+  fieldCount: {
+    color: neon.muted,
+    fontSize: 12,
+  },
+  editTextInput: {
+    minHeight: 50,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    color: "#fff",
+    fontSize: 15,
+    paddingHorizontal: 14,
+  },
+  signatureInput: {
+    height: 96,
+    paddingTop: 13,
+    textAlignVertical: "top",
+  },
+  genderRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  genderOption: {
+    flex: 1,
+    minHeight: 82,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  genderSelected: {
+    borderColor: neon.cyan,
+    backgroundColor: "rgba(36, 216, 255, 0.12)",
+  },
+  genderIcon: {
+    width: 42,
+    height: 42,
+    resizeMode: "contain",
+  },
+  genderText: {
+    color: neon.muted,
+    fontWeight: "800",
+    fontSize: 12,
+  },
+  genderTextSelected: {
+    color: "#fff",
+  },
+  saveProfileButton: {
+    width: "100%",
+    marginTop: 28,
   },
   proScreen: {
     flex: 1,

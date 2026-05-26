@@ -152,7 +152,10 @@ export default function Game() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [difficulty, setDifficulty] = useState(null);
+  const initialDifficulty = DIFFICULTY[requestedDifficulty]
+    ? requestedDifficulty
+    : "easy";
+  const [difficulty, setDifficulty] = useState(initialDifficulty);
   const [maze, setMaze] = useState(null);
   const [playerPos, setPlayerPos] = useState([0, 0]);
   const [time, setTime] = useState(0);
@@ -192,15 +195,15 @@ export default function Game() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !requestedDifficulty ||
-      !DIFFICULTY[requestedDifficulty]
+      !initialDifficulty ||
+      !DIFFICULTY[initialDifficulty]
     ) {
       return;
     }
     launchHandledRef.current = true;
-    setDifficulty(requestedDifficulty);
-    initGame(requestedDifficulty);
-  }, [requestedDifficulty, initGame]);
+    setDifficulty(initialDifficulty);
+    initGame(initialDifficulty);
+  }, [initialDifficulty, initGame]);
 
   useEffect(() => {
     return () => {
@@ -283,9 +286,9 @@ export default function Game() {
   };
 
   const goBack = () => {
-    setDifficulty(null);
     setMaze(null);
     if (timerRef.current) clearInterval(timerRef.current);
+    router.back();
   };
 
   // ── Difficulty Selection ───────────────────────────────────
@@ -556,7 +559,7 @@ export default function Game() {
               <Text style={st.overlayBtnText}>再来一局</Text>
             </TouchableOpacity>
             <TouchableOpacity style={st.overlayBackBtn} onPress={goBack}>
-              <Text style={st.overlayBackText}>选择难度</Text>
+              <Text style={st.overlayBackText}>返回列表</Text>
             </TouchableOpacity>
           </View>
         </View>

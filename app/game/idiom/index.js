@@ -304,7 +304,7 @@ export default function IdiomChain() {
   const initialMode =
     requestedMode === MODE.SOLO || requestedMode === MODE.AI
       ? requestedMode
-      : MODE.SELECT;
+      : MODE.SOLO;
   const initialDifficulty = DIFFICULTIES.some(
     (item) => item.key === requestedDifficulty,
   )
@@ -455,7 +455,7 @@ export default function IdiomChain() {
 
   const cancelMatch = useCallback(() => {
     leaveGame();
-    setGameMode(MODE.SELECT);
+    router.back();
   }, [leaveGame]);
 
   const handleBack = () => {
@@ -479,7 +479,7 @@ export default function IdiomChain() {
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); setGameMode(MODE.SELECT); } },
+        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
       ]);
     }
   }, [opponentLeft, leaveGame]);

@@ -80,8 +80,10 @@ export default function WhackAMoleGame() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [screen, setScreen] = useState("select");
-  const [difficulty, setDifficulty] = useState("medium");
+  const [screen, setScreen] = useState("game");
+  const [difficulty, setDifficulty] = useState(
+    DIFFICULTY[requestedDifficulty] ? requestedDifficulty : "easy",
+  );
   const [gameMode, setGameMode] = useState("countdown");
   const [moles, setMoles] = useState(Array(9).fill(false));
   const [score, setScore] = useState(0);
@@ -285,13 +287,12 @@ export default function WhackAMoleGame() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !requestedDifficulty ||
-      !DIFFICULTY[requestedDifficulty]
+      !DIFFICULTY[requestedDifficulty || "easy"]
     ) {
       return;
     }
     launchHandledRef.current = true;
-    startGame(requestedDifficulty, gameModeRef.current);
+    startGame(requestedDifficulty || "easy", gameModeRef.current);
   }, [requestedDifficulty, startGame]);
 
   const whack = useCallback(
@@ -537,8 +538,7 @@ export default function WhackAMoleGame() {
           style={styles.backBtn}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            if (screen === "menu") setScreen("select");
-            else router.back();
+            router.back();
           }}
         >
           <Text style={styles.backText}>← 返回</Text>

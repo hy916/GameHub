@@ -4,40 +4,57 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
-  Modal,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  Alert,
 } from "react-native";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
 import { getAIMove } from "./gomoku-ai";
 
 const BOARD_SIZE = 15;
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
 const BOARD_WIDTH = width;
-const TOP_AREA = 80;
-const BOTTOM_AREA = 60;
-const CELL_SIZE = Math.min(
-  Math.floor(BOARD_WIDTH / (BOARD_SIZE + 1)),
-  Math.floor((height - TOP_AREA - BOTTOM_AREA) / (BOARD_SIZE + 1)),
-);
-const PIECE_SIZE = CELL_SIZE * 0.88;
-const TOUCH_SIZE = CELL_SIZE * 0.75;
-const BOARD_PX = CELL_SIZE * (BOARD_SIZE + 1);
+const BOARD_PX = BOARD_WIDTH;
+const GRID_LEFT = BOARD_PX * 0.09;
+const GRID_RIGHT = BOARD_PX * 0.91;
+const GRID_TOP = BOARD_PX * 0.095;
+const GRID_BOTTOM = BOARD_PX * 0.88;
+const GRID_GAP_X = (GRID_RIGHT - GRID_LEFT) / (BOARD_SIZE - 1);
+const GRID_GAP_Y = (GRID_BOTTOM - GRID_TOP) / (BOARD_SIZE - 1);
+const GRID_GAP = Math.min(GRID_GAP_X, GRID_GAP_Y);
+const PIECE_SIZE = GRID_GAP * 0.9;
+const PIECE_GLOW_SIZE = PIECE_SIZE * 1.55;
+const PIECE_HIGHLIGHT_SIZE = PIECE_SIZE * 0.28;
+const TOUCH_SIZE = GRID_GAP * 1.2;
 
 const SOUND_PLACE = require("../../../assets/audio/yinxiao.mp3");
 const SOUND_KUAIDIAN = require("../../../assets/audio/kuaidian.mp3");
 const SOUND_NIHAO = require("../../../assets/audio/nihao.mp3");
+const GAME_ICON = require("../../../assets/images/icon.png");
+const VS_ICON = require("../../../assets/images/nexplay/ui-icons/vs-ring.png");
+const FRAME_IMAGE = require("../../../assets/images/gomoku/neon-frame.png");
+
+const COLUMN_LABELS = "ABCDEFGHIJKLMNO".split("");
+const STAR_POINTS = [
+  [3, 3],
+  [3, 11],
+  [7, 7],
+  [11, 3],
+  [11, 11],
+];
 
 const PHRASES = [
   { label: "快点", audio: SOUND_KUAIDIAN, key: "kuaidian" },
@@ -133,77 +150,212 @@ function findWinLine(board, row, col, player) {
 
 function Piece({ row, col, color, isNew }) {
   const scale = useSharedValue(isNew ? 0 : 1);
+  const opacity = useSharedValue(isNew ? 0 : 1);
+  const lift = useSharedValue(isNew ? -GRID_GAP * 0.65 : 0);
 
-  if (isNew) {
-    scale.value = withSpring(1, { damping: 12, stiffness: 150 });
-  }
+  useEffect(() => {
+    if (!isNew) return;
+
+    scale.value = withSpring(1, { damping: 11, stiffness: 180 });
+    opacity.value = withTiming(1, {
+      duration: 140,
+      easing: Easing.out(Easing.quad),
+    });
+    lift.value = withSpring(0, { damping: 10, stiffness: 160 });
+  }, [isNew, lift, opacity, scale]);
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+    transform: [{ translateY: lift.value }, { scale: scale.value }],
   }));
+  const isBlack = color === BLACK;
 
   return (
     <Animated.View
       style={[
         styles.piece,
         {
-          left: (col + 1) * CELL_SIZE - PIECE_SIZE / 2,
-          top: (row + 1) * CELL_SIZE - PIECE_SIZE / 2,
-          backgroundColor: color === BLACK ? "#333" : "#fff",
-          borderColor: color === BLACK ? "#111" : "#ddd",
+          left: GRID_LEFT + col * GRID_GAP_X - PIECE_SIZE / 2,
+          top: GRID_TOP + row * GRID_GAP_Y - PIECE_SIZE / 2,
         },
         animStyle,
       ]}
-    />
+    >
+      <View
+        style={[
+          styles.pieceGlow,
+          {
+            backgroundColor: isBlack
+              ? "rgba(67, 174, 255, 0.28)"
+              : "rgba(205, 125, 255, 0.36)",
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.pieceCore,
+          isBlack ? styles.blackPiece : styles.whitePiece,
+        ]}
+      >
+        <View
+          style={[
+            styles.pieceShade,
+            isBlack ? styles.blackPieceShade : styles.whitePieceShade,
+          ]}
+        />
+        <View
+          style={[
+            styles.pieceHighlight,
+            isBlack ? styles.blackPieceHighlight : styles.whitePieceHighlight,
+          ]}
+        />
+        <View
+          style={[
+            styles.pieceRim,
+            {
+              borderColor: isBlack
+                ? "rgba(98, 206, 255, 0.72)"
+                : "rgba(255, 255, 255, 0.86)",
+            },
+          ]}
+        />
+      </View>
+    </Animated.View>
   );
 }
 
-function Board({
-  board,
-  winLine,
-  lastMove,
-  myColor,
-  myTurn,
-  canPlace,
-  onCellPress,
-}) {
+function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
   return (
     <View style={styles.board}>
-      {/* 网格线 */}
-      {Array.from({ length: BOARD_SIZE }, (_, i) => (
-        <View
-          key={`h-${i}`}
+      <View style={styles.boardWash} />
+      <Image source={FRAME_IMAGE} style={styles.boardFrameImage} />
+
+      {COLUMN_LABELS.map((label, index) => (
+        <Text
+          key={`top-label-${label}`}
           style={[
-            styles.gridLineH,
-            { top: (i + 1) * CELL_SIZE, width: BOARD_PX - CELL_SIZE * 2 },
+            styles.coordLabel,
+            styles.colLabel,
+            {
+              left: GRID_LEFT + index * GRID_GAP_X - GRID_GAP_X / 2,
+              top: GRID_TOP - GRID_GAP_Y * 1.08,
+              width: GRID_GAP_X,
+            },
           ]}
-        />
+        >
+          {label}
+        </Text>
       ))}
-      {Array.from({ length: BOARD_SIZE }, (_, i) => (
-        <View
-          key={`v-${i}`}
+      {COLUMN_LABELS.map((label, index) => (
+        <Text
+          key={`bottom-label-${label}`}
           style={[
-            styles.gridLineV,
-            { left: (i + 1) * CELL_SIZE, height: BOARD_PX - CELL_SIZE * 2 },
+            styles.coordLabel,
+            styles.colLabel,
+            {
+              left: GRID_LEFT + index * GRID_GAP_X - GRID_GAP_X / 2,
+              top: GRID_BOTTOM + GRID_GAP_Y * 0.42,
+              width: GRID_GAP_X,
+            },
           ]}
-        />
+        >
+          {label}
+        </Text>
+      ))}
+      {Array.from({ length: BOARD_SIZE }, (_, index) => (
+        <Text
+          key={`left-label-${index}`}
+          style={[
+            styles.coordLabel,
+            styles.rowLabel,
+            {
+              left: GRID_LEFT - GRID_GAP_X * 1.18,
+              top: GRID_TOP + index * GRID_GAP_Y - GRID_GAP_Y / 2,
+              height: GRID_GAP_Y,
+            },
+          ]}
+        >
+          {index + 1}
+        </Text>
+      ))}
+      {Array.from({ length: BOARD_SIZE }, (_, index) => (
+        <Text
+          key={`right-label-${index}`}
+          style={[
+            styles.coordLabel,
+            styles.rowLabel,
+            {
+              left: GRID_RIGHT + GRID_GAP_X * 0.54,
+              top: GRID_TOP + index * GRID_GAP_Y - GRID_GAP_Y / 2,
+              height: GRID_GAP_Y,
+            },
+          ]}
+        >
+          {index + 1}
+        </Text>
       ))}
 
-      {/* 星位点 */}
-      {[3, 7, 11].map((r) =>
-        [3, 7, 11].map((c) => (
+      {Array.from({ length: BOARD_SIZE }, (_, index) => (
+        <View key={`h-glow-${index}`}>
           <View
-            key={`star-${r}-${c}`}
             style={[
-              styles.starPoint,
+              styles.gridLineGlowH,
               {
-                left: (c + 1) * CELL_SIZE - 3,
-                top: (r + 1) * CELL_SIZE - 3,
+                left: GRID_LEFT,
+                top: GRID_TOP + index * GRID_GAP_Y - 1,
+                width: GRID_RIGHT - GRID_LEFT,
               },
             ]}
           />
-        )),
-      )}
+          <View
+            style={[
+              styles.gridLineH,
+              {
+                left: GRID_LEFT,
+                top: GRID_TOP + index * GRID_GAP_Y,
+                width: GRID_RIGHT - GRID_LEFT,
+              },
+            ]}
+          />
+        </View>
+      ))}
+      {Array.from({ length: BOARD_SIZE }, (_, index) => (
+        <View key={`v-glow-${index}`}>
+          <View
+            style={[
+              styles.gridLineGlowV,
+              {
+                left: GRID_LEFT + index * GRID_GAP_X - 1,
+                top: GRID_TOP,
+                height: GRID_BOTTOM - GRID_TOP,
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.gridLineV,
+              {
+                left: GRID_LEFT + index * GRID_GAP_X,
+                top: GRID_TOP,
+                height: GRID_BOTTOM - GRID_TOP,
+              },
+            ]}
+          />
+        </View>
+      ))}
+
+      {STAR_POINTS.map(([r, c]) => (
+        <View
+          key={`star-${r}-${c}`}
+          style={[
+            styles.starPoint,
+            {
+              left: GRID_LEFT + c * GRID_GAP_X - 6,
+              top: GRID_TOP + r * GRID_GAP_Y - 6,
+            },
+          ]}
+        />
+      ))}
 
       {/* 可点击格子 */}
       {Array.from({ length: BOARD_SIZE }, (_, r) =>
@@ -213,12 +365,14 @@ function Board({
             style={[
               styles.cell,
               {
-                left: (c + 1) * CELL_SIZE - TOUCH_SIZE / 2,
-                top: (r + 1) * CELL_SIZE - TOUCH_SIZE / 2,
+                left: GRID_LEFT + c * GRID_GAP_X - TOUCH_SIZE / 2,
+                top: GRID_TOP + r * GRID_GAP_Y - TOUCH_SIZE / 2,
               },
             ]}
-            onPress={() => canPlace && onCellPress(r, c)}
-            activeOpacity={0.6}
+            onPress={() =>
+              canPlace && board[r][c] === EMPTY && onCellPress(r, c)
+            }
+            activeOpacity={0.5}
           />
         )),
       )}
@@ -246,12 +400,36 @@ function Board({
             style={[
               styles.winDot,
               {
-                left: (c + 1) * CELL_SIZE - 4,
-                top: (r + 1) * CELL_SIZE - 4,
+                left: GRID_LEFT + c * GRID_GAP_X - 4,
+                top: GRID_TOP + r * GRID_GAP_Y - 4,
               },
             ]}
           />
         ))}
+    </View>
+  );
+}
+
+function PlayerCard({ name, score, side, active }) {
+  return (
+    <View
+      style={[
+        styles.playerCard,
+        side === "left" ? styles.playerCardLeft : styles.playerCardRight,
+        active && styles.playerCardActive,
+      ]}
+    >
+      <Image source={GAME_ICON} style={styles.playerAvatar} />
+      <View style={styles.playerCopy}>
+        <Text style={styles.playerName} numberOfLines={1}>
+          {name}
+        </Text>
+        <Text
+          style={[styles.playerScore, side === "right" && styles.rivalScore]}
+        >
+          {score}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -367,7 +545,6 @@ export default function GomokuGame() {
   const [winLine, setWinLine] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const [moveCount, setMoveCount] = useState(0);
-  const [showHelp, setShowHelp] = useState(false);
 
   const {
     status: onlineStatus,
@@ -634,9 +811,16 @@ export default function GomokuGame() {
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
-      Alert.alert('退出对战', '确定要退出当前对局吗？', [
-        { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      Alert.alert("退出对战", "确定要退出当前对局吗？", [
+        { text: "取消", style: "cancel" },
+        {
+          text: "确定退出",
+          style: "destructive",
+          onPress: () => {
+            leaveGame();
+            router.back();
+          },
+        },
       ]);
       return;
     }
@@ -646,13 +830,47 @@ export default function GomokuGame() {
   // 联机中对手离开
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
+      Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
+        {
+          text: "确定",
+          onPress: () => {
+            leaveGame();
+            router.back();
+          },
+        },
       ]);
     }
   }, [opponentLeft, leaveGame]);
 
   const colorLabel = (c) => (c === BLACK ? "黑棋" : "白棋");
+  const lastMoveColor = lastMove ? board[lastMove.row][lastMove.col] : null;
+  const lastMoveText = lastMove
+    ? `${colorLabel(lastMoveColor)} 落子：${COLUMN_LABELS[lastMove.col]}${lastMove.row + 1}`
+    : "点击棋盘交点直接落子";
+  const statusText = winner
+    ? winner === "draw"
+      ? "平局"
+      : `${colorLabel(winner)}获胜`
+    : gameMode === MODE.ONLINE
+      ? isMyOnlineTurn
+        ? "轮到你"
+        : "等待对手"
+      : `当前：${colorLabel(currentPlayer)}${gameMode === MODE.AI && currentPlayer === WHITE ? " AI 思考中" : ""}`;
+  const opponentName =
+    gameMode === MODE.AI ? "AI" : gameMode === MODE.ONLINE ? "对手" : "玩家2";
+  const opponentScore = gameMode === MODE.AI ? "980" : "0";
+  const playerScore = moveCount.toString();
+
+  const resign = useCallback(() => {
+    if (winnerRef.current) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (gameModeRef.current === MODE.ONLINE) {
+      leaveGame();
+      router.back();
+      return;
+    }
+    setWinner(currentPlayerRef.current === BLACK ? WHITE : BLACK);
+  }, [leaveGame]);
 
   // ==== 渲染 ====
 
@@ -700,98 +918,23 @@ export default function GomokuGame() {
   // 游戏进行中
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>五子棋</Text>
-        <View style={styles.topActions}>
-          {canUndo && (
-            <TouchableOpacity style={styles.undoBtn} onPress={undo}>
-              <Text style={styles.undoText}>↩ 悔棋</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={styles.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.restartBtn,
-              gameMode === MODE.ONLINE &&
-                opponentRestart && { backgroundColor: "#4CAF50" },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              if (gameMode === MODE.ONLINE) {
-                handleOnlineRestart();
-              } else {
-                restartGame();
-              }
-            }}
-          >
-            <Text style={styles.restartText}>
-              {gameMode === MODE.ONLINE
-                ? opponentRestart
-                  ? "✓"
-                  : restartSent
-                    ? "⏳"
-                    : "↻"
-                : "↻"}
-            </Text>
-          </TouchableOpacity>
+      <View style={styles.matchHeader}>
+        <PlayerCard
+          name="玩家"
+          score={playerScore}
+          side="left"
+          active={!winner && currentPlayer === BLACK}
+        />
+        <View style={styles.vsStack}>
+          <Image source={VS_ICON} style={styles.vsImage} />
+          <Text style={styles.matchClock}>09:45</Text>
         </View>
-      </View>
-
-      <View style={styles.statusBar}>
-        {winner ? (
-          <View style={styles.turnRow}>
-            <Text style={styles.statusText}>
-              {winner === "draw" ? "平局！" : `${colorLabel(winner)} 获胜！`}
-            </Text>
-          </View>
-        ) : gameMode === MODE.ONLINE ? (
-          <View style={styles.turnRow}>
-            <View
-              style={[
-                styles.turnDot,
-                {
-                  backgroundColor: currentPlayer === BLACK ? "#333" : "#fff",
-                  borderWidth: 1,
-                  borderColor: "#ddd",
-                },
-              ]}
-            />
-            <Text style={styles.turnText}>
-              {isMyOnlineTurn ? "轮到你" : "等待对手落子"}
-              （你执{myColor === "black" ? "黑棋" : "白棋"}）
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.turnRow}>
-            <View
-              style={[
-                styles.turnDot,
-                {
-                  backgroundColor: currentPlayer === BLACK ? "#333" : "#fff",
-                  borderWidth: 1,
-                  borderColor: "#ddd",
-                },
-              ]}
-            />
-            <Text style={styles.turnText}>
-              当前：{colorLabel(currentPlayer)}
-              {gameMode === MODE.AI && currentPlayer === WHITE
-                ? "（AI 思考中...）"
-                : ""}
-            </Text>
-          </View>
-        )}
+        <PlayerCard
+          name={opponentName}
+          score={opponentScore}
+          side="right"
+          active={!winner && currentPlayer === WHITE}
+        />
       </View>
 
       <View style={styles.boardWrap}>
@@ -804,23 +947,42 @@ export default function GomokuGame() {
         />
       </View>
 
-      {gameMode === MODE.ONLINE && (
-        <View style={styles.phraseRow}>
-          {PHRASES.map((p) => (
-            <TouchableOpacity
-              key={p.key}
-              style={styles.phraseBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                ctxSendPhrase(p.key);
-                playPhrase(p.key);
-              }}
-            >
-              <Text style={styles.phraseText}>{p.label}</Text>
-            </TouchableOpacity>
-          ))}
+      <View style={styles.bottomPanel}>
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[styles.actionButton, !canUndo && styles.actionDisabled]}
+            onPress={undo}
+            disabled={!canUndo}
+          >
+            <Text style={styles.actionText}>悔棋</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionButton} onPress={() => {}}>
+            <Text style={styles.actionText}>提示</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              if (gameMode === MODE.ONLINE) {
+                ctxSendPhrase(PHRASES[1].key);
+              }
+              playPhrase(PHRASES[1].key);
+            }}
+          >
+            <Text style={styles.actionText}>表情</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.resignButton]}
+            onPress={resign}
+          >
+            <Text style={[styles.actionText, styles.resignText]}>投降</Text>
+          </TouchableOpacity>
         </View>
-      )}
+        <View style={styles.moveLog}>
+          <Text style={styles.moveLogText}>{lastMoveText}</Text>
+          <Text style={styles.statusHint}>{statusText}</Text>
+        </View>
+      </View>
 
       {winner && (
         <Overlay
@@ -848,35 +1010,12 @@ export default function GomokuGame() {
           onBack={handleBack}
         />
       )}
-
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                15×15棋盘，黑白双方轮流落子。先在横、竖、斜任一方向连成5子者获胜。
-                {"\n\n"}
-                本地双人：两位玩家同机对弈，支持悔棋。{"\n"}
-                人机对战：玩家执黑先行，AI自动应棋，不可悔棋。{"\n"}
-                联机对战：输入服务器地址，匹配对手后实时对战。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={styles.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
+  container: { flex: 1, backgroundColor: "#050611" },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -885,8 +1024,8 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
+  backText: { fontSize: 16, color: "#39e7ff", fontWeight: "600" },
+  title: { fontSize: 20, fontWeight: "bold", color: "#fff" },
   topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   undoBtn: {
     paddingHorizontal: 12,
@@ -904,11 +1043,79 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
-  statusBar: { alignItems: "center", paddingVertical: 10 },
-  statusText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
-  turnRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  turnDot: { width: 20, height: 20, borderRadius: 10 },
-  turnText: { fontSize: 16, fontWeight: "600", color: "#555" },
+  matchHeader: {
+    height: 132,
+    paddingTop: 16,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  playerCard: {
+    width: "34%",
+    minWidth: 120,
+    height: 88,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    gap: 10,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 12,
+  },
+  playerCardLeft: {
+    borderColor: "#24ecff",
+    shadowColor: "#24ecff",
+  },
+  playerCardRight: {
+    borderColor: "#ff4f82",
+    shadowColor: "#ff4f82",
+  },
+  playerCardActive: {
+    backgroundColor: "rgba(29, 35, 72, 0.98)",
+  },
+  playerAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  playerCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  playerName: {
+    color: "#fff",
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  playerScore: {
+    color: "#1ee7ff",
+    fontSize: 16,
+    fontWeight: "900",
+    marginTop: 5,
+  },
+  rivalScore: {
+    color: "#ff4f82",
+  },
+  vsStack: {
+    width: "25%",
+    alignItems: "center",
+    marginTop: -2,
+  },
+  vsImage: {
+    width: 108,
+    height: 78,
+    resizeMode: "contain",
+  },
+  matchClock: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "500",
+    marginTop: -8,
+  },
 
   // 模式选择
   modeContainer: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
@@ -1023,67 +1230,247 @@ const styles = StyleSheet.create({
   scrollH: { alignItems: "center", justifyContent: "center" },
   scrollV: { alignItems: "center", justifyContent: "center" },
   boardWrap: {
-    padding: CELL_SIZE,
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 0,
     alignItems: "center",
     justifyContent: "center",
   },
-  phraseRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 10,
-    paddingVertical: 8,
+  bottomPanel: {
     paddingHorizontal: 16,
+    paddingBottom: 18,
+    gap: 14,
   },
-  phraseBtn: {
-    backgroundColor: "#e8e0cc",
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
+  actionRow: {
+    flexDirection: "row",
+    gap: 14,
+  },
+  actionButton: {
+    flex: 1,
+    height: 76,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: "rgba(139, 154, 190, 0.86)",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionDisabled: {
+    opacity: 0.45,
+  },
+  actionText: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "900",
+  },
+  resignButton: {
+    borderColor: "rgba(255, 82, 108, 0.82)",
+  },
+  resignText: {
+    color: "#ff647a",
+  },
+  moveLog: {
+    minHeight: 66,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#d5cda8",
+    borderColor: "rgba(74, 91, 152, 0.86)",
+    backgroundColor: "rgba(13, 18, 43, 0.94)",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    justifyContent: "center",
   },
-  phraseText: { fontSize: 15, fontWeight: "600", color: "#555" },
+  moveLogText: {
+    color: "#d7def6",
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  statusHint: {
+    color: "#22e7ff",
+    fontSize: 16,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 8,
+  },
   board: {
     width: BOARD_PX,
     height: BOARD_PX,
-    backgroundColor: "#deb472",
-    borderRadius: 8,
+    backgroundColor: "#070214",
+    borderRadius: 0,
+    overflow: "hidden",
   },
+  // 棋盘底色：承托发光线和透明边框图。
+  boardWash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(30, 9, 68, 0.55)",
+  },
+  // 棋盘边框：透明 PNG，只负责四周赛博发光装饰。
+  boardFrameImage: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: BOARD_PX,
+    height: BOARD_PX,
+    resizeMode: "stretch",
+  },
+  // 棋盘坐标：顶部/底部 A-O，左右 1-15。
+  coordLabel: {
+    position: "absolute",
+    color: "#f4ddff",
+    fontWeight: "800",
+    fontSize: Math.max(11, GRID_GAP * 0.5),
+    textShadowColor: "#8b35ff",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
+  },
+  colLabel: {
+    textAlign: "center",
+  },
+  rowLabel: {
+    width: GRID_GAP_X * 0.9,
+    textAlign: "center",
+    textAlignVertical: "center",
+  },
+  // 网格线光晕：比实际线条略粗，用来制造霓虹扩散感。
+  gridLineGlowH: {
+    position: "absolute",
+    height: 2,
+    backgroundColor: "rgba(162, 85, 255, 0.16)",
+    shadowColor: "#a855ff",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.85,
+    shadowRadius: 3,
+  },
+  // 网格线主体：保持细线，避免棋盘过亮。
   gridLineH: {
     position: "absolute",
-    left: CELL_SIZE,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: "rgba(0,0,0,0.3)",
+    backgroundColor: "rgba(230, 218, 255, 0.74)",
+    shadowColor: "#b451ff",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 2,
   },
+  gridLineGlowV: {
+    position: "absolute",
+    width: 2,
+    backgroundColor: "rgba(162, 85, 255, 0.16)",
+    shadowColor: "#a855ff",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.85,
+    shadowRadius: 3,
+  },
+  // 网格线主体：纵线。
   gridLineV: {
     position: "absolute",
-    top: CELL_SIZE,
     width: StyleSheet.hairlineWidth,
-    backgroundColor: "rgba(0,0,0,0.3)",
+    backgroundColor: "rgba(230, 218, 255, 0.74)",
+    shadowColor: "#b451ff",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 2,
   },
+  // 星位点：只保留五子棋关键定位点，不显示每个交点小点。
   starPoint: {
     position: "absolute",
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#080415",
+    borderWidth: 1.5,
+    borderColor: "#f6e6ff",
+    shadowColor: "#b451ff",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
   },
+  // 点击热区：透明触摸层，覆盖每个交点用于单击落子。
   cell: {
     position: "absolute",
     width: TOUCH_SIZE,
     height: TOUCH_SIZE,
   },
+  // 棋子外层：负责定位、尺寸和落子动画容器。
   piece: {
     position: "absolute",
     width: PIECE_SIZE,
     height: PIECE_SIZE,
     borderRadius: PIECE_SIZE / 2,
-    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 5,
+  },
+  // 棋子光晕：独立于棋子主体，营造悬浮发光效果。
+  pieceGlow: {
+    position: "absolute",
+    width: PIECE_GLOW_SIZE,
+    height: PIECE_GLOW_SIZE,
+    borderRadius: PIECE_GLOW_SIZE / 2,
+    shadowColor: "#9b5cff",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  // 棋子主体：圆形 3D 基底，承载阴影、反光和描边。
+  pieceCore: {
+    width: PIECE_SIZE,
+    height: PIECE_SIZE,
+    borderRadius: PIECE_SIZE / 2,
+    borderWidth: 1.5,
+    overflow: "hidden",
     shadowColor: "#000",
-    shadowOffset: { width: 1, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+    elevation: 10,
+  },
+  blackPiece: {
+    backgroundColor: "#101521",
+    borderColor: "rgba(93, 210, 255, 0.78)",
+  },
+  whitePiece: {
+    backgroundColor: "#f7f4ff",
+    borderColor: "rgba(185, 128, 255, 0.9)",
+  },
+  // 棋子暗面：偏移的内层圆，模拟球面体积。
+  pieceShade: {
+    position: "absolute",
+    left: "7%",
+    top: "8%",
+    width: "88%",
+    height: "88%",
+    borderRadius: PIECE_SIZE / 2,
+  },
+  blackPieceShade: {
+    backgroundColor: "rgba(43, 60, 94, 0.72)",
+  },
+  whitePieceShade: {
+    backgroundColor: "rgba(203, 188, 255, 0.72)",
+  },
+  // 棋子高光：左上小光斑，增强 3D 质感。
+  pieceHighlight: {
+    position: "absolute",
+    left: "22%",
+    top: "15%",
+    width: PIECE_HIGHLIGHT_SIZE,
+    height: PIECE_HIGHLIGHT_SIZE,
+    borderRadius: PIECE_HIGHLIGHT_SIZE / 2,
+  },
+  blackPieceHighlight: {
+    backgroundColor: "rgba(148, 230, 255, 0.78)",
+  },
+  whitePieceHighlight: {
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
+  },
+  // 棋子边缘线：内圈细描边，让黑白棋在发光棋盘上更清晰。
+  pieceRim: {
+    position: "absolute",
+    left: 2,
+    top: 2,
+    right: 2,
+    bottom: 2,
+    borderRadius: PIECE_SIZE / 2,
+    borderWidth: 1,
   },
   winDot: {
     position: "absolute",
@@ -1146,33 +1533,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

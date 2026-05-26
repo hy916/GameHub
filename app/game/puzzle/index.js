@@ -897,7 +897,7 @@ export default function PuzzleGame() {
     } catch {}
   }, []);
 
-  const [screen, setScreen] = useState("select");
+  const [screen, setScreen] = useState("game");
   const [puzzleType, setPuzzleType] = useState("irregular");
   const [difficulty, setDifficulty] = useState("easy");
   const [pieces, setPieces] = useState(() =>
@@ -947,14 +947,14 @@ export default function PuzzleGame() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !requestedDifficulty ||
-      !DIFFICULTY[requestedDifficulty]
+      !DIFFICULTY[requestedDifficulty || "easy"]
     ) {
       return;
     }
-    const size = DIFFICULTY[requestedDifficulty].size;
+    const selectedDifficulty = requestedDifficulty || "easy";
+    const size = DIFFICULTY[selectedDifficulty].size;
     launchHandledRef.current = true;
-    setDifficulty(requestedDifficulty);
+    setDifficulty(selectedDifficulty);
     resetGame(size);
     setScreen("game");
   }, [requestedDifficulty, resetGame]);
@@ -1442,11 +1442,7 @@ export default function PuzzleGame() {
           style={styles.backBtn}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            if (screen === "game") {
-              setScreen("select");
-            } else {
-              router.back();
-            }
+            router.back();
           }}
         >
           <Text style={styles.backText}>← 返回</Text>
@@ -1510,10 +1506,10 @@ export default function PuzzleGame() {
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setShowComplete(false);
-                setScreen("select");
+                router.back();
               }}
             >
-              <Text style={styles.overlayBackText}>返回选择</Text>
+              <Text style={styles.overlayBackText}>返回列表</Text>
             </TouchableOpacity>
           </View>
         </View>

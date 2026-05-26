@@ -317,7 +317,7 @@ function GameOverOverlay({ result, score, onRestart, onBack }) {
             onBack();
           }}
         >
-          <Text style={styles.overlayBackText}>选择难度</Text>
+          <Text style={styles.overlayBackText}>返回列表</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -329,7 +329,9 @@ export default function Game() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [difficulty, setDifficulty] = useState(null);
+  const [difficulty, setDifficulty] = useState(
+    DIFFICULTIES[requestedDifficulty] ? requestedDifficulty : "easy",
+  );
   const [board, setBoard] = useState(null);
   const [selected, setSelected] = useState(null);
   const [score, setScore] = useState(0);
@@ -530,19 +532,18 @@ export default function Game() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !requestedDifficulty ||
-      !DIFFICULTIES[requestedDifficulty]
+      !DIFFICULTIES[requestedDifficulty || "easy"]
     ) {
       return;
     }
     launchHandledRef.current = true;
-    startGame(requestedDifficulty);
+    startGame(requestedDifficulty || "easy");
   }, [requestedDifficulty, startGame]);
 
   const backToMenu = useCallback(() => {
-    setDifficulty(null);
     setGameOver(null);
     setHintPair(null);
+    router.back();
   }, []);
 
   const isHinted = (r, c) => {

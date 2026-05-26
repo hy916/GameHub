@@ -95,8 +95,13 @@ export default function SpiderSolitaireGame() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [difficulty, setDifficulty] = useState(null); // null = 选难度
-  const [game, setGame] = useState(null);
+  const initialDifficulty = DIFFICULTIES.some(
+    (item) => item.suits === Number(requestedDifficulty),
+  )
+    ? Number(requestedDifficulty)
+    : 1;
+  const [difficulty, setDifficulty] = useState(initialDifficulty);
+  const [game, setGame] = useState(() => initGame(initialDifficulty));
   const [selected, setSelected] = useState(null);
   const [winner, setWinner] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
@@ -135,7 +140,7 @@ export default function SpiderSolitaireGame() {
   }, []);
 
   useEffect(() => {
-    const suits = Number(requestedDifficulty);
+    const suits = Number(requestedDifficulty || 1);
     if (
       launchHandledRef.current ||
       !DIFFICULTIES.some((item) => item.suits === suits)
@@ -424,8 +429,8 @@ export default function SpiderSolitaireGame() {
             <Text style={st.overlayTitle}>恭喜通关！</Text>
             <Text style={st.overlaySub}>完成 {TOTAL_SETS} 组 · 得分 {game.score}</Text>
             <TouchableOpacity style={st.overlayBtn} onPress={restart}><Text style={st.overlayBtnText}>再来一局</Text></TouchableOpacity>
-            <TouchableOpacity style={st.overlayBackBtn} onPress={() => { setDifficulty(null); setGame(null); }}>
-              <Text style={st.overlayBackText}>选择难度</Text>
+            <TouchableOpacity style={st.overlayBackBtn} onPress={() => router.back()}>
+              <Text style={st.overlayBackText}>返回列表</Text>
             </TouchableOpacity>
           </View>
         </View>

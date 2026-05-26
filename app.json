@@ -62,7 +62,8 @@
             "backgroundColor": "#040714"
           }
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,

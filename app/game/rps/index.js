@@ -129,7 +129,7 @@ export default function RockPaperScissors() {
   const initialMode =
     requestedMode === MODE.LOCAL || requestedMode === 'ai'
       ? MODE.LOCAL
-      : MODE.SELECT;
+      : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
   const [playerChoice, setPlayerChoice] = useState(null);
   const [opponentChoice, setOpponentChoice] = useState(null);
@@ -304,7 +304,7 @@ export default function RockPaperScissors() {
 
   const cancelMatch = useCallback(() => {
     leaveGame();
-    setGameMode(MODE.SELECT);
+    router.back();
   }, [leaveGame]);
 
   const handleBack = () => {
@@ -335,7 +335,7 @@ export default function RockPaperScissors() {
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); setGameMode(MODE.SELECT); } },
+        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
       ]);
     }
   }, [opponentLeft, leaveGame]);

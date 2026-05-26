@@ -128,7 +128,7 @@ export default function Blackjack() {
   const initialMode =
     requestedMode === MODE.LOCAL || requestedMode === "solo"
       ? MODE.LOCAL
-      : MODE.SELECT;
+      : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
   const [deck, setDeck] = useState(() => shuffle(createDeck()));
   const [playerHand, setPlayerHand] = useState([]);
@@ -569,7 +569,7 @@ export default function Blackjack() {
 
   const cancelMatch = useCallback(() => {
     leaveGame();
-    setGameMode(MODE.SELECT);
+    router.back();
   }, [leaveGame]);
 
   const handleBack = useCallback(() => {
@@ -597,7 +597,7 @@ export default function Blackjack() {
           text: "确定",
           onPress: () => {
             leaveGame();
-            setGameMode(MODE.SELECT);
+            router.back();
           },
         },
       ]);

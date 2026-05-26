@@ -188,8 +188,10 @@ export default function SnakeGame() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [screen, setScreen] = useState("select");
-  const [difficulty, setDifficulty] = useState("medium");
+  const [screen, setScreen] = useState("game");
+  const [difficulty, setDifficulty] = useState(
+    DIFFICULTY[requestedDifficulty] ? requestedDifficulty : "easy",
+  );
   const [controlMode, setControlMode] = useState("swipe");
   const [snake, setSnake] = useState([
     { x: 10, y: 12 }, { x: 10, y: 13 }, { x: 10, y: 14 },
@@ -350,13 +352,12 @@ export default function SnakeGame() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !requestedDifficulty ||
-      !DIFFICULTY[requestedDifficulty]
+      !DIFFICULTY[requestedDifficulty || "easy"]
     ) {
       return;
     }
     launchHandledRef.current = true;
-    startGame(requestedDifficulty, controlModeRef.current);
+    startGame(requestedDifficulty || "easy", controlModeRef.current);
   }, [requestedDifficulty, startGame]);
 
   const restartGame = useCallback(() => {
@@ -451,8 +452,8 @@ export default function SnakeGame() {
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setScreen("select"); }}>
-          <Text style={styles.backText}>← 选关</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+          <Text style={styles.backText}>← 返回</Text>
         </TouchableOpacity>
         <Text style={styles.title}>贪吃蛇</Text>
         <TouchableOpacity style={ss.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
@@ -539,8 +540,8 @@ export default function SnakeGame() {
             <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
               <Text style={styles.overlayBtnText}>再来一局</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.overlayBtn2} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setScreen("select"); }}>
-              <Text style={styles.overlayBtn2Text}>换个模式</Text>
+            <TouchableOpacity style={styles.overlayBtn2} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
+              <Text style={styles.overlayBtn2Text}>返回列表</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
               <Text style={styles.overlayBackText}>返回首页</Text>

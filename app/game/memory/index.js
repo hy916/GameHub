@@ -107,9 +107,17 @@ export default function Game() {
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [difficulty, setDifficulty] = useState(null);
-  const [config, setConfig] = useState(null);
-  const [cards, setCards] = useState([]);
+  const initialDifficulty = DIFFICULTIES[requestedDifficulty]
+    ? requestedDifficulty
+    : 'easy';
+  const [difficulty, setDifficulty] = useState(initialDifficulty);
+  const [config, setConfig] = useState(DIFFICULTIES[initialDifficulty]);
+  const [cards, setCards] = useState(() =>
+    generateCards(
+      DIFFICULTIES[initialDifficulty].cols,
+      DIFFICULTIES[initialDifficulty].rows,
+    ),
+  );
   const [firstPick, setFirstPick] = useState(null);
   const [secondPick, setSecondPick] = useState(null);
   const [moves, setMoves] = useState(0);
@@ -117,7 +125,7 @@ export default function Game() {
   const [locked, setLocked] = useState(false);
   const [won, setWon] = useState(false);
   const [gameOver, setGameOver] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(DIFFICULTIES[initialDifficulty].time);
   const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
   const timerRef = useRef(null);
@@ -185,13 +193,12 @@ export default function Game() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !requestedDifficulty ||
-      !DIFFICULTIES[requestedDifficulty]
+      !DIFFICULTIES[requestedDifficulty || 'easy']
     ) {
       return;
     }
     launchHandledRef.current = true;
-    startGame(requestedDifficulty, false);
+    startGame(requestedDifficulty || 'easy', false);
   }, [requestedDifficulty, startGame]);
 
   const handleCardPress = useCallback((id) => {
@@ -266,12 +273,12 @@ export default function Game() {
 
   const backToMenu = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDifficulty(null);
     setConfig(null);
     setCards([]);
     setWon(false);
     setGameOver(false);
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    router.back();
   };
 
   // Difficulty selection screen
@@ -379,7 +386,7 @@ export default function Game() {
               <Text style={st.overlayBtnText}>再来一局</Text>
             </TouchableOpacity>
             <TouchableOpacity style={st.overlayBackBtn} onPress={backToMenu}>
-              <Text style={st.overlayBackText}>选择难度</Text>
+              <Text style={st.overlayBackText}>返回列表</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -398,7 +405,7 @@ export default function Game() {
               <Text style={st.overlayBtnText}>再试一次</Text>
             </TouchableOpacity>
             <TouchableOpacity style={st.overlayBackBtn} onPress={backToMenu}>
-              <Text style={st.overlayBackText}>选择难度</Text>
+              <Text style={st.overlayBackText}>返回列表</Text>
             </TouchableOpacity>
           </View>
         </View>
