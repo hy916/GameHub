@@ -167,6 +167,7 @@ const profileArt = {
   settings: require("../../assets/images/nexplay/profile/settings-gear.jpg"),
   coin: require("../../assets/images/nexplay/profile/coin-star.jpg"),
   exp: require("../../assets/images/nexplay/profile/crown.jpg"),
+  total: require("../../assets/images/nexplay/ui-icons/ach-champion.png"),
   male: require("../../assets/images/nexplay/profile/gender-male.png"),
   female: require("../../assets/images/nexplay/profile/gender-female.png"),
 };
@@ -2055,7 +2056,7 @@ function ProfileScreen({ profile, setScreen }) {
         <View style={styles.profileHead}>
           <AvatarWithFrame
             profile={profile}
-            size={92}
+            size={128}
             editable
             onEdit={() => setScreen("profileEdit")}
           />
@@ -2086,7 +2087,8 @@ function ProfileScreen({ profile, setScreen }) {
               </View>
             </View>
             <Text style={styles.profileSignature} numberOfLines={2}>
-              {profile?.signature || "这个人还没有留下签名"}
+              {profile?.signature ||
+                "早呀！新的一天开始啦，希望你能活力满满\n把所有目标都拿下"}
             </Text>
           </View>
         </View>
@@ -2097,14 +2099,34 @@ function ProfileScreen({ profile, setScreen }) {
             value={profile?.coins ?? 0}
           />
           <Stat icon={profileArt.exp} label="经验" value={profile?.exp ?? 0} />
-          <Stat label="总场次" value={summary.totalGames} />
+          <Stat
+            icon={profileArt.total}
+            label="总场次"
+            value={summary.totalGames}
+          />
         </View>
         {[
-          ["排行榜", profileArt.rank, "", () => setScreen("rank")],
-          ["收藏游戏", profileArt.favorite, String(summary.favorites)],
-          ["最近对局", profileArt.recent, String(summary.recent)],
-          ["设置", profileArt.settings, ""],
-        ].map(([label, iconSource, extra, action]) => (
+          [
+            "排行榜",
+            "查看玩家榜单与排名",
+            profileArt.rank,
+            "",
+            () => setScreen("rank"),
+          ],
+          [
+            "收藏游戏",
+            "你收藏的游戏都在这里",
+            profileArt.favorite,
+            String(summary.favorites),
+          ],
+          [
+            "最近对局",
+            "回顾你的精彩对局",
+            profileArt.recent,
+            String(summary.recent),
+          ],
+          ["设置", "账号、隐私、通知等", profileArt.settings, ""],
+        ].map(([label, subtitle, iconSource, extra, action]) => (
           <TouchableOpacity
             key={label}
             style={styles.profileRow}
@@ -2115,7 +2137,10 @@ function ProfileScreen({ profile, setScreen }) {
               size={34}
               style={styles.profileAssetIcon}
             />
-            <Text style={styles.profileRowText}>{label}</Text>
+            <View style={styles.profileRowCopy}>
+              <Text style={styles.profileRowText}>{label}</Text>
+              <Text style={styles.profileRowSub}>{subtitle}</Text>
+            </View>
             <Text style={styles.profileRowExtra}>{extra}</Text>
             <Ionicons name="chevron-forward" size={18} color={neon.muted} />
           </TouchableOpacity>
@@ -2273,9 +2298,7 @@ function FieldLabel({ text, count }) {
 function Stat({ icon, label, value }) {
   return (
     <View style={styles.stat}>
-      {icon ? (
-        <AssetIcon source={icon} size={26} style={styles.statIcon} />
-      ) : null}
+      {icon ? <AssetIcon source={icon} size={48} style={styles.statIcon} /> : null}
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -3721,13 +3744,13 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   profileContent: {
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: 24,
+    paddingBottom: 18,
   },
   profileHead: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
+    alignItems: "flex-start",
+    gap: 18,
   },
   profileAvatar: {
     width: 76,
@@ -3746,27 +3769,27 @@ const styles = StyleSheet.create({
   },
   profileName: {
     color: "#fff",
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "900",
   },
   profileGenderIcon: {
-    width: 24,
-    height: 24,
+    width: 26,
+    height: 26,
     resizeMode: "contain",
   },
   profileMeta: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 7,
+    marginTop: 12,
   },
   vipPill: {
     color: "#1b1320",
     backgroundColor: neon.amber,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    fontSize: 11,
+    borderRadius: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    fontSize: 13,
     fontWeight: "900",
   },
   profileTiny: {
@@ -3775,8 +3798,8 @@ const styles = StyleSheet.create({
   },
   profileExpTrack: {
     flex: 1,
-    height: 22,
-    borderRadius: 11,
+    height: 26,
+    borderRadius: 13,
     overflow: "hidden",
     backgroundColor: "rgba(255,255,255,0.08)",
     borderWidth: 1,
@@ -3803,9 +3826,9 @@ const styles = StyleSheet.create({
   },
   profileSignature: {
     color: "#cdd6ff",
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 8,
+    fontSize: 13,
+    lineHeight: 22,
+    marginTop: 18,
   },
   proCard: {
     height: 82,
@@ -3838,25 +3861,36 @@ const styles = StyleSheet.create({
   },
   profileStats: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 18,
+    gap: 14,
+    marginTop: 34,
+    marginBottom: 18,
   },
   stat: {
     flex: 1,
+    minHeight: 112,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(133, 112, 255, 0.48)",
+    backgroundColor: "rgba(10, 15, 34, 0.76)",
     alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
   },
   statIcon: {
-    marginBottom: 3,
+    width: 48,
+    height: 48,
+    marginBottom: 6,
   },
   statValue: {
     color: "#fff",
-    fontSize: 19,
+    fontSize: 28,
     fontWeight: "900",
+    lineHeight: 32,
   },
   statLabel: {
     color: neon.muted,
-    fontSize: 11,
-    marginTop: 5,
+    fontSize: 13,
+    marginTop: 4,
   },
   badges: {
     flexDirection: "row",
@@ -3879,27 +3913,39 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   profileRow: {
-    height: 52,
-    borderRadius: 12,
+    minHeight: 104,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: neon.stroke,
-    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderColor: "rgba(133, 112, 255, 0.5)",
+    backgroundColor: "rgba(10, 15, 34, 0.78)",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 13,
-    gap: 10,
-    marginBottom: 10,
+    paddingHorizontal: 18,
+    gap: 16,
+    marginBottom: 14,
+  },
+  profileRowCopy: {
+    flex: 1,
+    gap: 9,
   },
   profileRowText: {
     color: "#fff",
-    flex: 1,
-    fontWeight: "800",
+    fontWeight: "900",
+    fontSize: 18,
+  },
+  profileRowSub: {
+    color: neon.muted,
+    fontSize: 13,
   },
   profileRowExtra: {
-    color: neon.muted,
+    color: "#b5b8ff",
+    fontSize: 22,
+    fontWeight: "800",
   },
   profileAssetIcon: {
-    borderRadius: 9,
+    width: 64,
+    height: 64,
+    borderRadius: 18,
   },
   editHeader: {
     flexDirection: "row",
