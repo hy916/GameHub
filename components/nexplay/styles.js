@@ -858,36 +858,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     marginTop: 5,
   },
-  singlePlayCard: {
-    minHeight: 82,
-    borderRadius: 14,
-    backgroundColor: "rgba(13, 19, 40, 0.96)",
-    borderWidth: 1,
-    borderColor: neon.stroke,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 14,
-    marginTop: 22,
-  },
-  singlePlayIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-  },
-  singlePlayCopy: {
-    flex: 1,
-  },
-  singlePlayTitle: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "900",
-  },
-  singlePlaySub: {
-    color: neon.muted,
-    fontSize: 12,
-    marginTop: 5,
-  },
   centerScreen: {
     flex: 1,
     alignItems: "center",

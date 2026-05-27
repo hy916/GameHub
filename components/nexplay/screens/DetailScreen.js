@@ -120,7 +120,7 @@ function DetailScreen({
         <Text style={styles.detailDesc}>
           {gameDescriptions[currentGame.id] ?? "随时进入游戏，轻松来一局。"}
         </Text>
-        {playConfig ? (
+        {playConfig && (
           <>
             <Text style={styles.chooseTitle}>{playConfig.title}</Text>
             {playConfig.options.map(([key, iconSource, title, sub]) => {
@@ -158,17 +158,6 @@ function DetailScreen({
               );
             })}
           </>
-        ) : (
-          <View style={styles.singlePlayCard}>
-            <Image
-              source={getGameImage(currentGame)}
-              style={styles.singlePlayIcon}
-            />
-            <View style={styles.singlePlayCopy}>
-              <Text style={styles.singlePlayTitle}>单人模式</Text>
-              <Text style={styles.singlePlaySub}>点击上方按钮立即进入游戏</Text>
-            </View>
-          </View>
         )}
         {visibleDifficulty && (
           <>
