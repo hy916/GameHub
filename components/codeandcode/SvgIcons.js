@@ -562,67 +562,6 @@ export function Icon20(props) {
     </Svg>
   );
 }
-
-// export function Icon01(props) {
-//   return <PlaceholderIcon {...props} variant={1} />;
-// }
-// export function Icon02(props) {
-//   return <PlaceholderIcon {...props} variant={2} />;
-// }
-// export function Icon03(props) {
-//   return <PlaceholderIcon {...props} variant={3} />;
-// }
-// export function Icon04(props) {
-//   return <PlaceholderIcon {...props} variant={4} />;
-// }
-// export function Icon05(props) {
-//   return <PlaceholderIcon {...props} variant={5} />;
-// }
-// export function Icon06(props) {
-//   return <PlaceholderIcon {...props} variant={6} />;
-// }
-// export function Icon07(props) {
-//   return <PlaceholderIcon {...props} variant={7} />;
-// }
-// export function Icon08(props) {
-//   return <PlaceholderIcon {...props} variant={8} />;
-// }
-// export function Icon09(props) {
-//   return <PlaceholderIcon {...props} variant={9} />;
-// }
-// export function Icon10(props) {
-//   return <PlaceholderIcon {...props} variant={10} />;
-// }
-// export function Icon11(props) {
-//   return <PlaceholderIcon {...props} variant={11} />;
-// }
-// export function Icon12(props) {
-//   return <PlaceholderIcon {...props} variant={12} />;
-// }
-// export function Icon13(props) {
-//   return <PlaceholderIcon {...props} variant={13} />;
-// }
-// export function Icon14(props) {
-//   return <PlaceholderIcon {...props} variant={14} />;
-// }
-// export function Icon15(props) {
-//   return <PlaceholderIcon {...props} variant={15} />;
-// }
-// export function Icon16(props) {
-//   return <PlaceholderIcon {...props} variant={16} />;
-// }
-// export function Icon17(props) {
-//   return <PlaceholderIcon {...props} variant={17} />;
-// }
-// export function Icon18(props) {
-//   return <PlaceholderIcon {...props} variant={18} />;
-// }
-// export function Icon19(props) {
-//   return <PlaceholderIcon {...props} variant={19} />;
-// }
-// export function Icon20(props) {
-//   return <PlaceholderIcon {...props} variant={20} />;
-// }
 export function Icon21(props) {
   return <PlaceholderIcon {...props} variant={21} />;
 }

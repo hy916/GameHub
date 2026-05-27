@@ -5,6 +5,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: "none",
         tabBarStyle: { display: "none" },
       }}
     >
