@@ -520,19 +520,21 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     pointerEvents: "none",
   },
+  categoryTabsFrame: {
+    flexShrink: 0,
+    overflow: "hidden",
+  },
   categoryTabs: {
     alignItems: "center",
     gap: 8,
-    paddingVertical: 10,
   },
   categoryTabsScroll: {
     flexGrow: 0,
-    height: 56,
+    marginTop: 10,
   },
   categoryPill: {
-    height: 36,
-    minWidth: 78,
-    paddingHorizontal: 12,
+    height: 32,
+    width: 90,
     borderRadius: 18,
     flexDirection: "row",
     alignItems: "center",
@@ -541,6 +543,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(17, 24, 49, 0.96)",
     borderWidth: 1,
     borderColor: neon.stroke,
+    overflow: "hidden",
   },
   categoryActive: {
     backgroundColor: neon.blue,
@@ -550,13 +553,22 @@ const styles = StyleSheet.create({
     color: neon.muted,
     fontWeight: "800",
     fontSize: 13,
+    includeFontPadding: false,
   },
   categoryTextActive: {
     color: "#fff",
   },
+  categoryIcon: {
+    width: 18,
+    height: 18,
+    lineHeight: 18,
+    textAlign: "center",
+    includeFontPadding: false,
+  },
   categoryCount: {
     minWidth: 20,
     height: 20,
+    lineHeight: 20,
     borderRadius: 10,
     overflow: "hidden",
     textAlign: "center",
@@ -573,6 +585,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   libraryScroll: {
+    flex: 1,
     marginHorizontal: -16,
     marginTop: 10,
   },
@@ -772,7 +785,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingTop: 12,
     paddingHorizontal: 16,
-    backgroundColor: "rgba(6, 9, 19, 0.92)",
+    backgroundColor: "transparent",
   },
   chooseTitle: {
     color: "#fff",

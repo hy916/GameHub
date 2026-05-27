@@ -74,45 +74,48 @@ function LibraryScreen({ openGameDetail }) {
         </View>
         <Image source={uiIcons.searchGlow} style={styles.librarySearchArt} />
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.categoryTabsScroll}
-        contentContainerStyle={styles.categoryTabs}
-      >
-        {tabs.map((tab) => (
-          <TouchableOpacity
-            key={tab.label}
-            style={[
-              styles.categoryPill,
-              activeTab === tab.label && styles.categoryActive,
-            ]}
-            onPress={() => setActiveTab(tab.label)}
-          >
-            <MaterialCommunityIcons
-              name={tab.icon}
-              size={15}
-              color={activeTab === tab.label ? "#fff" : neon.muted}
-            />
-            <Text
+      <View style={styles.categoryTabsFrame}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoryTabsScroll}
+          contentContainerStyle={styles.categoryTabs}
+        >
+          {tabs.map((tab) => (
+            <TouchableOpacity
+              key={tab.label}
               style={[
-                styles.categoryText,
-                activeTab === tab.label && styles.categoryTextActive,
+                styles.categoryPill,
+                activeTab === tab.label && styles.categoryActive,
               ]}
+              onPress={() => setActiveTab(tab.label)}
             >
-              {tab.label}
-            </Text>
-            <Text
-              style={[
-                styles.categoryCount,
-                activeTab === tab.label && styles.categoryCountActive,
-              ]}
-            >
-              {tabCounts[tab.label] ?? 0}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+              <MaterialCommunityIcons
+                name={tab.icon}
+                size={15}
+                color={activeTab === tab.label ? "#fff" : neon.muted}
+                style={styles.categoryIcon}
+              />
+              <Text
+                style={[
+                  styles.categoryText,
+                  activeTab === tab.label && styles.categoryTextActive,
+                ]}
+              >
+                {tab.label}
+              </Text>
+              <Text
+                style={[
+                  styles.categoryCount,
+                  activeTab === tab.label && styles.categoryCountActive,
+                ]}
+              >
+                {tabCounts[tab.label] ?? 0}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
       <FlatList
         data={filteredGames}
         keyExtractor={(game) => game.id}
