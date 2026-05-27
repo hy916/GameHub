@@ -1,76 +1,8 @@
-import { Asset } from "expo-asset";
 import { GLView } from "expo-gl";
 import { Renderer } from "expo-three";
 import React, { useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
-
-const MODEL_FILES = {
-  player: require("../../../assets/models/player_character.glb"),
-  ae86: require("../../../assets/models/ae86_car.glb"),
-  rx7: require("../../../assets/models/rx7_car.glb"),
-  yellowCar: require("../../../assets/models/yellow_car.glb"),
-  greyBarrier: require("../../../assets/models/grey_barrier.glb"),
-  polyBarrier: require("../../../assets/models/poly_barrier.glb"),
-  roadBarrier: require("../../../assets/models/road_barrier.glb"),
-  billboard: require("../../../assets/models/solo_billboard.glb"),
-};
-
-async function loadGLB(assetModule) {
-  const asset = Asset.fromModule(assetModule);
-  await asset.downloadAsync();
-
-  return new Promise((resolve, reject) => {
-    const loader = new GLTFLoader();
-    loader.load(asset.localUri || asset.uri, resolve, undefined, reject);
-  });
-}
-
-function cloneModel(source) {
-  const clone = source.clone(true);
-  clone.traverse((child) => {
-    if (child.isMesh) {
-      child.frustumCulled = false;
-      child.receiveShadow = true;
-      if (child.material) child.material.side = THREE.DoubleSide;
-    }
-  });
-  return clone;
-}
-
-function normalizeModel(
-  model,
-  { width = null, height = null, depth = null, rotateY = 0 },
-) {
-  const group = new THREE.Group();
-  group.add(model);
-
-  model.rotation.y = rotateY;
-  model.updateMatrixWorld(true);
-
-  const box = new THREE.Box3().setFromObject(model);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-
-  box.getSize(size);
-  box.getCenter(center);
-
-  model.position.x -= center.x;
-  model.position.z -= center.z;
-  model.position.y -= box.min.y;
-
-  const sx = width ? width / size.x : Infinity;
-  const sy = height ? height / size.y : Infinity;
-  const sz = depth ? depth / size.z : Infinity;
-  const scale = Math.min(sx, sy, sz);
-
-  if (Number.isFinite(scale) && scale > 0) {
-    group.scale.setScalar(scale);
-  }
-
-  return group;
-}
 
 export default function App() {
   const gameRef = useRef(null);
@@ -115,166 +47,171 @@ export default function App() {
     renderer.setSize(width, height);
 
     const scene = new THREE.Scene();
+
+    const textureLoader = new THREE.TextureLoader();
+    const coinTexture = textureLoader.load(
+      require("../../../assets/images/temprun/coin.png"),
+    );
+    coinTexture.flipY = false;
+
     scene.background = new THREE.Color(0x87ceeb);
 
     const camera = new THREE.PerspectiveCamera(70, width / height, 0.1, 1000);
-    camera.position.set(0, 6, 10);
-    camera.lookAt(0, 1, -15);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    // camera.position.set(0, 6, 10);
+    // camera.lookAt(0, 1, -15);
 
-    const light = new THREE.DirectionalLight(0xffffff, 1.1);
+    // camera.position.set(0, 3.5, 7);
+    // camera.lookAt(0, 1, -20);
+
+    camera.position.set(0, 2.8, 5.5);
+    camera.lookAt(0, 1, -18);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+
+    const light = new THREE.DirectionalLight(0xffffff, 1);
     light.position.set(0, 10, 10);
     scene.add(light);
 
-    const gltfs = await Promise.all(
-      Object.entries(MODEL_FILES).map(async ([key, value]) => [
-        key,
-        await loadGLB(value),
-      ]),
-    );
-
-    const models = Object.fromEntries(gltfs);
-
     const lanes = [-4, 0, 4];
+
     const SEGMENT_GAP = 36;
     const COIN_SPACING = 1.5;
     const COIN_COUNT = 8;
     const COIN_PROBABILITY = 0.4;
-    const ROAD_LENGTH = 120;
-    const ROAD_COUNT = 8;
+
+    const ROAD_LENGTH = 80;
+    const ROAD_COUNT = 6;
 
     let currentLane = 1;
     let speed = 0.35;
     let frame = 0;
     let scoreValue = 0;
     let isGameOver = false;
+
     let velocityY = 0;
     let isJumping = false;
     let isSliding = false;
     let slideTimer = 0;
+    let landingShake = 0;
 
-    function getLaneX(lane) {
-      return lanes[lane];
-    }
-
-    const player = normalizeModel(cloneModel(models.player.scene), {
-      height: 2.1,
-      width: 1.35,
-      depth: 1.2,
-      rotateY: Math.PI,
-    });
-
-    const playerBaseScale = player.scale.clone();
-
+    const player = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 2, 1.3),
+      new THREE.MeshStandardMaterial({ color: 0xff3333 }),
+    );
     player.position.set(lanes[currentLane], 0, 0);
     scene.add(player);
 
     const roads = [];
 
     for (let i = 0; i < ROAD_COUNT; i++) {
+      const roadGroup = new THREE.Group();
+
       const road = new THREE.Mesh(
         new THREE.BoxGeometry(13, 0.25, ROAD_LENGTH),
         new THREE.MeshStandardMaterial({ color: 0x333333 }),
       );
+      road.position.set(0, -1.1, 0);
+      roadGroup.add(road);
 
-      road.position.set(0, -1.1, -i * ROAD_LENGTH);
-      scene.add(road);
-      roads.push(road);
-    }
-
-    const ground = new THREE.Mesh(
-      new THREE.BoxGeometry(80, 0.1, 1200),
-      new THREE.MeshStandardMaterial({ color: 0x228b22 }),
-    );
-
-    ground.position.set(0, -1.3, -500);
-    scene.add(ground);
-
-    for (const x of [-2, 2]) {
-      const line = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 0.04, 160),
-        new THREE.MeshStandardMaterial({ color: 0xffffff }),
-      );
-
-      line.position.set(x, -0.9, -70);
-      scene.add(line);
-    }
-
-    const segments = [];
-
-    function createObstacleMesh(type) {
-      let mesh;
-      let y;
-      let length;
-      let hitWidth;
-
-      if (type === "long") {
-        const carSources = [
-          models.ae86.scene,
-          models.rx7.scene,
-          models.yellowCar.scene,
-        ];
-
-        const source =
-          carSources[Math.floor(Math.random() * carSources.length)];
-
-        mesh = normalizeModel(cloneModel(source), {
-          width: 2.25,
-          height: 1.45,
-          depth: 5.4,
-          rotateY: Math.PI,
-        });
-
-        y = -0.95;
-        length = 5.4;
-        hitWidth = 1.35;
-      } else if (type === "slide") {
-        mesh = normalizeModel(cloneModel(models.billboard.scene), {
-          width: 3.2,
-          height: 2.8,
-          depth: 0.7,
-          rotateY: 0,
-        });
-
-        y = 0.45;
-        length = 1.6;
-        hitWidth = 1.45;
-      } else {
-        const barrierSources = [
-          models.greyBarrier.scene,
-          models.polyBarrier.scene,
-          models.roadBarrier.scene,
-        ];
-
-        const source =
-          barrierSources[Math.floor(Math.random() * barrierSources.length)];
-
-        mesh = normalizeModel(cloneModel(source), {
-          width: 2.2,
-          height: 1.15,
-          depth: 1.2,
-          rotateY: 0,
-        });
-
-        y = -1.0;
-        length = 1.5;
-        hitWidth = 1.25;
+      for (const x of [-2, 2]) {
+        const line = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.04, ROAD_LENGTH),
+          new THREE.MeshStandardMaterial({ color: 0xffffff }),
+        );
+        line.position.set(x, -0.9, 0);
+        roadGroup.add(line);
       }
 
-      mesh.userData = { type, y, length, hitWidth };
+      roadGroup.position.z = -i * ROAD_LENGTH;
+      scene.add(roadGroup);
+      roads.push(roadGroup);
+    }
+
+    const obstacles = [];
+    const coins = [];
+    const segments = [];
+
+    function getLaneX(lane) {
+      return lanes[lane];
+    }
+
+    function createObstacleMesh(type) {
+      let geometry;
+      let material;
+      let y;
+      let length;
+
+      if (type === "long") {
+        geometry = new THREE.BoxGeometry(1.8, 1.2, 6.2);
+
+        // 红色
+        material = new THREE.MeshStandardMaterial({
+          color: 0xff3333,
+          emissive: 0x441111,
+        });
+
+        y = -0.25;
+        length = 6.2;
+      } else if (type === "slide") {
+        geometry = new THREE.BoxGeometry(2.3, 0.8, 1.8);
+
+        // 蓝色
+        material = new THREE.MeshStandardMaterial({
+          color: 0x3399ff,
+          emissive: 0x112244,
+        });
+
+        y = 1.15;
+        length = 1.8;
+      } else {
+        geometry = new THREE.BoxGeometry(1.6, 1.6, 1.6);
+
+        // 黄色
+        material = new THREE.MeshStandardMaterial({
+          color: 0xffcc00,
+          emissive: 0x554400,
+        });
+
+        y = -0.1;
+        length = 1.6;
+      }
+
+      const mesh = new THREE.Mesh(geometry, material);
+
+      mesh.userData = { type, y, length };
+
       scene.add(mesh);
 
       return mesh;
     }
 
     function createCoinMesh() {
-      const coin = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 24, 24),
-        new THREE.MeshStandardMaterial({ color: 0xffcc00 }),
-      );
+      const geometry = new THREE.CylinderGeometry(0.45, 0.45, 0.12, 32);
+
+      const material = new THREE.MeshStandardMaterial({
+        // 金币贴图
+        map: coinTexture,
+
+        // 金属感
+        metalness: 0.85,
+
+        // 光滑程度
+        roughness: 0.25,
+
+        // 发光
+        emissive: 0x775500,
+
+        emissiveIntensity: 0.7,
+      });
+
+      const coin = new THREE.Mesh(geometry, material);
+
+      // 立起来
+      coin.rotation.z = Math.PI / 2;
 
       scene.add(coin);
+
       return coin;
     }
 
@@ -285,7 +222,6 @@ export default function App() {
 
     function randomObstacleType() {
       const r = Math.random();
-
       if (r < 0.35) return "long";
       if (r < 0.65) return "slide";
       return "jump";
@@ -299,31 +235,32 @@ export default function App() {
       segment.obstacleLane = obstacleLane;
       segment.obstacleType = obstacleType;
 
-      if (
-        !segment.obstacle ||
-        segment.obstacle.userData.type !== obstacleType
-      ) {
-        if (segment.obstacle) {
-          scene.remove(segment.obstacle);
-        }
-
-        segment.obstacle = createObstacleMesh(obstacleType);
+      if (segment.obstacle) {
+        scene.remove(segment.obstacle);
       }
 
-      segment.obstacle.visible = true;
+      segment.obstacle = createObstacleMesh(obstacleType);
+      obstacles.push(segment.obstacle);
+
       segment.obstacle.position.set(
         lanes[obstacleLane],
         segment.obstacle.userData.y,
         z,
       );
 
-      if (!segment.coins) segment.coins = [];
+      segment.obstacle.userData.lane = obstacleLane;
+
+      if (!segment.coins) {
+        segment.coins = [];
+      }
 
       segment.coins.forEach((coin) => {
         coin.visible = false;
       });
 
-      if (Math.random() < COIN_PROBABILITY) {
+      const shouldCreateCoins = Math.random() < COIN_PROBABILITY;
+
+      if (shouldCreateCoins) {
         const coinLane = randomLane(obstacleLane);
 
         for (let i = 0; i < COIN_COUNT; i++) {
@@ -332,10 +269,12 @@ export default function App() {
           if (!coin) {
             coin = createCoinMesh();
             segment.coins[i] = coin;
+            coins.push(coin);
           }
 
           coin.visible = true;
           coin.position.set(lanes[coinLane], 0.5, z - 8 - i * COIN_SPACING);
+          coin.userData.lane = coinLane;
         }
       }
     }
@@ -356,28 +295,22 @@ export default function App() {
 
     function jump() {
       if (isJumping || isSliding) return;
-
       velocityY = 0.32;
       isJumping = true;
     }
 
     function slide() {
       if (isJumping || isSliding) return;
-
       isSliding = true;
       slideTimer = 38;
-      player.scale.set(
-        playerBaseScale.x,
-        playerBaseScale.y * 0.45,
-        playerBaseScale.z,
-      );
+      player.scale.y = 0.45;
       player.position.y = -0.55;
     }
 
     function endSlide() {
       isSliding = false;
       slideTimer = 0;
-      player.scale.copy(playerBaseScale);
+      player.scale.y = 1;
       player.position.y = 0;
     }
 
@@ -389,9 +322,13 @@ export default function App() {
       isGameOver = false;
       velocityY = 0;
       isJumping = false;
-
       endSlide();
+
       player.position.set(lanes[currentLane], 0, 0);
+
+      roads.forEach((roadGroup, i) => {
+        roadGroup.position.z = -i * ROAD_LENGTH;
+      });
 
       segments.forEach((segment, i) => {
         setupSegment(segment, -35 - i * SEGMENT_GAP);
@@ -435,24 +372,19 @@ export default function App() {
           player.position.y = 0;
           velocityY = 0;
           isJumping = false;
+
+          // 落地震动
+          landingShake = 0.22;
         }
       }
     }
 
     function updateRoads() {
-      roads.forEach((road) => {
-        road.position.z += speed;
+      roads.forEach((roadGroup) => {
+        roadGroup.position.z += speed;
 
-        if (road.position.z > ROAD_LENGTH) {
-          let farthestRoad = roads[0];
-
-          roads.forEach((r) => {
-            if (r.position.z < farthestRoad.position.z) {
-              farthestRoad = r;
-            }
-          });
-
-          road.position.z = farthestRoad.position.z - ROAD_LENGTH;
+        if (roadGroup.position.z > ROAD_LENGTH) {
+          roadGroup.position.z -= ROAD_LENGTH * ROAD_COUNT;
         }
       });
     }
@@ -464,15 +396,16 @@ export default function App() {
         const obstacle = segment.obstacle;
         obstacle.position.z += speed;
 
-        if (obstacle.position.z > 14) {
+        const coinsPassed = !segment.coins?.some(
+          (coin) => coin.visible && coin.position.z < 14,
+        );
+
+        if (obstacle.position.z > 14 && coinsPassed) {
           recycleSegment(segment);
           return;
         }
 
-        const hitX =
-          Math.abs(obstacle.position.x - player.position.x) <
-          obstacle.userData.hitWidth;
-
+        const hitX = Math.abs(obstacle.position.x - player.position.x) < 1.25;
         const hitZ =
           Math.abs(obstacle.position.z - player.position.z) <
           0.9 + obstacle.userData.length / 2;
@@ -486,21 +419,25 @@ export default function App() {
           } else if (obstacle.userData.type === "long") {
             isGameOver = true;
             setGameOver(true);
-          } else if (player.position.y < 1.05) {
-            isGameOver = true;
-            setGameOver(true);
+          } else {
+            if (player.position.y < 1.05) {
+              isGameOver = true;
+              setGameOver(true);
+            }
           }
         }
 
         segment.coins?.forEach((coin) => {
-          coin.rotation.y += 0.15;
-
+          coin.rotation.y += 0.12;
+          coin.rotation.x += 0.05;
           if (!coin.visible) return;
-
+          coin.position.y =
+            0.5 + Math.sin(frame * 0.08 + coin.position.z) * 0.12;
           coin.position.z += speed;
 
           const collectX = Math.abs(coin.position.x - player.position.x) < 1.2;
           const collectZ = Math.abs(coin.position.z - player.position.z) < 1.2;
+
           const playerIsOnGround = player.position.y < 0.25 && !isJumping;
 
           if (collectX && collectZ && playerIsOnGround) {
@@ -518,20 +455,75 @@ export default function App() {
       frame++;
       scoreValue++;
 
-      if (frame % 10 === 0) setScore(scoreValue);
+      if (frame % 10 === 0) {
+        setScore(scoreValue);
+      }
 
       speed += 0.000035;
 
       updatePlayer();
+
+      // 基础镜头位置
+      let targetCameraY = 2.8;
+      let targetCameraZ = 5.5;
+      let targetFov = 70;
+      let targetTilt = 0;
+
+      // 跳跃镜头：抬高、后拉
+      if (isJumping) {
+        targetCameraY = 3.4;
+        targetCameraZ = 6.5;
+      }
+
+      // 滑铲镜头：压低、前冲、倾斜
+      if (isSliding) {
+        targetCameraY = 2.1;
+        targetCameraZ = 4.7;
+        targetTilt = -0.08;
+      }
+
+      // 速度镜头：速度越快，视野越广
+      targetFov = 70 + speed * 18;
+
+      // 防止 FOV 过大
+      targetFov = Math.min(targetFov, 82);
+
+      // 落地震动
+      if (landingShake > 0) {
+        targetCameraY -= landingShake;
+        landingShake *= 0.75;
+
+        if (landingShake < 0.01) {
+          landingShake = 0;
+        }
+      }
+
+      // 镜头平滑跟随
+      camera.position.x += (player.position.x - camera.position.x) * 0.08;
+
+      camera.position.y += (targetCameraY - camera.position.y) * 0.08;
+
+      camera.position.z += (targetCameraZ - camera.position.z) * 0.08;
+
+      // FOV 平滑变化
+      camera.fov += (targetFov - camera.fov) * 0.04;
+      camera.updateProjectionMatrix();
+
+      // 滑铲镜头倾斜
+      camera.rotation.z += (targetTilt - camera.rotation.z) * 0.08;
+
+      camera.lookAt(player.position.x, 1, -20);
+
+      // lookAt 会重置部分旋转，所以倾斜要放在 lookAt 后面
+      camera.rotation.z += (targetTilt - camera.rotation.z) * 0.08;
+
       updateRoads();
       updateSegments();
     }
 
     function render() {
       requestAnimationFrame(render);
-
       update();
-
       renderer.render(scene, camera);
       gl.endFrameEXP();
     }
@@ -545,7 +537,7 @@ export default function App() {
 
       <View style={styles.hud}>
         <Text style={styles.score}>Score: {score}</Text>
-        <Text style={styles.tip}>左右滑换道 / 上滑跳跃 / 下滑滑铲</Text>
+        <Text style={styles.tip}>左滑右滑换道 / 上滑跳跃 / 下滑滑铲</Text>
       </View>
 
       {gameOver && (
