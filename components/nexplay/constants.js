@@ -167,7 +167,7 @@ const gameLibrary = [
   },
   {
     id: "temprun",
-    title: "赛车",
+    title: "疯狂跑酷",
     tag: "动作",
     mode: "单机",
     score: "4.5",
