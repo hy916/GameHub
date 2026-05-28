@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const { width, height } = Dimensions.get('window');
 const MODES = [
   { label: '9x9 (10雷)', rows: 9, cols: 9, mines: 10 },
@@ -292,30 +294,22 @@ export default function MineSweeper() {
         </View>
       </ScrollView>
 
-      {gameOver && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>{won ? '🎉' : '💥'}</Text>
-            <Text style={styles.overlayTitle}>
-              {won ? '扫雷成功！' : '踩到雷了！'}
-            </Text>
-            {won && (
-              <Text style={styles.overlaySubtitle}>
-                用时：{formatTime(timer)}
-              </Text>
-            )}
-            <TouchableOpacity style={[styles.overlayBtn, { minHeight: MIN_BTN }]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); startNewGame(); }}>
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={gameOver}
+        result={won ? 'win' : 'lose'}
+        title={won ? '扫雷成功！' : '踩到雷了！'}
+        stats={won ? [{ label: '用时', value: formatTime(timer) }] : []}
+        primaryLabel="再来一局"
+        onPrimaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          startNewGame();
+        }}
+        secondaryLabel="返回首页"
+        onSecondaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={styles.helpOverlay}>

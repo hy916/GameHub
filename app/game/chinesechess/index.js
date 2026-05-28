@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import { getAIMove } from './chinesechess-ai';
 
 const { width, height } = Dimensions.get('window');
@@ -801,38 +802,39 @@ export default function ChineseChessGame() {
         </View>
       </View>
 
-      {winner && (
-        <View style={s.overlay}>
-          <View style={s.overlayCard}>
-            <Text style={s.overlayEmoji}>
-              {winner === 'draw' ? '🤝' : '🎉'}
-            </Text>
-            <Text style={s.overlayTitle}>
-              {winner === 'draw' ? '和棋' : `${sideName(winner)} 获胜！`}
-            </Text>
-            {gameMode === MODE.ONLINE ? (
-              opponentRestart ? (
-                <TouchableOpacity style={s.overlayBtn} onPress={handleOnlineRestart}>
-                  <Text style={s.overlayBtnText}>同意再来一局</Text>
-                </TouchableOpacity>
-              ) : restartSent ? (
-                <Text style={s.waitingRestart}>等待对手同意...</Text>
-              ) : (
-                <TouchableOpacity style={s.overlayBtn} onPress={handleOnlineRestart}>
-                  <Text style={s.overlayBtnText}>再来一局</Text>
-                </TouchableOpacity>
-              )
-            ) : (
-              <TouchableOpacity style={s.overlayBtn} onPress={restart}>
-                <Text style={s.overlayBtnText}>再来一局</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity style={s.overlayBackBtn} onPress={handleBack}>
-              <Text style={s.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={!!winner}
+        result={
+          winner === 'draw'
+            ? 'draw'
+            : (gameMode === MODE.AI && winner === BLACK) ||
+                (gameMode === MODE.ONLINE &&
+                  myColor &&
+                  winner !== (myColor === 'white' ? RED : BLACK))
+              ? 'lose'
+              : 'win'
+        }
+        title={winner === 'draw' ? '和棋' : winner ? `${sideName(winner)} 获胜！` : ''}
+        message={gameMode === MODE.ONLINE && restartSent && !opponentRestart ? '等待对手同意...' : undefined}
+        primaryLabel={
+          gameMode === MODE.ONLINE
+            ? opponentRestart
+              ? '同意再来一局'
+              : restartSent
+                ? undefined
+                : '再来一局'
+            : '再来一局'
+        }
+        onPrimaryPress={
+          gameMode === MODE.ONLINE
+            ? restartSent && !opponentRestart
+              ? undefined
+              : handleOnlineRestart
+            : restart
+        }
+        secondaryLabel="返回首页"
+        onSecondaryPress={handleBack}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={s.helpOverlay}>

@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 
 const { width, height } = Dimensions.get('window');
 const CELL = Math.floor((width - 60) / 3);
@@ -432,36 +433,39 @@ export default function TicTacToeGame() {
         </View>
       </View>
 
-      {winner && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>{winner === 'draw' ? '🤝' : '🎉'}</Text>
-            <Text style={st.overlayTitle}>
-              {winner === 'draw' ? '平局！' : `${winner} 获胜！`}
-            </Text>
-            {gameMode === MODE.ONLINE ? (
-              oppRestart ? (
-                <TouchableOpacity style={st.overlayBtn} onPress={handleOnlineRestart}>
-                  <Text style={st.overlayBtnText}>同意再来一局</Text>
-                </TouchableOpacity>
-              ) : restartSent ? (
-                <Text style={st.waitingText}>等待对手同意...</Text>
-              ) : (
-                <TouchableOpacity style={st.overlayBtn} onPress={handleOnlineRestart}>
-                  <Text style={st.overlayBtnText}>再来一局</Text>
-                </TouchableOpacity>
-              )
-            ) : (
-              <TouchableOpacity style={st.overlayBtn} onPress={restart}>
-                <Text style={st.overlayBtnText}>再来一局</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity style={st.overlayBackBtn} onPress={handleBack}>
-              <Text style={st.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={!!winner}
+        result={
+          winner === 'draw'
+            ? 'draw'
+            : (gameMode === MODE.AI && winner === 'O') ||
+                (gameMode === MODE.ONLINE &&
+                  myColor &&
+                  winner !== (myColor === 'white' ? 'X' : 'O'))
+              ? 'lose'
+              : 'win'
+        }
+        title={winner === 'draw' ? '平局！' : winner ? `${winner} 获胜！` : ''}
+        message={gameMode === MODE.ONLINE && restartSent && !oppRestart ? '等待对手同意...' : undefined}
+        primaryLabel={
+          gameMode === MODE.ONLINE
+            ? oppRestart
+              ? '同意再来一局'
+              : restartSent
+                ? undefined
+                : '再来一局'
+            : '再来一局'
+        }
+        onPrimaryPress={
+          gameMode === MODE.ONLINE
+            ? restartSent && !oppRestart
+              ? undefined
+              : handleOnlineRestart
+            : restart
+        }
+        secondaryLabel="返回首页"
+        onSecondaryPress={handleBack}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.helpOverlay}>

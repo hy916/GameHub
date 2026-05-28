@@ -1,0 +1,331 @@
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+const resultArt = {
+  win: require("../../assets/images/nexplay/ui-icons/victory.png"),
+  lose: require("../../assets/images/nexplay/ui-icons/defeat.png"),
+  draw: require("../../assets/images/nexplay/ui-icons/vs-ring.png"),
+};
+
+const resultConfig = {
+  win: {
+    title: "VICTORY",
+    accent: "#31e4ff",
+    titleColor: "#ffe27a",
+    panelBorder: "rgba(49, 228, 255, 0.55)",
+  },
+  lose: {
+    title: "DEFEAT",
+    accent: "#ff586d",
+    titleColor: "#ff9dad",
+    panelBorder: "rgba(255, 88, 109, 0.55)",
+  },
+  draw: {
+    title: "DRAW",
+    accent: "#b68cff",
+    titleColor: "#cbb7ff",
+    panelBorder: "rgba(182, 140, 255, 0.5)",
+  },
+};
+
+function normalizeResult(result) {
+  if (["win", "won", "victory", "success", "completed"].includes(result)) {
+    return "win";
+  }
+  if (["draw", "tie"].includes(result)) return "draw";
+  return "lose";
+}
+
+function normalizeActions({
+  actions,
+  primaryLabel,
+  onPrimaryPress,
+  secondaryLabel,
+  onSecondaryPress,
+  tertiaryLabel,
+  onTertiaryPress,
+}) {
+  if (actions?.length) return actions.filter(Boolean);
+
+  const normalizedActions = [];
+  if (primaryLabel && onPrimaryPress) {
+    normalizedActions.push({ label: primaryLabel, onPress: onPrimaryPress });
+  }
+  if (secondaryLabel && onSecondaryPress) {
+    normalizedActions.push({
+      label: secondaryLabel,
+      onPress: onSecondaryPress,
+      variant: "secondary",
+    });
+  }
+  if (tertiaryLabel && onTertiaryPress) {
+    normalizedActions.push({
+      label: tertiaryLabel,
+      onPress: onTertiaryPress,
+      variant: "ghost",
+    });
+  }
+  return normalizedActions;
+}
+
+function GameResultOverlay({
+  visible = true,
+  mode = "overlay",
+  result = "win",
+  title,
+  subtitle,
+  message,
+  stats = [],
+  children,
+  actions,
+  primaryLabel = "再来一局",
+  onPrimaryPress,
+  secondaryLabel,
+  onSecondaryPress,
+  tertiaryLabel,
+  onTertiaryPress,
+  compact = false,
+  style,
+  cardStyle,
+  imageStyle,
+}) {
+  if (!visible) return null;
+
+  const normalizedResult = normalizeResult(result);
+  const config = resultConfig[normalizedResult];
+  const actionList = normalizeActions({
+    actions,
+    primaryLabel,
+    onPrimaryPress,
+    secondaryLabel,
+    onSecondaryPress,
+    tertiaryLabel,
+    onTertiaryPress,
+  });
+  const hostStyle = mode === "screen" ? styles.screenHost : styles.overlayHost;
+
+  return (
+    <View style={[hostStyle, style]}>
+      <View
+        style={[
+          styles.card,
+          compact && styles.compactCard,
+          { borderColor: config.panelBorder },
+          cardStyle,
+        ]}
+      >
+        <Image
+          source={resultArt[normalizedResult]}
+          style={[
+            styles.badge,
+            compact && styles.compactBadge,
+            normalizedResult === "draw" && styles.drawBadge,
+            imageStyle,
+          ]}
+        />
+        <Text
+          style={[
+            styles.title,
+            compact && styles.compactTitle,
+            { color: config.titleColor },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {title ?? config.title}
+        </Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {stats.length ? (
+          <View style={styles.statsRow}>
+            {stats.map((item, index) => {
+              const stat =
+                typeof item === "string" ? { label: item, value: "" } : item;
+              return (
+                <View key={`${stat.label}-${index}`} style={styles.statPill}>
+                  <Text style={styles.statLabel}>{stat.label}</Text>
+                  {stat.value !== undefined && stat.value !== "" ? (
+                    <Text style={styles.statValue}>{stat.value}</Text>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        {message ? <Text style={styles.message}>{message}</Text> : null}
+        {children ? <View style={styles.extra}>{children}</View> : null}
+        <View style={styles.actionStack}>
+          {actionList.map((action, index) => (
+            <TouchableOpacity
+              key={`${action.label}-${index}`}
+              activeOpacity={0.84}
+              onPress={action.onPress}
+              disabled={!action.onPress}
+              style={[
+                styles.actionButton,
+                action.variant === "secondary" && styles.secondaryButton,
+                action.variant === "ghost" && styles.ghostButton,
+                action.variant !== "secondary" &&
+                  action.variant !== "ghost" && {
+                    backgroundColor: config.accent,
+                  },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.actionText,
+                  action.variant === "ghost" && styles.ghostText,
+                  action.variant !== "secondary" &&
+                    action.variant !== "ghost" &&
+                    styles.primaryText,
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {action.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlayHost: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 100,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    backgroundColor: "rgba(3, 5, 16, 0.78)",
+  },
+  screenHost: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    paddingVertical: 18,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 360,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    alignItems: "center",
+    backgroundColor: "rgba(8, 12, 30, 0.94)",
+  },
+  compactCard: {
+    maxWidth: 320,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  badge: {
+    width: 248,
+    height: 252,
+    marginTop: -16,
+    resizeMode: "contain",
+  },
+  compactBadge: {
+    width: 196,
+    height: 188,
+  },
+  drawBadge: {
+    height: 186,
+    marginTop: 8,
+  },
+  title: {
+    width: "100%",
+    textAlign: "center",
+    fontSize: 33,
+    fontWeight: "900",
+    letterSpacing: 0,
+  },
+  compactTitle: {
+    fontSize: 27,
+  },
+  subtitle: {
+    marginTop: 8,
+    color: "#dfe8ff",
+    fontSize: 15,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  statsRow: {
+    width: "100%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 14,
+  },
+  statPill: {
+    minWidth: 84,
+    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.07)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  statLabel: {
+    color: "#93a1c7",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  statValue: {
+    marginTop: 3,
+    color: "#fff",
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  message: {
+    color: "#c9d4f2",
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+    marginTop: 14,
+  },
+  extra: {
+    width: "100%",
+    marginTop: 14,
+  },
+  actionStack: {
+    width: "100%",
+    gap: 10,
+    marginTop: 18,
+  },
+  actionButton: {
+    width: "100%",
+    minHeight: 46,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  secondaryButton: {
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+  },
+  ghostButton: {
+    minHeight: 34,
+    backgroundColor: "transparent",
+  },
+  actionText: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  primaryText: {
+    color: "#061020",
+  },
+  ghostText: {
+    color: "#b9c5ec",
+  },
+});
+
+export default GameResultOverlay;

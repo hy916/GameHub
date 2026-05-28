@@ -13,6 +13,8 @@ import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const SOUND_MOVE = require('../../../assets/audio/yinxiao.mp3');
 
 const { width, height } = Dimensions.get('window');
@@ -613,30 +615,35 @@ export default function KlotskiGame() {
         </View>
       </View>
 
-      {/* Win overlay */}
-      {won && (
-        <View style={s.overlay}>
-          <View style={s.overlayCard}>
-            <Text style={s.overlayEmoji}>🎉</Text>
-            <Text style={s.overlayTitle}>曹操逃出华容道！</Text>
-            <Text style={s.overlaySub}>
-              {currentLayout.name}  ·  {moves} 步  ·  {formatTime(time)}
-            </Text>
-            <TouchableOpacity style={s.overlayBtn} onPress={() => restart()}>
-              <Text style={s.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.overlayBtn2}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setLayoutIdx(null); }}
-            >
-              <Text style={s.overlayBtn2Text}>换个关卡</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-              <Text style={s.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={won}
+        result="win"
+        title="曹操逃出华容道！"
+        stats={[
+          { label: '关卡', value: currentLayout.name },
+          { label: '步数', value: moves },
+          { label: '用时', value: formatTime(time) },
+        ]}
+        actions={[
+          { label: '再来一局', onPress: restart },
+          {
+            label: '换个关卡',
+            onPress: () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setLayoutIdx(null);
+            },
+            variant: 'secondary',
+          },
+          {
+            label: '返回首页',
+            onPress: () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            },
+            variant: 'ghost',
+          },
+        ]}
+      />
 
       {/* Help Modal */}
       <Modal visible={showHelp} transparent animationType="fade">

@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
 
@@ -601,34 +603,28 @@ export default function Game() {
         </View>
       </View>
 
-      {won && (
-        <View style={st.winOverlay}>
-          <View style={st.winCard}>
-            <Text style={st.winEmoji}>🎉</Text>
-            <Text style={st.winTitle}>{isLastLevel ? '全部通关！' : '通关成功！'}</Text>
-            <Text style={st.winSubtitle}>
-              步数 {moves} · 推箱 {pushes} · 用时 {fmtTime(elapsed)}
-            </Text>
-            {isLastLevel ? (
-              <TouchableOpacity style={st.winBtn} onPress={resetLevel}>
-                <Text style={st.winBtnText}>再玩一次</Text>
-              </TouchableOpacity>
-            ) : (
-              <View style={st.winBtns}>
-                <TouchableOpacity style={st.winBtn} onPress={goNextLevel}>
-                  <Text style={st.winBtnText}>下一关 →</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={st.winBtnOutline} onPress={resetLevel}>
-                  <Text style={st.winBtnOutlineText}>重来</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-            <TouchableOpacity style={st.winBackBtn} onPress={goBack}>
-              <Text style={st.winBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={won}
+        result="win"
+        title={isLastLevel ? '全部通关！' : '通关成功！'}
+        stats={[
+          { label: '步数', value: moves },
+          { label: '推箱', value: pushes },
+          { label: '用时', value: fmtTime(elapsed) },
+        ]}
+        actions={[
+          {
+            label: isLastLevel ? '再玩一次' : '下一关',
+            onPress: isLastLevel ? resetLevel : goNextLevel,
+          },
+          !isLastLevel && {
+            label: '重来',
+            onPress: resetLevel,
+            variant: 'secondary',
+          },
+          { label: '返回首页', onPress: goBack, variant: 'ghost' },
+        ].filter(Boolean)}
+      />
 
       <Modal visible={showLevels} transparent animationType="fade">
         <View style={st.modalOverlay}>

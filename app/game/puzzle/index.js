@@ -18,6 +18,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { ClipPath, Defs, Path, Image as SvgImage } from "react-native-svg";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const SOUND_POP = require("../../../assets/audio/pop.mp3");
 const SOUND_WRONG = require("../../../assets/audio/weidazhong.mp3");
 
@@ -1476,43 +1478,40 @@ export default function PuzzleGame() {
       {renderFloatingPiece()}
 
       {showComplete && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>🎉</Text>
-            <Text style={styles.overlayTitle}>拼图完成！</Text>
-            <Text style={styles.overlaySubtitle}>
-              用时 {formatTime(seconds)} · {moves} 步
-            </Text>
-            <TouchableOpacity
-              style={styles.overlayBtn}
-              onPress={() => {
+        <GameResultOverlay
+          result="win"
+          title="拼图完成！"
+          stats={[
+            { label: "用时", value: formatTime(seconds) },
+            { label: "步数", value: moves },
+          ]}
+          actions={[
+            {
+              label: "查看拼图",
+              onPress: () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setShowComplete(false);
-              }}
-            >
-              <Text style={styles.overlayBtnText}>查看拼图</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBtn}
-              onPress={() => {
+              },
+            },
+            {
+              label: "再来一局",
+              onPress: () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 resetGame(gridSize);
-              }}
-            >
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => {
+              },
+              variant: "secondary",
+            },
+            {
+              label: "返回列表",
+              onPress: () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setShowComplete(false);
                 router.back();
-              }}
-            >
-              <Text style={styles.overlayBackText}>返回列表</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+              },
+              variant: "ghost",
+            },
+          ]}
+        />
       )}
 
       <Modal visible={showPreview} transparent animationType="fade">

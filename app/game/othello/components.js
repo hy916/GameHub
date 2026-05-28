@@ -1,5 +1,6 @@
 import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import {
   BLACK,
   BOARD_SIZE,
@@ -134,23 +135,19 @@ export function OthelloBoard({ board, validMoves, lastMove, onCellPress }) {
   );
 }
 
-export function GameOverlay({ winner, counts, onRestart, onBack, restartLabel = '再来一局' }) {
+export function GameOverlay({ winner, counts, result, onRestart, onBack, restartLabel = '再来一局' }) {
   if (!winner) return null;
 
   return (
-    <View style={styles.overlay}>
-      <View style={styles.overlayCard}>
-        <Text style={styles.overlayEmoji}>{winner === DRAW ? '🤝' : '🎉'}</Text>
-        <Text style={styles.overlayTitle}>{getWinnerText(winner)}</Text>
-        <Text style={styles.overlaySub}>⚫ {counts.black} - ⚪ {counts.white}</Text>
-        <TouchableOpacity style={styles.overlayBtn} onPress={onRestart}>
-          <Text style={styles.overlayBtnText}>{restartLabel}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.overlayBackBtn} onPress={onBack}>
-          <Text style={styles.overlayBackText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={result || (winner === DRAW ? 'draw' : 'win')}
+      title={getWinnerText(winner)}
+      stats={[{ label: '比分', value: `黑 ${counts.black} - 白 ${counts.white}` }]}
+      primaryLabel={restartLabel}
+      onPrimaryPress={onRestart}
+      secondaryLabel="返回首页"
+      onSecondaryPress={onBack}
+    />
   );
 }
 

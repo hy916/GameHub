@@ -20,6 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 
 const { width, height } = Dimensions.get('window');
 
@@ -102,24 +103,22 @@ function OnlineWaiting({ onCancel }) {
 }
 
 function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
+  const result = title.includes('平局')
+    ? 'draw'
+    : title.includes('赢')
+      ? 'win'
+      : 'lose';
+
   return (
-    <View style={st.overlay}>
-      <View style={st.overlayCard}>
-        <Text style={st.overlayEmoji}>
-          {title.includes('赢') ? '🎉' : title.includes('平局') ? '🤝' : '💥'}
-        </Text>
-        <Text style={st.overlayTitle}>{title}</Text>
-        {subtitle ? <Text style={st.overlaySubtitle}>{subtitle}</Text> : null}
-        {onRestart ? (
-          <TouchableOpacity style={st.overlayBtn} onPress={onRestart}>
-            <Text style={st.overlayBtnText}>{onRestartLabel || '再来一局'}</Text>
-          </TouchableOpacity>
-        ) : null}
-        <TouchableOpacity style={st.overlayBackBtn} onPress={onBack}>
-          <Text style={st.overlayBackText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={result}
+      title={title}
+      subtitle={subtitle}
+      primaryLabel={onRestartLabel || '再来一局'}
+      onPrimaryPress={onRestart}
+      secondaryLabel="返回首页"
+      onSecondaryPress={onBack}
+    />
   );
 }
 

@@ -18,6 +18,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
 const PAD = 12;
@@ -370,46 +372,31 @@ export default function Game() {
         </View>
       </View>
 
-      {/* Win overlay */}
-      {won && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>🎉</Text>
-            <Text style={st.overlayTitle}>全部配对成功！</Text>
-            <Text style={st.starRow}>
-              {stars >= 1 ? '⭐' : '☆'}{stars >= 2 ? '⭐' : '☆'}{stars >= 3 ? '⭐' : '☆'}
-            </Text>
-            <Text style={st.overlaySubtitle}>
-              总步数：{moves}　剩余时间：{formatTime(timeLeft)}
-            </Text>
-            <TouchableOpacity style={st.overlayBtn} onPress={restart}>
-              <Text style={st.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={st.overlayBackBtn} onPress={backToMenu}>
-              <Text style={st.overlayBackText}>返回列表</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {/* Game over overlay (time up) */}
-      {gameOver && !won && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>⏰</Text>
-            <Text style={st.overlayTitle}>时间到！</Text>
-            <Text style={st.overlaySubtitle}>
-              已配对：{matchedPairs}/{pairCount}　总步数：{moves}
-            </Text>
-            <TouchableOpacity style={st.overlayBtn} onPress={restart}>
-              <Text style={st.overlayBtnText}>再试一次</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={st.overlayBackBtn} onPress={backToMenu}>
-              <Text style={st.overlayBackText}>返回列表</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={won || (gameOver && !won)}
+        result={won ? 'win' : 'lose'}
+        title={won ? '全部配对成功！' : '时间到！'}
+        subtitle={
+          won
+            ? `${stars >= 1 ? '⭐' : '☆'}${stars >= 2 ? '⭐' : '☆'}${stars >= 3 ? '⭐' : '☆'}`
+            : undefined
+        }
+        stats={
+          won
+            ? [
+                { label: '总步数', value: moves },
+                { label: '剩余时间', value: formatTime(timeLeft) },
+              ]
+            : [
+                { label: '已配对', value: `${matchedPairs}/${pairCount}` },
+                { label: '总步数', value: moves },
+              ]
+        }
+        primaryLabel={won ? '再来一局' : '再试一次'}
+        onPrimaryPress={restart}
+        secondaryLabel="返回列表"
+        onSecondaryPress={backToMenu}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.helpOverlay}>

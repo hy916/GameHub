@@ -17,6 +17,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import { useOnline } from '../../../contexts/OnlineContext';
 import {
   countNextIdioms,
@@ -176,21 +178,17 @@ function OnlineWaiting({ onCancel }) {
 }
 
 function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
+  const won = title?.includes('赢') || title?.includes('胜');
   return (
-    <View style={st.overlay}>
-      <View style={st.overlayCard}>
-        <Text style={st.overlayTitle}>{title}</Text>
-        {subtitle ? <Text style={st.overlaySubtitle}>{subtitle}</Text> : null}
-        {onRestart ? (
-          <TouchableOpacity style={st.overlayBtn} onPress={onRestart}>
-            <Text style={st.overlayBtnText}>{onRestartLabel || '再来一局'}</Text>
-          </TouchableOpacity>
-        ) : null}
-        <TouchableOpacity style={st.overlayBackBtn} onPress={onBack}>
-          <Text style={st.overlayBackText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={won ? 'win' : 'lose'}
+      title={title}
+      subtitle={subtitle}
+      primaryLabel={onRestartLabel || '再来一局'}
+      onPrimaryPress={onRestart}
+      secondaryLabel="返回首页"
+      onSecondaryPress={onBack}
+    />
   );
 }
 

@@ -13,6 +13,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
 const { width, height } = Dimensions.get("window");
@@ -547,26 +549,18 @@ export default function SolitaireGame() {
         </ScrollView>
       </ScrollView>
 
-      {winner && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>🎉</Text>
-            <Text style={st.overlayTitle}>你赢了！</Text>
-            <TouchableOpacity style={st.overlayBtn} onPress={restart}>
-              <Text style={st.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={st.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={st.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={winner}
+        result="win"
+        title="你赢了！"
+        primaryLabel="再来一局"
+        onPrimaryPress={restart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.helpOverlay}>

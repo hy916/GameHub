@@ -14,6 +14,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import { getAIMove } from './go-ai';
 
 const { width, height } = Dimensions.get('window');
@@ -530,18 +531,24 @@ export default function GoGame() {
         </View>
       )}
 
-      {winner && (
-        <View style={ss.overlay}>
-          <View style={ss.overlayCard}>
-            <Text style={ss.overlayEmoji}>{winner === 'draw' ? '🤝' : '🎉'}</Text>
-            <Text style={ss.overlayTitle}>{winner === 'draw' ? '平局！' : winner === BLACK ? '黑棋获胜！' : '白棋获胜！'}</Text>
-            <TouchableOpacity style={ss.overlayBtn} onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}>
-              <Text style={ss.overlayBtnText}>{gameMode === MODE.ONLINE ? (oppRestart ? '同意重新开始' : restartSent ? '已发送' : '重新开始') : '再来一局'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={ss.overlayBackBtn} onPress={handleBack}><Text style={ss.overlayBackText}>返回首页</Text></TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={!!winner}
+        result={
+          winner === 'draw'
+            ? 'draw'
+            : (gameMode === MODE.AI && winner === WHITE) ||
+                (gameMode === MODE.ONLINE &&
+                  myColor &&
+                  winner !== (myColor === 'black' ? BLACK : WHITE))
+              ? 'lose'
+              : 'win'
+        }
+        title={winner === 'draw' ? '平局！' : winner === BLACK ? '黑棋获胜！' : '白棋获胜！'}
+        primaryLabel={gameMode === MODE.ONLINE ? (oppRestart ? '同意重新开始' : restartSent ? '已发送' : '重新开始') : '再来一局'}
+        onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={handleBack}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={ss.helpOverlay}>

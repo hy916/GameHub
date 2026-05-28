@@ -14,7 +14,7 @@ import {
   StatusPanel,
   TopBar,
 } from './components';
-import { BLACK, MODE, WHITE } from './constants';
+import { BLACK, DRAW, MODE, WHITE } from './constants';
 import {
   advanceTurn,
   applyMove,
@@ -346,6 +346,16 @@ export default function OthelloGame() {
       <GameOverlay
         winner={game.winner}
         counts={counts}
+        result={
+          game.winner === DRAW
+            ? 'draw'
+            : (mode === MODE.AI && game.winner === WHITE) ||
+                (mode === MODE.ONLINE &&
+                  myOnlinePlayer &&
+                  game.winner !== myOnlinePlayer)
+              ? 'lose'
+              : 'win'
+        }
         onRestart={handleRestart}
         onBack={goBack}
         restartLabel={restartLabel}

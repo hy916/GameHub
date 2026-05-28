@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
@@ -977,76 +978,49 @@ export default function Blackjack() {
       </View>
 
       {showOverlay && !isOnline && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>
-              {message.includes("赢")
-                ? "🎉"
-                : message.includes("平")
-                  ? "🤝"
-                  : "😞"}
-            </Text>
-            <Text style={styles.overlayTitle}>
-              {message === "爆牌了！你输了" ? "你爆牌了！" : message}
-            </Text>
-            <Text style={styles.overlaySubtitle}>剩余筹码：{chips}</Text>
-            <TouchableOpacity
-              style={[styles.overlayBtn, { minHeight: MIN_BTN }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowOverlay(false);
-                setGameState("betting");
-                setPlayerHand([]);
-                setDealerHand([]);
-                setMessage("请下注");
-              }}
-            >
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={handleBack}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <GameResultOverlay
+          result={message.includes("平") ? "draw" : message.includes("赢") ? "win" : "lose"}
+          title={message === "爆牌了！你输了" ? "你爆牌了！" : message}
+          stats={[{ label: "剩余筹码", value: chips }]}
+          primaryLabel="再来一局"
+          onPrimaryPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowOverlay(false);
+            setGameState("betting");
+            setPlayerHand([]);
+            setDealerHand([]);
+            setMessage("请下注");
+          }}
+          secondaryLabel="返回首页"
+          onSecondaryPress={handleBack}
+        />
       )}
 
       {isOnline && onlineRound === "over" && myOnlineResult && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>
-              {myOnlineResult.title.includes("赢")
-                ? "🎉"
-                : myOnlineResult.title.includes("平")
-                  ? "🤝"
-                  : "😞"}
-            </Text>
-            <Text style={styles.overlayTitle}>{myOnlineResult.title}</Text>
-            <Text style={styles.overlaySubtitle}>
-              你 {myOnlineResult.playerVal} / 庄家 {myOnlineResult.dealerVal}
-            </Text>
-            {opponentResult && (
-              <Text style={styles.overlayNote}>
-                对手：{opponentResult.title} ·{" "}
-                {onlineState.chips[opponentColor]}筹码
-              </Text>
-            )}
-            <TouchableOpacity
-              style={[styles.overlayBtn, { minHeight: MIN_BTN }]}
-              onPress={() => sendOnlineAction("new_round")}
-            >
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={handleBack}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <GameResultOverlay
+          result={
+            myOnlineResult.title.includes("平")
+              ? "draw"
+              : myOnlineResult.title.includes("赢")
+                ? "win"
+                : "lose"
+          }
+          title={myOnlineResult.title}
+          stats={[
+            { label: "你", value: myOnlineResult.playerVal },
+            { label: "庄家", value: myOnlineResult.dealerVal },
+            { label: "筹码", value: onlineState.chips[myOnlineColor] },
+          ]}
+          message={
+            opponentResult
+              ? `对手：${opponentResult.title} · ${onlineState.chips[opponentColor]}筹码`
+              : undefined
+          }
+          primaryLabel="再来一局"
+          onPrimaryPress={() => sendOnlineAction("new_round")}
+          secondaryLabel="返回首页"
+          onSecondaryPress={handleBack}
+        />
       )}
 
       <Modal visible={showHelp} transparent animationType="fade">

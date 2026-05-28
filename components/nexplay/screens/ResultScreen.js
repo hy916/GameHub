@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Image, Text, TouchableOpacity, View } from "react-native";
+import { View } from "react-native";
 
+import GameResultOverlay from "../../game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
-import { Background, PrimaryButton, Reward } from "../components";
-import { profileArt, uiIcons } from "../constants";
+import { Background, Reward } from "../components";
+import { profileArt } from "../constants";
 import styles from "../styles";
 
 function ResultScreen({ setScreen, victory = true, onProfileChange }) {
@@ -17,65 +18,64 @@ function ResultScreen({ setScreen, victory = true, onProfileChange }) {
       .catch(() => {});
   }, [onProfileChange, victory]);
 
+  const actions = victory
+    ? [
+        { label: "再来一局", onPress: () => setScreen("battle") },
+        {
+          label: "分享战绩",
+          onPress: () => setScreen("match"),
+          variant: "secondary",
+        },
+        {
+          label: "返回大厅",
+          onPress: () => setScreen("home"),
+          variant: "ghost",
+        },
+      ]
+    : [
+        { label: "复盘分析", onPress: () => setScreen("battle") },
+        {
+          label: "再战一局",
+          onPress: () => setScreen("match"),
+          variant: "secondary",
+        },
+        {
+          label: "返回大厅",
+          onPress: () => setScreen("home"),
+          variant: "ghost",
+        },
+      ];
+
   return (
     <Background>
-      <View style={styles.resultScreen}>
-        <Image
-          source={victory ? uiIcons.result.victory : uiIcons.result.defeat}
-          style={styles.resultBadgeImage}
-        />
-        <Text
-          style={[
-            styles.resultTitle,
-            victory ? styles.victoryText : styles.defeatText,
-          ]}
-        >
-          {victory ? "VICTORY" : "DEFEAT"}
-        </Text>
+      <GameResultOverlay
+        mode="screen"
+        result={victory ? "win" : "lose"}
+        subtitle={victory ? "+10 经验" : "本局表现"}
+        stats={
+          victory
+            ? []
+            : [
+                { label: "最佳操作", value: "3 次" },
+                { label: "失误决策", value: "2 次" },
+              ]
+        }
+        message={
+          victory
+            ? undefined
+            : "你在第 8 步选择了防守，更优解能控制左上角。"
+        }
+        actions={actions}
+      >
         {victory ? (
-          <>
-            <Text style={styles.xp}>+10 经验</Text>
-            <View style={styles.rewardRow}>
-              <Reward icon={profileArt.coin} text="金币 +10" />
-              <Reward icon={profileArt.exp} text="经验 +10" />
-            </View>
-          </>
-        ) : (
-          <View style={styles.defeatPanel}>
-            <Text style={styles.defeatPanelTitle}>本局表现</Text>
-            <View style={styles.performanceRow}>
-              <Text style={styles.performance}>最佳操作{"\n"}3 次</Text>
-              <Text style={styles.performance}>失误决策{"\n"}2 次</Text>
-            </View>
-            <Text style={styles.aiAdvice}>
-              你在第 8 步选择了防守，更优解能控制左上角。
-            </Text>
+          <View style={styles.rewardRow}>
+            <Reward icon={profileArt.coin} text="金币 +10" />
+            <Reward icon={profileArt.exp} text="经验 +10" />
           </View>
-        )}
-        <PrimaryButton
-          onPress={() => setScreen("battle")}
-          style={styles.resultButton}
-        >
-          {victory ? "再来一局" : "复盘分析"}
-        </PrimaryButton>
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => setScreen("match")}
-        >
-          <Text style={styles.secondaryText}>
-            {victory ? "分享战绩" : "再战一局"}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => setScreen("home")}
-        >
-          <Text style={styles.secondaryText}>返回大厅</Text>
-        </TouchableOpacity>
-      </View>
+        ) : null}
+      </GameResultOverlay>
     </Background>
   );
 }
 
 export default ResultScreen;
-

@@ -20,6 +20,8 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import Svg, { Path, Text as SvgText, G } from 'react-native-svg';
 
 const { width: SW, height: SH } = Dimensions.get('window');
@@ -418,32 +420,22 @@ export default function LuckyWheel() {
 
       {/* Result overlay */}
       {showOverlay && result && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>🎉</Text>
-            <Text style={styles.overlayTitle}>恭喜获得</Text>
-            <Text style={styles.overlayPrize}>{result}</Text>
-            <TouchableOpacity
-              style={[styles.overlayBtn, { minHeight: MIN_BTN }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowOverlay(false);
-                setResult(null);
-              }}
-            >
-              <Text style={styles.overlayBtnText}>再来一次</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <GameResultOverlay
+          result="win"
+          title="恭喜获得"
+          subtitle={result}
+          primaryLabel="再来一次"
+          onPrimaryPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowOverlay(false);
+            setResult(null);
+          }}
+          secondaryLabel="返回首页"
+          onSecondaryPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
+        />
       )}
 
       {/* Editor modal */}

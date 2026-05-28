@@ -16,6 +16,7 @@ import {
 import { ANIMAL_IMG, CELL_IMG } from "./constants";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { getAIMove } from "./animalchess-ai";
 
 const { width, height } = Dimensions.get("window");
@@ -685,31 +686,30 @@ export default function AnimalChessGame() {
         <Text style={ss.legText}>虎狮跳河 | 陷阱无防 | 进兽穴胜</Text>
       </View>
 
-      {winner && (
-        <View style={ss.overlay}>
-          <View style={ss.ovCard}>
-            <Text style={ss.ovEmoji}>🎉</Text>
-            <Text style={ss.ovTitle}>{sideName(winner)} 获胜！</Text>
-            <TouchableOpacity
-              style={ss.ovBtn}
-              onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
-            >
-              <Text style={ss.ovBtnT}>
-                {gameMode === MODE.ONLINE
-                  ? oppRestart
-                    ? "同意重新开始"
-                    : restartSent
-                      ? "已发送"
-                      : "重新开始"
-                  : "再来一局"}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={ss.ovBack} onPress={handleBack}>
-              <Text style={ss.ovBackT}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={!!winner}
+        result={
+          (gameMode === MODE.AI && winner === BLUE) ||
+          (gameMode === MODE.ONLINE &&
+            myColor &&
+            winner !== (myColor === "black" ? RED : BLUE))
+            ? "lose"
+            : "win"
+        }
+        title={winner ? `${sideName(winner)} 获胜！` : ""}
+        primaryLabel={
+          gameMode === MODE.ONLINE
+            ? oppRestart
+              ? "同意重新开始"
+              : restartSent
+                ? "已发送"
+                : "重新开始"
+            : "再来一局"
+        }
+        onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={handleBack}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={ss.hOverlay}>

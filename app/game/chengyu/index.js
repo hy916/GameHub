@@ -17,6 +17,7 @@ import { IDIOMS } from '../../../constants/chengyu/idioms';
 import { IDIOM_STORIES } from '../../../constants/chengyu/idiomStories';
 import { AnimatedCard, AnimatedSlotCard, FloatingScore } from '../../../components/chengyu/AnimatedCard';
 import { LottieBurst } from '../../../components/chengyu/LottieBurst';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import { haptic, playSound, preloadGameSounds, startBgm, stopBgm, unloadGameSounds } from '../../../utils/chengyu/feedback';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
@@ -308,21 +309,33 @@ function GameScreen({ game, pressCard, useHint, setPage, setModal }) {
 function GameModal({ modal, game, onClose, replay, home, next, setStoryWord }) {
   if (!modal || !game) return null;
   const win = modal.type === 'win';
-  return <Modal transparent animationType="fade" visible>
-    <View style={styles.modalOverlay}><View style={styles.modalBox}>
+  return (
+    <GameResultOverlay
+      result={win ? 'win' : 'lose'}
+      title={win ? '通关成功' : '槽位已满'}
+      subtitle={win ? starText(modal.stars) : undefined}
+      stats={win ? [{ label: '得分', value: game.score }] : []}
+      message={win ? undefined : '没有可匹配的成语，重来一局吧。'}
+      actions={[
+        win && !game.isDaily && game.level < 3
+          ? { label: '下一关', onPress: next }
+          : !win && { label: '继续看', onPress: onClose },
+        { label: '重玩', onPress: replay, variant: 'secondary' },
+        { label: '主页', onPress: home, variant: 'ghost' },
+      ].filter(Boolean)}
+    >
       <LottieBurst type={win ? 'success' : 'combo'} visible={win} size={180} />
-      <Text style={styles.modalIcon}>{win ? '🏆' : '😵'}</Text>
-      <Text style={styles.modalTitle}>{win ? '通关成功' : '槽位已满'}</Text>
-      {win ? <><Text style={styles.modalStars}>{starText(modal.stars)}</Text><Text style={styles.modalScore}>得分 {game.score}</Text></> : <Text style={styles.modalDesc}>没有可匹配的成语，重来一局吧。</Text>}
-      {win && modal.newly?.length > 0 && <ScrollView style={styles.unlockBox}>{modal.newly.map(w => <Pressable key={w} onPress={() => setStoryWord(w)}><Text style={styles.unlockItem}>📜 新解锁：{w}</Text></Pressable>)}</ScrollView>}
-      <View style={styles.modalBtns}>
-        <Pressable style={styles.secondaryBtn} onPress={home}><Text style={styles.btnText}>主页</Text></Pressable>
-        <Pressable style={styles.secondaryBtn} onPress={replay}><Text style={styles.btnText}>重玩</Text></Pressable>
-        {win && !game.isDaily && game.level < 3 && <Pressable style={styles.primaryBtn} onPress={next}><Text style={styles.primaryText}>下一关</Text></Pressable>}
-        {!win && <Pressable style={styles.primaryBtn} onPress={onClose}><Text style={styles.primaryText}>继续看</Text></Pressable>}
-      </View>
-    </View></View>
-  </Modal>;
+      {win && modal.newly?.length > 0 && (
+        <ScrollView style={styles.unlockBox}>
+          {modal.newly.map(w => (
+            <Pressable key={w} onPress={() => setStoryWord(w)}>
+              <Text style={styles.unlockItem}>📜 新解锁：{w}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+    </GameResultOverlay>
+  );
 }
 
 function StoryCollection({ save, filterDiff, setFilterDiff, setPage, setStoryWord, storyWord }) {

@@ -44,6 +44,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { create } from "zustand";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 // 技能池配置：title/desc 只负责 UI 展示；具体数值在下面的调试参数区统一调整。
 const SKILLS = {
   split: { title: "分裂箭", desc: "每级额外增加 1 支箭" }, // 分裂箭 UI 文案，实际箭数由 getSplitAngleOffsets 控制，且不受技能削弱倍率影响。
@@ -3685,23 +3687,19 @@ export default function StickmanArcherGame() {
       )}
 
       {gameOver && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.gameOverPanel}>
-            <Text style={styles.gameOverTitle}>游戏结束</Text>
-            <Text style={styles.gameOverScore}>最终分数：{score}</Text>
-            <Text style={styles.gameOverScore}>
-              到达进度：第 {chapter} 章 第 {stage} 关 第 {wave}/
-              {WAVES_PER_STAGE} 波
-            </Text>
-            <TouchableOpacity
-              activeOpacity={0.86}
-              style={styles.restartButton}
-              onPress={resetGame}
-            >
-              <Text style={styles.restartText}>重新开始</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <GameResultOverlay
+          result="lose"
+          title="游戏结束"
+          stats={[
+            { label: "最终分数", value: score },
+            {
+              label: "到达进度",
+              value: `第 ${chapter} 章 第 ${stage} 关 第 ${wave}/${WAVES_PER_STAGE} 波`,
+            },
+          ]}
+          primaryLabel="重新开始"
+          onPrimaryPress={resetGame}
+        />
       )}
     </GestureHandlerRootView>
   );

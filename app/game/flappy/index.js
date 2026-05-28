@@ -21,6 +21,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
@@ -422,32 +424,24 @@ export default function FlappyGame() {
 
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>💥</Text>
-            <Text style={styles.overlayTitle}>游戏结束</Text>
-            <Text style={styles.overlayScore}>得分：{score}</Text>
-            {bestScore > 0 && (
-              <Text style={styles.bestScoreText}>最高分：{bestScore}</Text>
-            )}
-            <TouchableOpacity
-              style={styles.overlayBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                restartGame();
-              }}
-            >
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
+          <GameResultOverlay
+            result="lose"
+            title="游戏结束"
+            stats={[
+              { label: "得分", value: score },
+              bestScore > 0 && { label: "最高分", value: bestScore },
+            ].filter(Boolean)}
+            primaryLabel="再来一局"
+            onPrimaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              restartGame();
+            }}
+            secondaryLabel="返回首页"
+            onSecondaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+          />
         </Animated.View>
       )}
       <Modal visible={showHelp} transparent animationType="fade">

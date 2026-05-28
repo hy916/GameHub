@@ -16,6 +16,8 @@ import {
   View,
 } from "react-native";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const { width } = Dimensions.get("window");
 const IMG_WIDTH = width - 30;
 const IMG_HEIGHT = IMG_WIDTH * 0.6;
@@ -581,9 +583,6 @@ export default function FindDiffGame() {
       setLifeNum(nowLife);
       if (nowLife <= 0) {
         setIsGameOver(true);
-        Alert.alert("游戏失败", "生命值用完啦，重新挑战吧！", [
-          { text: "重新开始", onPress: () => resetCurrentLevel(curLevelIdx) },
-        ]);
       }
     }
   };
@@ -786,33 +785,33 @@ export default function FindDiffGame() {
         </TouchableOpacity>
       </View>
 
-      {isLevelWin && (
-        <Animated.View
-          style={[
-            styles.winPopup,
-            { transform: [{ scale: winScaleAnim.current }] },
-          ]}
-        >
-          <Text style={styles.winTitle}>🎉 恭喜通关</Text>
-          <Text style={styles.starShow}>{renderStar()}</Text>
-          <Text style={styles.winInfo}>用时：{formatTime(gameTime)}</Text>
-          <Text style={styles.winInfo}>点击次数：{clickCount}</Text>
-          {curLevelIdx < LEVELS.length - 1 && (
-            <TouchableOpacity
-              style={styles.winNextBtn}
-              onPress={() => resetCurrentLevel(curLevelIdx + 1)}
-            >
-              <Text style={styles.winNextBtnText}>下一关 ▶</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={styles.winSelectBtn}
-            onPress={() => setShowLevelPage(true)}
-          >
-            <Text style={styles.winSelectBtnText}>选择关卡</Text>
-          </TouchableOpacity>
-        </Animated.View>
-      )}
+      <GameResultOverlay
+        visible={isLevelWin}
+        result="win"
+        title="恭喜通关"
+        subtitle={renderStar()}
+        stats={[
+          { label: "用时", value: formatTime(gameTime) },
+          { label: "点击次数", value: clickCount },
+        ]}
+        actions={[
+          curLevelIdx < LEVELS.length - 1 && {
+            label: "下一关",
+            onPress: () => resetCurrentLevel(curLevelIdx + 1),
+          },
+          { label: "选择关卡", onPress: () => setShowLevelPage(true), variant: "secondary" },
+        ].filter(Boolean)}
+      />
+      <GameResultOverlay
+        visible={isGameOver}
+        result="lose"
+        title="游戏失败"
+        subtitle="生命值用完啦"
+        primaryLabel="重新开始"
+        onPrimaryPress={() => resetCurrentLevel(curLevelIdx)}
+        secondaryLabel="选择关卡"
+        onSecondaryPress={() => setShowLevelPage(true)}
+      />
     </View>
   );
 }

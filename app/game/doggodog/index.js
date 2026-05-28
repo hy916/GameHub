@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useReducer, useRef } from "react";
 import {
   ImageBackground,
-  Modal,
   PanResponder,
   Pressable,
   SafeAreaView,
@@ -14,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { DOG_CONFIG, DOG_DIFFICULTY, getDogColor, getDogGlow } from "../../../constants/doggodog/config";
 import { DOGGODOG_SVG_ICONS } from "../../../components/doggodog/SvgIcons";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
 
@@ -527,21 +527,20 @@ export default function DogGoDogGame() {
           <Tool icon="return-down-forward" label="取消撤回" onPress={() => dispatch({ type: "redo" })} disabled={!state.redoStack.length} />
         </View>
 
-        <Modal transparent visible={state.status !== "playing" || !!state.message} animationType="fade">
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={[styles.modalTitle, state.status === "won" ? styles.winText : styles.failText]}>
-                {state.message || "提示"}
-              </Text>
-              <Pressable
-                style={styles.modalButton}
-                onPress={() => dispatch({ type: state.status === "won" ? "next" : "restart" })}
-              >
-                <Text style={styles.modalButtonText}>{state.status === "won" ? "下一关" : "重新开始"}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
+        <GameResultOverlay
+          visible={state.status !== "playing"}
+          result={state.status === "won" ? "win" : "lose"}
+          title={state.message || (state.status === "won" ? "恭喜过关！" : "游戏结束")}
+          stats={[
+            { label: "关卡", value: state.level },
+            { label: "分数", value: state.score },
+            { label: "步数", value: state.moves },
+          ]}
+          primaryLabel={state.status === "won" ? "下一关" : "重新开始"}
+          onPrimaryPress={() => dispatch({ type: state.status === "won" ? "next" : "restart" })}
+          secondaryLabel="返回游戏库"
+          onSecondaryPress={() => router.back()}
+        />
       </SafeAreaView>
     </ImageBackground>
   );

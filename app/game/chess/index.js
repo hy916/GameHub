@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 
 const { width, height } = Dimensions.get('window');
 const MIN_TOUCH = width >= 768 ? 64 : 48;
@@ -637,27 +638,23 @@ export default function ChessGame() {
         </ScrollView>
       </ScrollView>
 
-      {winner && (
-        <View style={s.overlay}>
-          <View style={s.overlayCard}>
-            <Text style={s.overlayEmoji}>{winner === 'draw' ? '🤝' : '🎉'}</Text>
-            <Text style={s.overlayTitle}>
-              {winner === 'draw' ? '平局！' : `${sideName(winner)} 获胜！`}
-            </Text>
-            <Text style={s.overlaySub}>
-              {winner === 'draw' ? '逼和 (Stalemate)' : '将杀 (Checkmate)'}
-            </Text>
-            <TouchableOpacity style={s.overlayBtn} onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}>
-              <Text style={s.overlayBtnText}>
-                {gameMode === MODE.ONLINE ? (oppRestart ? '同意重新开始' : restartSent ? '已发送' : '重新开始') : '再来一局'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.overlayBackBtn} onPress={handleBack}>
-              <Text style={s.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={!!winner}
+        result={
+          winner === 'draw'
+            ? 'draw'
+            : (gameMode === MODE.AI && winner === BLACK) ||
+                (gameMode === MODE.ONLINE && mySide && winner !== mySide)
+              ? 'lose'
+              : 'win'
+        }
+        title={winner === 'draw' ? '平局！' : winner ? `${sideName(winner)} 获胜！` : ''}
+        subtitle={winner === 'draw' ? '逼和 (Stalemate)' : winner ? '将杀 (Checkmate)' : ''}
+        primaryLabel={gameMode === MODE.ONLINE ? (oppRestart ? '同意重新开始' : restartSent ? '已发送' : '重新开始') : '再来一局'}
+        onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={handleBack}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={s.helpOverlay}>

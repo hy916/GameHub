@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameBoard from './GameBoard';
 import { generatePuzzle } from './mazeGenerator';
 import { findWaterFlow } from './pathFinder';
@@ -180,41 +182,29 @@ export default function Game() {
         isWon={won}
       />
 
-      {/* 胜利覆盖层 */}
-      {won && (
-        <View style={st.overlay}>
-          <View style={st.ovCard}>
-            <Text style={st.ovEmoji}>💧</Text>
-            <Text style={st.ovTitle}>水管连通！</Text>
-            <Text style={st.ovSub}>
-              {LEVELS[levelIndex].label} · 共 {moves} 步
-            </Text>
-            <TouchableOpacity
-              style={st.ovBtn}
-              onPress={() => {
-                if (levelIndex < LEVELS.length - 1) {
-                  changeLevel(levelIndex + 1);
-                } else {
-                  restart();
-                }
-              }}
-            >
-              <Text style={st.ovBtnT}>
-                {levelIndex < LEVELS.length - 1 ? '下一关' : '再来一局'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={st.ovBtn2} onPress={restart}>
-              <Text style={st.ovBtn2T}>重玩本关</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={st.ovBack}
-              onPress={() => router.back()}
-            >
-              <Text style={st.ovBackT}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={won}
+        result="win"
+        title="水管连通！"
+        stats={[
+          { label: '关卡', value: LEVELS[levelIndex].label },
+          { label: '步数', value: moves },
+        ]}
+        actions={[
+          {
+            label: levelIndex < LEVELS.length - 1 ? '下一关' : '再来一局',
+            onPress: () => {
+              if (levelIndex < LEVELS.length - 1) {
+                changeLevel(levelIndex + 1);
+              } else {
+                restart();
+              }
+            },
+          },
+          { label: '重玩本关', onPress: restart, variant: 'secondary' },
+          { label: '返回首页', onPress: () => router.back(), variant: 'ghost' },
+        ]}
+      />
 
       {/* 帮助模态框 */}
       <Modal visible={showHelp} transparent animationType="fade">

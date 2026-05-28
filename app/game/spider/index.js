@@ -13,6 +13,8 @@ import {
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const SOUND_KAPAI = require('../../../assets/audio/kapai.mp3');
 
 const { width, height } = Dimensions.get('window');
@@ -422,19 +424,19 @@ export default function SpiderSolitaireGame() {
         )})}
       </ScrollView>
 
-      {winner && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>🎉</Text>
-            <Text style={st.overlayTitle}>恭喜通关！</Text>
-            <Text style={st.overlaySub}>完成 {TOTAL_SETS} 组 · 得分 {game.score}</Text>
-            <TouchableOpacity style={st.overlayBtn} onPress={restart}><Text style={st.overlayBtnText}>再来一局</Text></TouchableOpacity>
-            <TouchableOpacity style={st.overlayBackBtn} onPress={() => router.back()}>
-              <Text style={st.overlayBackText}>返回列表</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={winner}
+        result="win"
+        title="恭喜通关！"
+        stats={[
+          { label: '完成组数', value: TOTAL_SETS },
+          { label: '得分', value: game.score },
+        ]}
+        primaryLabel="再来一局"
+        onPrimaryPress={restart}
+        secondaryLabel="返回列表"
+        onSecondaryPress={() => router.back()}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.helpOverlay}>

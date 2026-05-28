@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPopstarMaxLevel, savePopstarMaxLevel } from '@/utils/storage';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const { width: SW, height: SH } = Dimensions.get('window');
 const GAP = 2;
 const PAD = 12;
@@ -158,78 +160,22 @@ function applyGravity(board) {
 function ResultOverlay({ type, score, bonus, remaining, level, isLast, onNext, onRetry, onBack }) {
   const won = type === 'won';
   return (
-    <View style={oy.overlay}>
-      <View style={oy.card}>
-        <Text style={oy.emoji}>{won ? '🎉' : '😞'}</Text>
-        <Text style={oy.title}>
-          {won ? (isLast ? '全部通关！' : '恭喜过关！') : '游戏结束'}
-        </Text>
-        {won && <Text style={oy.label}>{level.label} 完成</Text>}
-        <View style={oy.scoreRow}>
-          <Text style={oy.scoreLabel}>得分</Text>
-          <Text style={oy.scoreVal}>{score}</Text>
-        </View>
-        {bonus > 0 && (
-          <View style={oy.bonusRow}>
-            <Text style={oy.bonusLabel}>终局奖励</Text>
-            <Text style={oy.bonusVal}>+{bonus}</Text>
-          </View>
-        )}
-        <Text style={oy.remain}>剩余星星：{remaining} 个</Text>
-        {won && !isLast && (
-          <TouchableOpacity style={oy.btn} onPress={onNext}>
-            <Text style={oy.btnText}>下一关 ▶</Text>
-          </TouchableOpacity>
-        )}
-        {!won && (
-          <TouchableOpacity style={oy.btn} onPress={onRetry}>
-            <Text style={oy.btnText}>再试一次</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity style={oy.backBtn} onPress={onBack}>
-          <Text style={oy.backText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={won ? 'win' : 'lose'}
+      title={won ? (isLast ? '全部通关！' : '恭喜过关！') : '游戏结束'}
+      subtitle={won ? `${level.label} 完成` : undefined}
+      stats={[
+        { label: '得分', value: score },
+        bonus > 0 && { label: '终局奖励', value: `+${bonus}` },
+        { label: '剩余星星', value: `${remaining} 个` },
+      ].filter(Boolean)}
+      primaryLabel={won && !isLast ? '下一关' : won ? undefined : '再试一次'}
+      onPrimaryPress={won && !isLast ? onNext : won ? undefined : onRetry}
+      secondaryLabel="返回首页"
+      onSecondaryPress={onBack}
+    />
   );
 }
-
-const oy = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 100,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    padding: 32,
-    alignItems: 'center',
-    minWidth: 270,
-  },
-  emoji: { fontSize: 48, marginBottom: 10 },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 6 },
-  label: { fontSize: 14, color: '#888', marginBottom: 12 },
-  scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 4 },
-  scoreLabel: { fontSize: 15, color: '#666' },
-  scoreVal: { fontSize: 32, fontWeight: 'bold', color: '#FF6B6B' },
-  bonusRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 4 },
-  bonusLabel: { fontSize: 13, color: '#6BCB77' },
-  bonusVal: { fontSize: 20, fontWeight: 'bold', color: '#6BCB77' },
-  remain: { fontSize: 13, color: '#aaa', marginBottom: 18 },
-  btn: {
-    backgroundColor: '#4D96FF',
-    paddingHorizontal: 36,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 8,
-  },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  backBtn: { paddingVertical: 8 },
-  backText: { color: '#888', fontSize: 14 },
-});
 
 // ---- 主组件 ----
 export default function PopStarGame() {

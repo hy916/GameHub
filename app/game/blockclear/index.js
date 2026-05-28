@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const { width, height } = Dimensions.get('window');
 const GRID_SIZE = 10;
 const CELL_SIZE = Math.floor((width - 32) / GRID_SIZE);
@@ -54,19 +56,21 @@ function randomPiece() {
 
 function Overlay({ score, onRestart, onBack }) {
   return (
-    <View style={styles.overlay}>
-      <View style={styles.overlayCard}>
-        <Text style={styles.overlayEmoji}>💥</Text>
-        <Text style={styles.overlayTitle}>游戏结束</Text>
-        <Text style={styles.overlayScore}>最终得分：{score}</Text>
-        <TouchableOpacity style={styles.overlayBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onRestart(); }}>
-          <Text style={styles.overlayBtnText}>再来一局</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onBack(); }}>
-          <Text style={styles.overlayBackText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result="lose"
+      title="游戏结束"
+      stats={[{ label: '最终得分', value: score }]}
+      primaryLabel="再来一局"
+      onPrimaryPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onRestart();
+      }}
+      secondaryLabel="返回首页"
+      onSecondaryPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onBack();
+      }}
+    />
   );
 }
 

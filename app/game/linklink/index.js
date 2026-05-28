@@ -13,6 +13,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const baseScale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
@@ -282,7 +284,6 @@ function getCellSize(cols) {
 
 function GameOverOverlay({ result, score, onRestart, onBack }) {
   const isWin = result === "win";
-  const emoji = isWin ? "🎉" : result === "timeout" ? "⏰" : "😵";
   const title = isWin
     ? "恭喜通关！"
     : result === "timeout"
@@ -295,32 +296,22 @@ function GameOverOverlay({ result, score, onRestart, onBack }) {
       : "没有可以消除的方块了";
 
   return (
-    <View style={styles.overlay}>
-      <View style={styles.overlayCard}>
-        <Text style={styles.overlayEmoji}>{emoji}</Text>
-        <Text style={styles.overlayTitle}>{title}</Text>
-        <Text style={styles.overlaySubtitle}>{subtitle}</Text>
-        <Text style={styles.overlayScore}>得分：{score}</Text>
-        <TouchableOpacity
-          style={styles.overlayBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onRestart();
-          }}
-        >
-          <Text style={styles.overlayBtnText}>再来一局</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.overlayBackBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onBack();
-          }}
-        >
-          <Text style={styles.overlayBackText}>返回列表</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={isWin ? "win" : "lose"}
+      title={title}
+      subtitle={subtitle}
+      stats={[{ label: "得分", value: score }]}
+      primaryLabel="再来一局"
+      onPrimaryPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onRestart();
+      }}
+      secondaryLabel="返回列表"
+      onSecondaryPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onBack();
+      }}
+    />
   );
 }
 

@@ -1,7 +1,6 @@
 import React, { useEffect, useReducer, useRef } from "react";
 import {
   ImageBackground,
-  Modal,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -16,6 +15,7 @@ import { GameBoard } from "../../../components/codeandcode/GameBoard";
 import { LottieEffectLayer } from "../../../components/codeandcode/LottieEffectLayer";
 import { ScoreBar } from "../../../components/codeandcode/ScoreBar";
 import { SlotBar } from "../../../components/codeandcode/SlotBar";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
 
@@ -217,38 +217,21 @@ function ResultModal({ status, score, moves, level, message, onReset, onNext }) 
   const won = status === "won";
 
   return (
-    <Modal transparent visible={visible} animationType="fade">
-      <View style={styles.modalBackdrop}>
-        <View style={styles.modalCard}>
-          <Text style={[styles.modalTitle, won ? styles.winText : styles.failText]}>
-            {won ? "通关成功" : "游戏失败"}
-          </Text>
-          <Text style={styles.modalSub}>
-            {won ? "当前关卡所有卡牌已完成三消。" : message || "槽位已满。"}
-          </Text>
-          <View style={styles.modalStats}>
-            <View style={styles.modalStat}>
-              <Text style={styles.modalCaption}>关卡</Text>
-              <Text style={styles.modalValue}>{level}</Text>
-            </View>
-            <View style={styles.modalStat}>
-              <Text style={styles.modalCaption}>分数</Text>
-              <Text style={styles.modalValue}>{score}</Text>
-            </View>
-            <View style={styles.modalStat}>
-              <Text style={styles.modalCaption}>步数</Text>
-              <Text style={styles.modalValue}>{moves}</Text>
-            </View>
-          </View>
-          <Pressable onPress={won ? onNext : onReset} style={styles.modalButton}>
-            <Text style={styles.modalButtonText}>{won ? "下一关" : "再来一局"}</Text>
-          </Pressable>
-          <Pressable onPress={() => router.back()} style={styles.modalGhost}>
-            <Text style={styles.modalGhostText}>返回游戏库</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+    <GameResultOverlay
+      visible={visible}
+      result={won ? "win" : "lose"}
+      title={won ? "通关成功" : "游戏失败"}
+      subtitle={won ? "当前关卡所有卡牌已完成三消。" : message || "槽位已满。"}
+      stats={[
+        { label: "关卡", value: level },
+        { label: "分数", value: score },
+        { label: "步数", value: moves },
+      ]}
+      primaryLabel={won ? "下一关" : "再来一局"}
+      onPrimaryPress={won ? onNext : onReset}
+      secondaryLabel="返回游戏库"
+      onSecondaryPress={() => router.back()}
+    />
   );
 }
 

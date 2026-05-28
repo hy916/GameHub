@@ -23,6 +23,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 // 用横屏虚拟尺寸做游戏坐标，避免手机未完成旋转时仍按竖屏比例计算。
 const { width: rawWidth, height: rawHeight } = Dimensions.get("window");
 // 横屏宽度，所有水平移动、出生点和背景瓦片宽度都基于它。
@@ -1238,36 +1240,27 @@ export default function RunnerGame() {
 
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>💥</Text>
-            <Text style={styles.overlayTitle}>游戏结束</Text>
-            <Text style={styles.overlayScore}>
-              距离：{Math.floor(score / 10)}m
-            </Text>
-            {bestScore > 0 && (
-              <Text style={styles.bestText}>
-                最高：{Math.floor(bestScore / 10)}m
-              </Text>
-            )}
-            <TouchableOpacity
-              style={styles.overlayBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                restartGame();
-              }}
-            >
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
+          <GameResultOverlay
+            result="lose"
+            title="游戏结束"
+            stats={[
+              { label: "距离", value: `${Math.floor(score / 10)}m` },
+              bestScore > 0 && {
+                label: "最高",
+                value: `${Math.floor(bestScore / 10)}m`,
+              },
+            ].filter(Boolean)}
+            primaryLabel="再来一局"
+            onPrimaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              restartGame();
+            }}
+            secondaryLabel="返回首页"
+            onSecondaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+          />
         </Animated.View>
       )}
       <Modal visible={showHelp} transparent animationType="fade">

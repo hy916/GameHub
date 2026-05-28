@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
+
 const { width, height } = Dimensions.get('window');
 
 function generateSecret() {
@@ -176,26 +178,23 @@ export default function GuessNumber() {
         )}
       </ScrollView>
 
-      {gameOver && (
-        <View style={styles.overlay}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>🎉</Text>
-            <Text style={styles.overlayTitle}>恭喜猜中！</Text>
-            <Text style={styles.overlaySubtitle}>
-              答案：{secret.join('')}
-            </Text>
-            <Text style={styles.overlayInfo}>
-              共 {guesses.length} 次猜测 · {rating(guesses.length)}
-            </Text>
-            <TouchableOpacity style={[styles.overlayBtn, { minHeight: MIN_BTN }]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); reset(); }}>
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.overlayBackBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={gameOver}
+        result="win"
+        title="恭喜猜中！"
+        subtitle={`答案：${secret.join('')}`}
+        message={`共 ${guesses.length} 次猜测 · ${rating(guesses.length)}`}
+        primaryLabel="再来一局"
+        onPrimaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          reset();
+        }}
+        secondaryLabel="返回首页"
+        onSecondaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={styles.helpOverlay}>

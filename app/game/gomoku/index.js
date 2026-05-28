@@ -22,6 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { getAIMove } from "./gomoku-ai";
 
 const BOARD_SIZE = 15;
@@ -508,26 +509,24 @@ function OnlineWaiting({ onCancel }) {
 }
 
 function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
+  const result = title.includes("平局")
+    ? "draw"
+    : subtitle?.includes("输了")
+      ? "lose"
+      : title.includes("获胜")
+        ? "win"
+        : "lose";
+
   return (
-    <View style={styles.overlay}>
-      <View style={styles.overlayCard}>
-        <Text style={styles.overlayEmoji}>
-          {title.includes("获胜") ? "🎉" : title.includes("平局") ? "🤝" : "💥"}
-        </Text>
-        <Text style={styles.overlayTitle}>{title}</Text>
-        {subtitle && <Text style={styles.overlaySubtitle}>{subtitle}</Text>}
-        {onRestart && (
-          <TouchableOpacity style={styles.overlayBtn} onPress={onRestart}>
-            <Text style={styles.overlayBtnText}>
-              {onRestartLabel || "再来一局"}
-            </Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity style={styles.overlayBackBtn} onPress={onBack}>
-          <Text style={styles.overlayBackText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={result}
+      title={title}
+      subtitle={subtitle}
+      primaryLabel={onRestartLabel || "再来一局"}
+      onPrimaryPress={onRestart}
+      secondaryLabel="返回首页"
+      onSecondaryPress={onBack}
+    />
   );
 }
 

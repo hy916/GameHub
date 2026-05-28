@@ -14,6 +14,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 
 const { width, height } = Dimensions.get('window');
 const CANVAS_W = width;
@@ -413,14 +414,19 @@ export default function DrawGuessGame() {
         {msg !== '' && <Text style={[st.msg, msg.includes('✅')&&st.ok, msg.includes('❌')&&st.err]}>{msg}</Text>}
       </View>
 
-      {gameOver && (
-        <View style={st.overlay}><View style={st.ovCard}>
-          <Text style={st.ovEmoji}>🎉</Text><Text style={st.ovTitle}>游戏结束！</Text>
-          <Text style={st.ovSub}>得分：{score} / 10轮</Text>
-          <TouchableOpacity style={st.ovBtn} onPress={restart}><Text style={st.ovBtnT}>再来一局</Text></TouchableOpacity>
-          <TouchableOpacity style={st.ovBack} onPress={() => router.back()}><Text style={st.ovBackT}>返回首页</Text></TouchableOpacity>
-        </View></View>
-      )}
+      <GameResultOverlay
+        visible={gameOver}
+        result={score >= 6 ? 'win' : 'lose'}
+        title="游戏结束！"
+        stats={[
+          { label: '得分', value: score },
+          { label: '轮数', value: '10' },
+        ]}
+        primaryLabel="再来一局"
+        onPrimaryPress={restart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={() => router.back()}
+      />
 
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.hOverlay}><View style={st.hCard}>

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Image, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Image, Text, View, StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { BUBBLE_TYPES, GAME_STATE } from './constants';
+import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import { styles } from './styles';
 
 export function Explosion({ x, y, onFinish }) {
@@ -95,17 +96,15 @@ export function GameOverlay({ state, score, onRestart, onBack }) {
 
   return (
     <Animated.View style={[styles.overlay, overlayAnimatedStyle]}>
-      <View style={styles.overlayCard}>
-        <Text style={styles.overlayEmoji}>{isWin ? '🎉' : '💥'}</Text>
-        <Text style={styles.overlayTitle}>{isWin ? '恭喜过关！' : '游戏结束'}</Text>
-        <Text style={styles.overlayScore}>最终得分：{score}</Text>
-        <TouchableOpacity style={styles.overlayBtn} onPress={onRestart}>
-          <Text style={styles.overlayBtnText}>重新开始</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.overlayBackBtn} onPress={onBack}>
-          <Text style={styles.overlayBackText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
+      <GameResultOverlay
+        result={isWin ? 'win' : 'lose'}
+        title={isWin ? '恭喜过关！' : '游戏结束'}
+        stats={[{ label: '最终得分', value: score }]}
+        primaryLabel="重新开始"
+        onPrimaryPress={onRestart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={onBack}
+      />
     </Animated.View>
   );
 }

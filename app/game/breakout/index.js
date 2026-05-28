@@ -20,6 +20,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const SOUND_CLEAR = require("../../../assets/audio/clear.mp3");
 
 const { width, height } = Dimensions.get("window");
@@ -487,57 +489,41 @@ export default function BreakoutGame() {
 
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>💥</Text>
-            <Text style={styles.overlayTitle}>游戏结束</Text>
-            <Text style={styles.overlayScore}>最终得分：{score}</Text>
-            <TouchableOpacity
-              style={styles.overlayBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                restartGame();
-              }}
-            >
-              <Text style={styles.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
+          <GameResultOverlay
+            result="lose"
+            title="游戏结束"
+            stats={[{ label: "最终得分", value: score }]}
+            primaryLabel="再来一局"
+            onPrimaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              restartGame();
+            }}
+            secondaryLabel="返回首页"
+            onSecondaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+          />
         </Animated.View>
       )}
 
       {gameWon && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-          <View style={styles.overlayCard}>
-            <Text style={styles.overlayEmoji}>🎉</Text>
-            <Text style={styles.overlayTitle}>第{level}关通过！</Text>
-            <Text style={styles.overlayScore}>得分：{score}</Text>
-            <TouchableOpacity
-              style={styles.overlayBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                nextLevel();
-              }}
-            >
-              <Text style={styles.overlayBtnText}>下一关</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={styles.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
+          <GameResultOverlay
+            result="win"
+            title={`第${level}关通过！`}
+            stats={[{ label: "得分", value: score }]}
+            primaryLabel="下一关"
+            onPrimaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              nextLevel();
+            }}
+            secondaryLabel="返回首页"
+            onSecondaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+          />
         </Animated.View>
       )}
       <Modal visible={showHelp} transparent animationType="fade">

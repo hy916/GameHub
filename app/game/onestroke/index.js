@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const BTN = width >= 768 ? 72 : 56;
@@ -390,33 +392,19 @@ export default function Game() {
           : "点击相邻节点继续画线"}
       </Text>
 
-      {won && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>🎉</Text>
-            <Text style={st.overlayTitle}>一笔画完成！</Text>
-            <Text style={st.overlaySubtitle}>{level.name}</Text>
-            {levelIdx < LEVELS.length - 1 ? (
-              <TouchableOpacity style={st.overlayBtn} onPress={nextLevel}>
-                <Text style={st.overlayBtnText}>下一关</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity style={st.overlayBtn} onPress={restart}>
-                <Text style={st.overlayBtnText}>再来一局</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={st.overlayBackBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.back();
-              }}
-            >
-              <Text style={st.overlayBackText}>返回首页</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={won}
+        result="win"
+        title="一笔画完成！"
+        subtitle={level.name}
+        primaryLabel={levelIdx < LEVELS.length - 1 ? "下一关" : "再来一局"}
+        onPrimaryPress={levelIdx < LEVELS.length - 1 ? nextLevel : restart}
+        secondaryLabel="返回首页"
+        onSecondaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+      />
       <Modal visible={showHelp} transparent animationType="fade">
         <View style={st.helpOverlay}>
           <View style={st.helpCard}>

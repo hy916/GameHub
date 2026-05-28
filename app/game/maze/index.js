@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const BTN = width >= 768 ? 72 : 56;
@@ -540,30 +542,22 @@ export default function Game() {
         </View>
       </View>
 
-      {/* Win overlay */}
-      {won && (
-        <View style={st.overlay}>
-          <View style={st.overlayCard}>
-            <Text style={st.overlayEmoji}>🎉</Text>
-            <Text style={st.overlayTitle}>成功逃出迷宫！</Text>
-            <Text style={st.overlaySubtitle}>
-              ⏱ {formatTime(time)} | 👣 {steps}步
-            </Text>
-            <TouchableOpacity
-              style={st.overlayBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                initGame(difficulty);
-              }}
-            >
-              <Text style={st.overlayBtnText}>再来一局</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={st.overlayBackBtn} onPress={goBack}>
-              <Text style={st.overlayBackText}>返回列表</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <GameResultOverlay
+        visible={won}
+        result="win"
+        title="成功逃出迷宫！"
+        stats={[
+          { label: "用时", value: formatTime(time) },
+          { label: "步数", value: `${steps}步` },
+        ]}
+        primaryLabel="再来一局"
+        onPrimaryPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          initGame(difficulty);
+        }}
+        secondaryLabel="返回列表"
+        onSecondaryPress={goBack}
+      />
 
       {/* Help modal */}
       <Modal visible={showHelp} transparent animationType="fade">

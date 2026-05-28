@@ -14,6 +14,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import {
   getBrickclearDaily,
   getBrickclearFloor,
@@ -577,47 +579,26 @@ function ResultOverlay({
   const won = status === "won";
 
   return (
-    <View style={styles.overlay}>
-      <View style={styles.overlayCard}>
-        <Text style={styles.overlayEmoji}>{won ? "🎉" : "😵"}</Text>
-        <Text style={styles.overlayTitle}>
-          {won ? "恭喜通关" : "挑战失败"}
-        </Text>
-        <Text style={styles.overlaySub}>
-          {won ? `第 ${floor} 层已清空` : "盘面已无可用消除路线"}
-        </Text>
-
-        <View style={styles.overlayScoreRow}>
-          <Text style={styles.overlayScoreLabel}>得分</Text>
-          <Text style={styles.overlayScoreValue}>{score}</Text>
-        </View>
-
-        {won && (
-          <Text style={styles.overlayBonus}>楼层奖励 +{passBonus}</Text>
-        )}
-
-        {won ? (
-          <TouchableOpacity style={styles.primaryButton} onPress={onNext}>
-            <Text style={styles.primaryButtonText}>继续挑战</Text>
-          </TouchableOpacity>
-        ) : (
-          <>
-            {tools.revive > 0 && (
-              <TouchableOpacity style={styles.primaryButton} onPress={onRevive}>
-                <Text style={styles.primaryButtonText}>使用复活卡</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity style={styles.primaryButton} onPress={onRetry}>
-              <Text style={styles.primaryButtonText}>重新开始</Text>
-            </TouchableOpacity>
-          </>
-        )}
-
-        <TouchableOpacity style={styles.ghostButton} onPress={onBack}>
-          <Text style={styles.ghostButtonText}>返回首页</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    <GameResultOverlay
+      result={won ? "win" : "lose"}
+      title={won ? "恭喜通关" : "挑战失败"}
+      subtitle={won ? `第 ${floor} 层已清空` : "盘面已无可用消除路线"}
+      stats={[
+        { label: "得分", value: score },
+        won && { label: "楼层奖励", value: `+${passBonus}` },
+      ].filter(Boolean)}
+      actions={[
+        won
+          ? { label: "继续挑战", onPress: onNext }
+          : tools.revive > 0 && { label: "使用复活卡", onPress: onRevive },
+        !won && {
+          label: "重新开始",
+          onPress: onRetry,
+          variant: tools.revive > 0 ? "secondary" : undefined,
+        },
+        { label: "返回首页", onPress: onBack, variant: "ghost" },
+      ].filter(Boolean)}
+    />
   );
 }
 
