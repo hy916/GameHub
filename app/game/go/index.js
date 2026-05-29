@@ -12,10 +12,11 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { getAIMove } from './go-ai';
 
 const { width } = Dimensions.get('window');
@@ -130,6 +131,7 @@ export default function GoGame() {
       ? requestedMode
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [board, setBoard] = useState(createBoard);
   const [turn, setTurn] = useState(BLACK);
   const [passCount, setPassCount] = useState(0);
@@ -151,7 +153,7 @@ export default function GoGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const boardRef = useRef(board); boardRef.current = board;
   const launchHandledRef = useRef(false);
@@ -257,7 +259,7 @@ export default function GoGame() {
     } else {
       setTurn(turnRef.current === BLACK ? WHITE : BLACK);
     }
-    // 联机模式：通知对手 pass
+    // 局域网模式：通知对手 pass
     if (gameModeRef.current === MODE.ONLINE) {
       sendMsg({ type: 'move', pass: true });
     }
@@ -331,7 +333,7 @@ export default function GoGame() {
 
   // Enter online
   const enterOnline = useCallback(() => {
-    if (onlineStatus === 'idle') { alert('请先在游戏列表右上角连接联机服务器'); return; }
+    if (onlineStatus === 'idle') { setShowLanModal(true); return; }
     if (onlineStatus === 'playing') { alert('当前已有对局进行中'); return; }
     setGameMode(MODE.ONLINE);
     joinGame('go', {
@@ -414,10 +416,15 @@ export default function GoGame() {
           <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#EEF4FF' }]} onPress={() => { restart(); setGameMode(MODE.AI); }}>
             <Text style={ss.modeEmoji}>🤖</Text><View><Text style={ss.modeName}>人机对战</Text><Text style={ss.modeDesc}>与 AI 机器人对弈</Text></View>
           </TouchableOpacity>
-          <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={enterOnline}>
-            <Text style={ss.modeEmoji}>🌐</Text><View><Text style={ss.modeName}>联机对战</Text><Text style={ss.modeDesc}>在线匹配其他玩家</Text></View>
+          <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={() => setShowLanModal(true)}>
+            <Text style={ss.modeEmoji}>🌐</Text><View><Text style={ss.modeName}>局域网对战</Text><Text style={ss.modeDesc}>在线匹配其他玩家</Text></View>
           </TouchableOpacity>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }

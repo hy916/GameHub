@@ -667,7 +667,7 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏轮流落子"],
       ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   tictactoe: {
@@ -675,7 +675,7 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏轮流落子"],
       ["ai", uiIcons.feature.robot, "人机对战", "与 AI 对弈"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   chinesechess: {
@@ -683,7 +683,7 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
       ["ai", uiIcons.feature.robot, "人机对战", "挑战象棋 AI"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   go: {
@@ -691,7 +691,7 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏轮流围地"],
       ["ai", uiIcons.feature.robot, "人机对战", "与围棋 AI 对局"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   othello: {
@@ -699,7 +699,7 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏翻转棋子"],
       ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   animalchess: {
@@ -707,7 +707,7 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
       ["ai", uiIcons.feature.robot, "人机对战", "挑战斗兽棋 AI"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   chess: {
@@ -715,28 +715,28 @@ const playOptionConfig = {
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
       ["ai", uiIcons.feature.robot, "人机对战", "挑战国际象棋 AI"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   rps: {
     title: "选择玩法",
     options: [
       ["ai", uiIcons.feature.robot, "人机对战", "与 AI 快速出拳"],
-      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
   drawguess: {
     title: "选择玩法",
     options: [
       ["local", uiIcons.feature.local, "本地双人", "同屏画图猜词"],
-      ["online", uiIcons.feature.online, "联机对战", "远程同步画板"],
+      ["online", uiIcons.feature.online, "局域网对战", "同WiFi画图猜词"],
     ],
   },
   blackjack: {
     title: "选择玩法",
     options: [
       ["solo", uiIcons.feature.robot, "单人闯关", "和庄家比拼点数"],
-      ["online", uiIcons.feature.online, "联机对战", "两位玩家同桌挑战"],
+      ["online", uiIcons.feature.online, "局域网对战", "同WiFi同桌对战"],
     ],
   },
   chengyu: {
@@ -752,7 +752,7 @@ const playOptionConfig = {
     options: [
       ["solo", uiIcons.feature.local, "练习模式", "自由接龙积累词库"],
       ["ai", uiIcons.feature.robot, "人机挑战", "助手会根据难度应答"],
-      ["online", uiIcons.feature.online, "联机对战", "实时成语接龙"],
+      ["online", uiIcons.feature.online, "局域网对战", "同WiFi成语接龙"],
     ],
   },
 };

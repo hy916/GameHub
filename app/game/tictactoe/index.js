@@ -18,10 +18,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
+import LanRoomModal from "../../../components/game/LanRoomModal";
 
 const { width } = Dimensions.get('window');
 const CELL = Math.floor((width - 60) / 3);
@@ -131,6 +132,7 @@ export default function TicTacToeGame() {
       ? requestedMode
       : null;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [board, setBoard] = useState(createBoard);
   const [turn, setTurn] = useState('X');
   const [winner, setWinner] = useState(null);
@@ -167,7 +169,7 @@ export default function TicTacToeGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -263,7 +265,7 @@ export default function TicTacToeGame() {
   }, [isMyOnlineTurn, sendMsg]);
 
   const enterOnline = useCallback(() => {
-    if (onlineStatus === 'idle') { alert('请先在游戏列表右上角连接联机服务器'); return; }
+    if (onlineStatus === 'idle') { setShowLanModal(true); return; }
     if (onlineStatus === 'playing') { alert('当前已有对局进行中'); return; }
     setGameMode(MODE.ONLINE);
     joinGame('tictactoe', {
@@ -289,7 +291,7 @@ export default function TicTacToeGame() {
     });
   }, [onlineStatus, joinGame, restart]);
 
-  // 从详情页直接进入联机模式
+  // 从详情页直接进入局域网模式
   useEffect(() => {
     if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
     launchHandledRef.current = true;
@@ -334,11 +336,16 @@ export default function TicTacToeGame() {
             <Text style={st.menuEmoji}>🤖</Text>
             <Text style={st.menuLabel}>人机对战</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={st.menuBtn} onPress={enterOnline}>
+          <TouchableOpacity style={st.menuBtn} onPress={() => setShowLanModal(true)}>
             <Text style={st.menuEmoji}>🌐</Text>
-            <Text style={st.menuLabel}>联机对战</Text>
+            <Text style={st.menuLabel}>局域网对战</Text>
           </TouchableOpacity>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }

@@ -4,8 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import GameHeader from '../../../components/game/GameHeader';
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import {
   GameOverlay,
   ModeSelect,
@@ -42,6 +43,7 @@ export default function OthelloGame() {
       ? requestedMode
       : MODE.LOCAL;
   const [mode, setMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [game, setGame] = useState(createNewGame);
 
   const {
@@ -56,7 +58,7 @@ export default function OthelloGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const gameRef = useRef(game);
   const modeRef = useRef(mode);
@@ -207,22 +209,22 @@ export default function OthelloGame() {
 
   const enterOnline = useCallback(() => {
     if (onlineStatus === 'idle') {
-      Alert.alert('请先连接联机服务器', '在游戏列表右上角连接服务器后，再进入联机对战。');
+      setShowLanModal(true);
       return;
     }
 
     if (onlineStatus === 'connecting') {
-      Alert.alert('服务器连接中', '连接成功后再进入联机对战。');
+      Alert.alert('服务器连接中', '连接成功后再进入局域网对战。');
       return;
     }
 
     if (onlineStatus === 'matching') {
-      Alert.alert('正在匹配中', '请先取消当前匹配，再重新进入联机对战。');
+      Alert.alert('正在匹配中', '请先取消当前匹配，再重新进入局域网对战。');
       return;
     }
 
     if (onlineStatus === 'playing') {
-      Alert.alert('已有联机对局', '请先结束当前联机对局。');
+      Alert.alert('已有局域网对局', '请先结束当前局域网对局。');
       return;
     }
 
@@ -237,20 +239,20 @@ export default function OthelloGame() {
     });
     if (!joined) {
       setMode(MODE.LOCAL);
-      Alert.alert('进入联机失败', '请确认服务器已连接后重试。');
+      Alert.alert('进入局域网失败', '请确认服务器已连接后重试。');
     }
   }, [applyRemoteMove, joinGame, onlineStatus]);
 
   const selectMode = useCallback((nextMode) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (nextMode === MODE.ONLINE) {
-      enterOnline();
+      setShowLanModal(true);
       return;
     }
 
     setMode(nextMode);
     setGame(createNewGame());
-  }, [enterOnline]);
+  }, []);
 
   useEffect(() => {
     if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
@@ -285,6 +287,11 @@ export default function OthelloGame() {
       <SafeAreaView style={styles.container} edges={["bottom"]}>
         <GameHeader title="黑白棋" onBack={goBack} />
         <ModeSelect onSelect={selectMode} />
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }

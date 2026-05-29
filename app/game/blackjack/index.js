@@ -12,9 +12,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useOnline } from "../../../contexts/OnlineContext";
+import { useLan } from '../../../contexts/LanContext';
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
@@ -139,6 +140,7 @@ export default function Blackjack() {
   const [gameState, setGameState] = useState("betting"); // betting | playing | dealerTurn | over
   const [message, setMessage] = useState("请下注");
   const [showOverlay, setShowOverlay] = useState(false);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [onlineState, setOnlineState] = useState(() => createOnlineState());
   const MIN_BTN = width >= 768 ? 64 : 48;
 
@@ -149,7 +151,7 @@ export default function Blackjack() {
     joinGame,
     sendMsg,
     leaveGame,
-  } = useOnline();
+  } = useLan();
 
   const onlineStateRef = useRef(onlineState);
   const myColorRef = useRef(myColor);
@@ -528,7 +530,7 @@ export default function Blackjack() {
 
   const enterOnline = useCallback(() => {
     if (onlineStatus === "idle") {
-      alert("请先在游戏列表右上角连接联机服务器");
+      setShowLanModal(true);
       return;
     }
     if (onlineStatus === "playing") {
@@ -678,18 +680,24 @@ export default function Blackjack() {
           >
             <Text style={styles.modeEmoji}>🌐</Text>
             <View>
-              <Text style={styles.modeName}>联机对战</Text>
+              <Text style={styles.modeName}>局域网对战</Text>
               <Text style={styles.modeDesc}>两位玩家同桌挑战庄家</Text>
             </View>
           </TouchableOpacity>
           <View style={styles.lanGuide}>
-            <Text style={styles.lanGuideTitle}>📡 联机说明</Text>
+            <Text style={styles.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
             <Text style={styles.lanGuideText}>
-              先在游戏列表右上角连接服务器，两台设备进入 21
-              点并选择联机对战。双方下注准备后自动发牌，轮流要牌或停牌。
+              1. 确保两台手机连接同一个 WiFi{"\n"}
+              2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
+              3. 连接成功后自动匹配开始对战
             </Text>
           </View>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }
@@ -712,7 +720,7 @@ export default function Blackjack() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <GameHeader
-        title={`21点${isOnline ? " · 联机" : ""}`}
+        title={`21点${isOnline ? " · 局域网" : ""}`}
         onBack={handleBack}
         rightContent={
           <View style={styles.topActions}>

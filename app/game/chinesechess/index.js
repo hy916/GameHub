@@ -13,10 +13,11 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { getAIMove } from './chinesechess-ai';
 
 const { width, height } = Dimensions.get('window');
@@ -317,19 +318,17 @@ function ModeSelect({ onSelect }) {
       >
         <Text style={s.modeEmoji}>🌐</Text>
         <View>
-          <Text style={s.modeName}>联机对战</Text>
+          <Text style={s.modeName}>局域网对战</Text>
           <Text style={s.modeDesc}>在线匹配其他玩家</Text>
         </View>
       </TouchableOpacity>
 
       <View style={s.lanGuide}>
-        <Text style={s.lanGuideTitle}>📡 两台真机如何联机？</Text>
+        <Text style={s.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
         <Text style={s.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{'\n'}
-          2. 电脑启动服务器：cd server && node gomoku-server.js{'\n'}
-          3. 游戏列表右上角「联机」按钮配置服务器 IP{'\n'}
-          4. 两台手机都连接后，进入游戏选「联机对战」{'\n'}
-          5. 自动匹配对手，红方先行！
+          1. 确保两台手机连接同一个 WiFi{"\n"}
+          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
+          3. 连接成功后自动匹配开始对战
         </Text>
       </View>
     </ScrollView>
@@ -356,6 +355,7 @@ export default function ChineseChessGame() {
       ? requestedMode
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(RED);
   const [selected, setSelected] = useState(null);
@@ -433,7 +433,7 @@ export default function ChineseChessGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -567,7 +567,7 @@ export default function ChineseChessGame() {
 
   const enterOnline = useCallback(() => {
     if (onlineStatus === 'idle') {
-      alert('请先在游戏列表右上角连接联机服务器');
+      setShowLanModal(true);
       return;
     }
     if (onlineStatus === 'playing') {
@@ -651,10 +651,15 @@ export default function ChineseChessGame() {
       <SafeAreaView style={s.container} edges={["bottom"]}>
         <GameHeader title="中国象棋" onBack={handleBack} />
         <ModeSelect onSelect={(m) => {
-          if (m === MODE.ONLINE) { enterOnline(); return; }
+          if (m === MODE.ONLINE) { setShowLanModal(true); return; }
           setGameMode(m);
           restart();
-        }} onlineStatus={onlineStatus} />
+        }} />
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }

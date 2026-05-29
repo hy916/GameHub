@@ -1,15 +1,15 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { OnlineProvider } from '../contexts/OnlineContext';
+import { LanProvider } from '../contexts/LanContext';
 
 export default function RootLayout() {
   return (
-    <OnlineProvider>
+    <LanProvider>
       <StatusBar hidden />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="game" />
       </Stack>
-    </OnlineProvider>
+    </LanProvider>
   );
 }

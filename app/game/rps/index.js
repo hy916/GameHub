@@ -18,10 +18,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
+import LanRoomModal from "../../../components/game/LanRoomModal";
 
 const { width } = Dimensions.get('window');
 
@@ -39,7 +40,7 @@ function getResult(player, opponent) {
   return 'lose';
 }
 
-function ModeSelect({ onSelect, onlineStatus }) {
+function ModeSelect({ onSelect }) {
   return (
     <ScrollView
       style={st.modeContainer}
@@ -61,30 +62,22 @@ function ModeSelect({ onSelect, onlineStatus }) {
 
       <TouchableOpacity
         style={[st.modeCard, { backgroundColor: '#F3F0FF' }]}
-        onPress={() => {
-          if (onlineStatus === 'idle') {
-            alert('请先在游戏列表右上角连接联机服务器');
-            return;
-          }
-          onSelect(MODE.ONLINE);
-        }}
+        onPress={() => onSelect(MODE.ONLINE)}
         activeOpacity={0.7}
       >
         <Text style={st.modeEmoji}>🌐</Text>
         <View>
-          <Text style={st.modeName}>联机对战</Text>
+          <Text style={st.modeName}>局域网对战</Text>
           <Text style={st.modeDesc}>在线匹配其他玩家</Text>
         </View>
       </TouchableOpacity>
 
       <View style={st.lanGuide}>
-        <Text style={st.lanGuideTitle}>📡 如何联机？</Text>
+        <Text style={st.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
         <Text style={st.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{'\n'}
-          2. 电脑启动服务器：cd server && node server.js{'\n'}
-          3. 游戏列表右上角「联机」按钮配置服务器 IP{'\n'}
-          4. 两台手机都连接后，进入游戏选「联机对战」{'\n'}
-          5. 自动匹配对手！
+          1. 确保两台手机连接同一个 WiFi{"\n"}
+          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
+          3. 连接成功后自动匹配开始对战
         </Text>
       </View>
     </ScrollView>
@@ -131,6 +124,7 @@ export default function RockPaperScissors() {
       ? MODE.LOCAL
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [playerChoice, setPlayerChoice] = useState(null);
   const [opponentChoice, setOpponentChoice] = useState(null);
   const [result, setResult] = useState(null);
@@ -148,7 +142,7 @@ export default function RockPaperScissors() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const MIN_BTN = width >= 768 ? 64 : 48;
 
@@ -265,6 +259,10 @@ export default function RockPaperScissors() {
 
   // Enter online mode
   const enterOnline = useCallback(() => {
+    if (onlineStatus === 'idle') {
+      setShowLanModal(true);
+      return;
+    }
     if (onlineStatus === 'playing') {
       alert('当前已有对局进行中');
       return;
@@ -347,13 +345,17 @@ export default function RockPaperScissors() {
         <ModeSelect
           onSelect={(mode) => {
             if (mode === MODE.ONLINE) {
-              enterOnline();
+              setShowLanModal(true);
             } else {
               resetAll();
               setGameMode(mode);
             }
           }}
-          onlineStatus={onlineStatus}
+        />
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
         />
       </SafeAreaView>
     );
@@ -375,7 +377,7 @@ export default function RockPaperScissors() {
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
-      <GameHeader title={`剪刀石头布${isOnline ? ' · 联机' : ' · 人机'}`} onBack={handleBack} />
+      <GameHeader title={`剪刀石头布${isOnline ? ' · 局域网' : ' · 人机'}`} onBack={handleBack} />
       <View style={st.actionRow}>
         <TouchableOpacity
           style={[

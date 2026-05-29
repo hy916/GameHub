@@ -21,9 +21,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useOnline } from "../../../contexts/OnlineContext";
+import { useLan } from '../../../contexts/LanContext';
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { getAIMove } from "./gomoku-ai";
 
@@ -476,22 +477,17 @@ function ModeSelect({ onSelect }) {
       >
         <Text style={styles.modeEmoji}>🌐</Text>
         <View>
-          <Text style={styles.modeName}>联机对战</Text>
-          <Text style={styles.modeDesc}>在线匹配其他玩家</Text>
+          <Text style={styles.modeName}>局域网对战</Text>
+          <Text style={styles.modeDesc}>同 WiFi 两台手机对战</Text>
         </View>
       </TouchableOpacity>
 
       <View style={styles.lanGuide}>
-        <Text style={styles.lanGuideTitle}>📡 两台真机如何联机？</Text>
+        <Text style={styles.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
         <Text style={styles.lanGuideText}>
           1. 确保两台手机连接同一个 WiFi{"\n"}
-          2. 电脑启动服务器：cd server && node gomoku-server.js{"\n"}
-          3. 游戏列表右上角「联机」按钮配置服务器 IP{"\n"}
-          4. 两台手机都连接后，进入游戏选「联机对战」{"\n"}
-          5. 自动匹配对手，黑方先行！
-        </Text>
-        <Text style={styles.lanNote}>
-          联机连接入口在游戏列表页面右上角，一次连接所有联机游戏共用。
+          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
+          3. 连接成功后自动匹配开始对战
         </Text>
       </View>
     </ScrollView>
@@ -540,6 +536,7 @@ export default function GomokuGame() {
       ? requestedMode
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [board, setBoard] = useState(createBoard);
   const [currentPlayer, setCurrentPlayer] = useState(BLACK);
   const [winner, setWinner] = useState(null);
@@ -559,7 +556,7 @@ export default function GomokuGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const historyRef = useRef([]);
   const launchHandledRef = useRef(false);
@@ -739,7 +736,7 @@ export default function GomokuGame() {
     historyRef.current = [];
   }, []);
 
-  // 联机重新开始：发送/接受
+  // 局域网重新开始：发送/接受
   const handleOnlineRestart = useCallback(() => {
     if (gameMode !== MODE.ONLINE) return;
     if (opponentRestart) {
@@ -757,10 +754,10 @@ export default function GomokuGame() {
     offerRestart,
   ]);
 
-  // 进入联机模式：直接加入 gomoku 队列
+  // 进入局域网模式：直接加入 gomoku 队列
   const enterOnline = useCallback(() => {
     if (onlineStatus === "idle") {
-      alert("请先在游戏列表右上角连接联机服务器");
+      setShowLanModal(true);
       return;
     }
     if (onlineStatus === "playing") {
@@ -828,7 +825,7 @@ export default function GomokuGame() {
     router.back();
   };
 
-  // 联机中对手离开
+  // 局域网中对手离开
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
       Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
@@ -883,18 +880,23 @@ export default function GomokuGame() {
         <ModeSelect
           onSelect={(mode) => {
             if (mode === MODE.ONLINE) {
-              enterOnline();
+              setShowLanModal(true);
             } else {
               restartGame();
               setGameMode(mode);
             }
           }}
         />
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }
 
-  // 联机等待中
+  // 局域网等待中
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
       <SafeAreaView style={styles.container} edges={["bottom"]}>
@@ -1108,7 +1110,7 @@ const styles = StyleSheet.create({
   modeName: { fontSize: 18, fontWeight: "700", color: "#333" },
   modeDesc: { fontSize: 13, color: "#888", marginTop: 4 },
 
-  // LAN 联机说明
+  // LAN 局域网说明
   lanGuide: {
     marginTop: 28,
     backgroundColor: "#fff",

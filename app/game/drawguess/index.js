@@ -11,9 +11,10 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get('window');
@@ -62,6 +63,7 @@ export default function DrawGuessGame() {
   const [round, setRound] = useState(1);
   const [msg, setMsg] = useState('');
   const [gameOver, setGameOver] = useState(false);
+  const [showLanModal, setShowLanModal] = useState(false);
 
   // 画笔数据：ref 持有全量（避免绘制中重渲染），state 用于触发最终渲染
   const strokesRef = useRef([]);
@@ -75,7 +77,7 @@ export default function DrawGuessGame() {
   const {
     status: onlineStatus, myColor, opponentLeft,
     joinGame, sendMsg, leaveGame,
-  } = useOnline();
+  } = useLan();
 
   // 获取一个词语
   const pickWord = () => {
@@ -117,7 +119,7 @@ export default function DrawGuessGame() {
     curStrokeRef.current = [];
     setStrokesVersion(v => v + 1);
 
-    // 联机：发送笔画
+    // 局域网：发送笔画
     if (phase === 'online_playing') {
       sendMsg({ type: 'move', drawStroke: { points: newStroke.points, color: newStroke.color } });
     }
@@ -167,9 +169,9 @@ export default function DrawGuessGame() {
     else { setRole('draw'); setWord(pickWord()); }
   };
 
-  // --- 联机 ---
+  // --- 局域网 ---
   const enterOnline = () => {
-    if (onlineStatus === 'idle') { alert('请先连接联机服务器'); return; }
+    if (onlineStatus === 'idle') { setShowLanModal(true); return; }
     if (onlineStatus === 'playing') { alert('已有对局进行中'); return; }
     strokesRef.current = []; curStrokeRef.current = []; setStrokesVersion(0);
     setGuess(''); setMsg(''); setScore(0); setRound(1); setGameOver(false);
@@ -301,8 +303,13 @@ export default function DrawGuessGame() {
           <Text style={st.logo}>🎨</Text>
           <Text style={st.logoText}>你画我猜</Text>
           <TouchableOpacity style={st.menuBtn} onPress={startLocalDraw}><Text style={st.menuBtnT}>👥 本地双人</Text></TouchableOpacity>
-          <TouchableOpacity style={[st.menuBtn,{backgroundColor:'#8B7FCA'}]} onPress={enterOnline}><Text style={st.menuBtnT}>🌐 联机对战</Text></TouchableOpacity>
+          <TouchableOpacity style={[st.menuBtn,{backgroundColor:'#8B7FCA'}]} onPress={enterOnline}><Text style={st.menuBtnT}>🌐 局域网对战</Text></TouchableOpacity>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }

@@ -14,10 +14,11 @@ import {
 } from "react-native";
 import { ANIMAL_IMG, CELL_IMG } from "./constants";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useOnline } from "../../../contexts/OnlineContext";
+import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { getAIMove } from "./animalchess-ai";
 
 const { width } = Dimensions.get("window");
@@ -210,6 +211,7 @@ export default function AnimalChessGame() {
       ? requestedMode
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(RED);
   const [selected, setSelected] = useState(null);
@@ -227,7 +229,7 @@ export default function AnimalChessGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const boardRef = useRef(board);
   const launchHandledRef = useRef(false);
@@ -400,7 +402,7 @@ export default function AnimalChessGame() {
 
   const enterOnline = useCallback(() => {
     if (onlineStatus === "idle") {
-      alert("请先在游戏列表右上角连接联机服务器");
+      setShowLanModal(true);
       return;
     }
     if (onlineStatus === "playing") {
@@ -479,20 +481,25 @@ export default function AnimalChessGame() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[ss.modeBtn, { backgroundColor: "#F3F0FF" }]}
-            onPress={enterOnline}
+            onPress={() => setShowLanModal(true)}
           >
             <Text style={ss.modeEmoji}>🌐</Text>
             <View>
-              <Text style={ss.modeName}>联机对战</Text>
+              <Text style={ss.modeName}>局域网对战</Text>
               <Text style={ss.modeDesc}>在线匹配其他玩家</Text>
             </View>
           </TouchableOpacity>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }
 
-  // 联机等待
+  // 局域网等待
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
       <SafeAreaView style={ss.container} edges={["bottom"]}>

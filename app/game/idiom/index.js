@@ -20,8 +20,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
+import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import {
   countNextIdioms,
   getHintIdiom,
@@ -92,7 +93,7 @@ function ModeCard({ tone, title, desc, meta, onPress }) {
   );
 }
 
-function ModeSelect({ aiDifficulty, onDifficultyChange, onSelect, onlineStatus }) {
+function ModeSelect({ aiDifficulty, onDifficultyChange, onSelect, onShowLanModal, onlineStatus }) {
   const difficulty = DIFFICULTIES.find((item) => item.key === aiDifficulty);
 
   return (
@@ -141,13 +142,13 @@ function ModeSelect({ aiDifficulty, onDifficultyChange, onSelect, onlineStatus }
       <DifficultyTabs value={aiDifficulty} onChange={onDifficultyChange} />
 
       <ModeCard
-        title="联机对战"
+        title="局域网对战"
         desc="在线匹配玩家，轮流接龙"
-        meta={onlineStatus === 'idle' ? '需要先连接联机服务器' : '服务器已连接'}
+        meta={onlineStatus === 'idle' ? '需要先连接局域网服务器' : '服务器已连接'}
         tone="#8e44ad"
         onPress={() => {
           if (onlineStatus === 'idle') {
-            alert('请先在游戏列表右上角连接联机服务器');
+            onShowLanModal();
             return;
           }
           onSelect(MODE.ONLINE);
@@ -155,12 +156,11 @@ function ModeSelect({ aiDifficulty, onDifficultyChange, onSelect, onlineStatus }
       />
 
       <View style={st.lanGuide}>
-        <Text style={st.lanGuideTitle}>联机说明</Text>
+        <Text style={st.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
         <Text style={st.lanGuideText}>
-          1. 两台设备连接同一个 WiFi{'\n'}
-          2. 电脑启动服务器：cd server && node server.js{'\n'}
-          3. 游戏列表右上角配置服务器 IP{'\n'}
-          4. 进入联机对战后自动匹配
+          1. 确保两台手机连接同一个 WiFi{"\n"}
+          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
+          3. 连接成功后自动匹配开始对战
         </Text>
       </View>
     </ScrollView>
@@ -324,6 +324,7 @@ export default function IdiomChain() {
   const [detailWord, setDetailWord] = useState('');
   const [gameOver, setGameOver] = useState(false);
   const [result, setResult] = useState(null);
+  const [showLanModal, setShowLanModal] = useState(false);
 
   const {
     status: onlineStatus,
@@ -335,7 +336,7 @@ export default function IdiomChain() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const MIN_BTN = width >= 768 ? 64 : 48;
   const chainRef = useRef(chain);
@@ -377,6 +378,10 @@ export default function IdiomChain() {
   }, []);
 
   const enterOnline = useCallback(() => {
+    if (onlineStatus === 'idle') {
+      setShowLanModal(true);
+      return;
+    }
     if (onlineStatus === 'playing') {
       alert('当前已有对局进行中');
       return;
@@ -673,7 +678,13 @@ export default function IdiomChain() {
               resetGame(mode);
             }
           }}
+          onShowLanModal={() => setShowLanModal(true)}
           onlineStatus={onlineStatus}
+        />
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
         />
       </SafeAreaView>
     );
@@ -691,7 +702,7 @@ export default function IdiomChain() {
   const isOnline = gameMode === MODE.ONLINE;
   const isAi = gameMode === MODE.AI;
   const isMyTurn = !isOnline || myTurnRef.current;
-  const modeLabel = isOnline ? '联机' : isAi ? '人机' : '练习';
+  const modeLabel = isOnline ? '局域网' : isAi ? '人机' : '练习';
   const requiredChar = getRequiredChar(chain);
   const candidateCount = requiredChar ? countNextIdioms(requiredChar, chain) : 0;
   const lastWord = getLastWord(chain);

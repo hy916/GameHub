@@ -2,7 +2,7 @@
   "expo": {
     "name": "聚玩",
     "slug": "GameHub",
-    "version": "2.0.0",
+    "version": "3.0.2",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gamehub",
@@ -13,9 +13,10 @@
     ],
     "ios": {
       "bundleIdentifier": "com.hy.gamehub",
-      "buildNumber": "3",
+      "buildNumber": "5",
       "supportsTablet": true,
       "infoPlist": {
+        "NSCameraUsageDescription": "用于扫描房间二维码快速加入局域网对战",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleIcons": {
           "CFBundlePrimaryIcon": {
@@ -29,7 +30,7 @@
     },
     "android": {
       "package": "com.hy.gamehub",
-      "versionCode": 3,
+      "versionCode": 5,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#040714",

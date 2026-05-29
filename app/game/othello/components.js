@@ -39,15 +39,17 @@ export function ModeSelect({ onSelect }) {
       <TouchableOpacity style={[styles.modeCard, styles.onlineCard]} onPress={() => onSelect(MODE.ONLINE)} activeOpacity={0.75}>
         <Text style={styles.modeEmoji}>🌐</Text>
         <View style={styles.modeCopy}>
-          <Text style={styles.modeName}>联机对战</Text>
+          <Text style={styles.modeName}>局域网对战</Text>
           <Text style={styles.modeDesc}>匹配同一局域网内的玩家</Text>
         </View>
       </TouchableOpacity>
 
       <View style={styles.lanGuide}>
-        <Text style={styles.lanGuideTitle}>联机提示</Text>
+        <Text style={styles.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
         <Text style={styles.lanGuideText}>
-          先在游戏列表右上角连接联机服务器，再进入本模式匹配。服务器可使用：cd server && node gomoku-server.js
+          1. 确保两台手机连接同一个 WiFi{"\n"}
+          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
+          3. 连接成功后自动匹配开始对战
         </Text>
       </View>
     </ScrollView>
@@ -140,7 +142,7 @@ export function HelpModal({ visible, onClose }) {
           <ScrollView style={{ maxHeight: height * 0.6 }}>
             <Text style={styles.helpTitle}>玩法介绍</Text>
             <Text style={styles.helpText}>
-              黑白棋在 8x8 棋盘上进行，黑棋先行。落子必须在横、竖或斜线方向夹住至少一颗连续的对方棋子，不能隔空夹子。落子后，被夹住的所有对方棋子会翻转为己方颜色。当前玩家没有合法落点时自动跳过，双方都无法落子或棋盘下满时游戏结束，棋子数量多的一方获胜，数量相同为平局。AI 对战中你执黑先手；联机对战中服务器会分配黑白。
+              黑白棋在 8x8 棋盘上进行，黑棋先行。落子必须在横、竖或斜线方向夹住至少一颗连续的对方棋子，不能隔空夹子。落子后，被夹住的所有对方棋子会翻转为己方颜色。当前玩家没有合法落点时自动跳过，双方都无法落子或棋盘下满时游戏结束，棋子数量多的一方获胜，数量相同为平局。AI 对战中你执黑先手；局域网对战中服务器会分配黑白。
             </Text>
           </ScrollView>
           <TouchableOpacity style={styles.helpCloseBtn} onPress={onClose}>

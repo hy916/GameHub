@@ -13,10 +13,11 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useOnline } from '../../../contexts/OnlineContext';
+import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
+import LanRoomModal from "../../../components/game/LanRoomModal";
 
 const { width } = Dimensions.get('window');
 const MIN_TOUCH = width >= 768 ? 64 : 48;
@@ -274,6 +275,7 @@ export default function ChessGame() {
       ? requestedMode
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
+  const [showLanModal, setShowLanModal] = useState(false);
   const [board, setBoard] = useState(initBoard);
   const [turn, setTurn] = useState(WHITE);
   const [selected, setSelected] = useState(null);
@@ -291,7 +293,7 @@ export default function ChessGame() {
     leaveGame,
     offerRestart,
     acceptRestart,
-  } = useOnline();
+  } = useLan();
 
   const moveSoundRef = useRef(null);
   const launchHandledRef = useRef(false);
@@ -443,7 +445,7 @@ export default function ChessGame() {
 
   const enterOnline = useCallback(() => {
     if (onlineStatus === 'idle') {
-      alert('请先在游戏列表右上角连接联机服务器');
+      setShowLanModal(true);
       return;
     }
     if (onlineStatus === 'playing') {
@@ -509,14 +511,19 @@ export default function ChessGame() {
               <Text style={s.modeDesc}>你执白方，AI 执黑方</Text>
             </View>
           </TouchableOpacity>
-          <TouchableOpacity style={[s.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={enterOnline}>
+          <TouchableOpacity style={[s.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={() => setShowLanModal(true)}>
             <Text style={s.modeEmoji}>🌐</Text>
             <View>
-              <Text style={s.modeName}>联机对战</Text>
+              <Text style={s.modeName}>局域网对战</Text>
               <Text style={s.modeDesc}>在线匹配其他玩家</Text>
             </View>
           </TouchableOpacity>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => setShowLanModal(false)}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }
@@ -535,7 +542,7 @@ export default function ChessGame() {
 
   return (
     <SafeAreaView style={s.container} edges={["bottom"]}>
-      <GameHeader title={`国际象棋${gameMode === MODE.ONLINE ? ' · 联机' : gameMode === MODE.AI ? ' · AI' : ''}`} onBack={handleBack} />
+      <GameHeader title={`国际象棋${gameMode === MODE.ONLINE ? ' · 局域网' : gameMode === MODE.AI ? ' · AI' : ''}`} onBack={handleBack} />
       <View style={s.actionRow}>
         <TouchableOpacity
           style={[s.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
