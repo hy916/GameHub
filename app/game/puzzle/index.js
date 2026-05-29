@@ -19,6 +19,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { ClipPath, Defs, Path, Image as SvgImage } from "react-native-svg";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_POP = require("../../../assets/audio/pop.mp3");
 const SOUND_WRONG = require("../../../assets/audio/weidazhong.mp3");
@@ -31,7 +33,7 @@ const BOARD_SIZE = Math.floor(
 const HELP_MAX_HEIGHT = SH * 0.62;
 const TRAY_GAP = 4;
 const TRAY_PADDING = 6;
-const TRAY_BG = "#f5efe0";
+const TRAY_BG = "rgba(13, 15, 33, 0.92)";
 
 const PUZZLE_TYPES = {
   irregular: {
@@ -920,7 +922,6 @@ export default function PuzzleGame() {
   const [seconds, setSeconds] = useState(0);
   const [solved, setSolved] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [imageUri, setImageUri] = useState(null);
 
@@ -1438,41 +1439,29 @@ export default function PuzzleGame() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>拼图</Text>
-        <View style={styles.topRight}>
-          <TouchableOpacity
-            style={styles.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          {screen === "game" && (
-            <TouchableOpacity
-              style={styles.restartBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                resetGame(gridSize);
-              }}
-            >
-              <Text style={styles.restartText}>↻</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="拼图"
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+        rightContent={
+          <View style={styles.topRight}>
+            {screen === "game" && (
+              <TouchableOpacity
+                style={styles.restartBtn}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  resetGame(gridSize);
+                }}
+              >
+                <Text style={styles.restartText}>↻</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        }
+      />
 
       {screen === "select" ? renderSelectScreen() : renderGameScreen()}
       {renderFloatingPiece()}
@@ -1537,69 +1526,21 @@ export default function PuzzleGame() {
         </View>
       </Modal>
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: HELP_MAX_HEIGHT }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                开始前先选择不规则拼图或方形拼图，再选择简单、适中、困难难度。
-                {"\n\n"}
-                游戏内默认使用内置图片，也可以点击参考图旁边的“选择图片”上传自己的正方形图片。
-                {"\n\n"}
-                点击一块拼图选中，再点击另一块交换位置。全部图片碎片回到正确位置后即可通关。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={styles.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
+  container: sharedStyles.container,
   topRight: { flexDirection: "row", alignItems: "center", gap: 8 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   selectScroll: { flex: 1 },
   selectContent: { padding: 20, paddingBottom: 40 },
   selectSectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#333",
+    color: "#fff",
     textAlign: "center",
     marginBottom: 14,
     marginTop: 4,
@@ -1607,7 +1548,7 @@ const styles = StyleSheet.create({
   modeToggleRow: {
     flexDirection: "row",
     marginBottom: 28,
-    backgroundColor: "#eee",
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
     borderRadius: 14,
     padding: 4,
     marginHorizontal: 20,
@@ -1619,37 +1560,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modeToggleBtnActive: {
-    backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: "rgba(139, 154, 190, 0.3)",
   },
-  modeToggleText: { fontSize: 15, fontWeight: "600", color: "#888" },
-  modeToggleTextActive: { color: "#333" },
+  modeToggleText: { fontSize: 15, fontWeight: "600", color: "#d7def6" },
+  modeToggleTextActive: { color: "#fff" },
   selectCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: COLORS.cardAlt,
     borderRadius: 16,
     padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#e0d8c8",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: COLORS.border,
   },
   selectCardActive: {
-    borderColor: "#42a5f5",
-    backgroundColor: "#e3f2fd",
+    borderColor: "#39e7ff",
+    backgroundColor: "rgba(57, 231, 255, 0.1)",
   },
   selectCardTextBlock: { flex: 1 },
-  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#333" },
-  selectCardDesc: { fontSize: 13, color: "#888", marginTop: 4 },
+  selectCardTitle: { fontSize: 18, fontWeight: "700", color: COLORS.text },
+  selectCardDesc: { fontSize: 13, color: COLORS.textMuted, marginTop: 4 },
   diffBadge: {
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -1680,11 +1611,11 @@ const styles = StyleSheet.create({
   infoPanel: {
     width: "100%",
     maxWidth: 560,
-    backgroundColor: TRAY_BG,
+    backgroundColor: COLORS.card,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#eadfcb",
+    borderColor: COLORS.border,
     marginBottom: 14,
   },
   referenceRow: {
@@ -1697,12 +1628,11 @@ const styles = StyleSheet.create({
     height: 86,
     borderRadius: 10,
     overflow: "hidden",
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
   },
   referenceImage: {
     width: "100%",
     height: "100%",
-    backgroundColor: "#fff",
   },
   previewBadge: {
     position: "absolute",
@@ -1723,16 +1653,16 @@ const styles = StyleSheet.create({
     minHeight: 86,
     justifyContent: "center",
   },
-  referenceTitle: { fontSize: 17, fontWeight: "800", color: "#333" },
+  referenceTitle: { fontSize: 17, fontWeight: "800", color: "#fff" },
   referenceMeta: {
     fontSize: 13,
-    color: "#777",
+    color: "#d7def6",
     marginTop: 4,
     marginBottom: 10,
   },
   uploadBtn: {
     alignSelf: "flex-start",
-    backgroundColor: "#42a5f5",
+    backgroundColor: "#a855f7",
     borderRadius: 18,
     paddingHorizontal: 18,
     paddingVertical: 8,
@@ -1747,39 +1677,29 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 54,
     borderRadius: 12,
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
     alignItems: "center",
     justifyContent: "center",
   },
-  statLabel: { fontSize: 12, color: "#888", marginBottom: 2 },
-  statValue: { fontSize: 16, color: "#ff4578", fontWeight: "800" },
+  statLabel: { fontSize: 12, color: "#d7def6", marginBottom: 2 },
+  statValue: { fontSize: 16, color: "#ff4f82", fontWeight: "800" },
   board: {
     flexDirection: "row",
     flexWrap: "wrap",
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
     borderRadius: 18,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 6,
   },
   jigsawBoard: {
     flexDirection: "row",
     flexWrap: "wrap",
-    backgroundColor: "#eef1f5",
+    backgroundColor: "rgba(10, 12, 30, 0.94)",
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 5,
   },
   jigsawSlot: {
     position: "relative",
-    backgroundColor: "#f6f8fb",
+    backgroundColor: "rgba(17, 18, 42, 0.6)",
   },
   slotShapeWrap: {
     position: "absolute",
@@ -1794,7 +1714,7 @@ const styles = StyleSheet.create({
   areaTitle: {
     width: "100%",
     maxWidth: 560,
-    color: "#333",
+    color: "#fff",
     fontSize: 15,
     fontWeight: "800",
     marginBottom: 8,
@@ -1809,7 +1729,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   trayCount: {
-    color: "#777",
+    color: "#d7def6",
     fontSize: 13,
     fontWeight: "700",
   },
@@ -1821,9 +1741,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignContent: "flex-start",
     gap: TRAY_GAP,
-    backgroundColor: TRAY_BG,
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderWidth: 1,
-    borderColor: "#eadfcb",
+    borderColor: "rgba(139, 154, 190, 0.86)",
     borderRadius: 14,
     padding: TRAY_PADDING,
   },
@@ -1861,7 +1781,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   tile: {
-    backgroundColor: "#f3f4f6",
+    backgroundColor: "rgba(17, 18, 42, 0.5)",
   },
   gridOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -1903,53 +1823,11 @@ const styles = StyleSheet.create({
   },
   hintText: {
     textAlign: "center",
-    color: "#777",
+    color: "#d7def6",
     fontSize: 13,
     marginTop: 14,
     paddingHorizontal: 18,
   },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 34,
-    alignItems: "center",
-    minWidth: 270,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-  },
-  overlaySubtitle: {
-    fontSize: 16,
-    color: "#ff4578",
-    fontWeight: "600",
-    marginBottom: 16,
-  },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
   previewOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.72)",
@@ -1969,11 +1847,11 @@ const styles = StyleSheet.create({
     width: Math.min(SW - 36, 620),
     height: Math.min(SW - 36, SH * 0.72, 620),
     borderRadius: 14,
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
   },
   previewCloseBtn: {
     marginTop: 14,
-    backgroundColor: "#42a5f5",
+    backgroundColor: "#a855f7",
     borderRadius: 20,
     paddingHorizontal: 28,
     paddingVertical: 10,
@@ -1983,34 +1861,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
   },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: SH * 0.72,
-    minWidth: 280,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  helpText: { fontSize: 14, color: "#555", lineHeight: 23 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

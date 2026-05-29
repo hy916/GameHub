@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,9 +19,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 const CHOICES = [
   { key: 'rock', label: '✊', name: '石头', beats: 'scissors' },
@@ -136,7 +137,6 @@ export default function RockPaperScissors() {
   const [revealing, setRevealing] = useState(false);
   const [score, setScore] = useState({ win: 0, lose: 0, draw: 0 });
   const [history, setHistory] = useState([]);
-  const [showHelp, setShowHelp] = useState(false);
 
   const {
     status: onlineStatus,
@@ -342,14 +342,8 @@ export default function RockPaperScissors() {
   // Mode selection
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity style={st.backBtn} onPress={handleBack}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>剪刀石头布</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="剪刀石头布" onBack={handleBack} />
         <ModeSelect
           onSelect={(mode) => {
             if (mode === MODE.ONLINE) {
@@ -368,14 +362,8 @@ export default function RockPaperScissors() {
   // Online waiting
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity style={st.backBtn} onPress={cancelMatch}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>剪刀石头布</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="剪刀石头布" onBack={cancelMatch} />
         <OnlineWaiting onCancel={cancelMatch} />
       </SafeAreaView>
     );
@@ -386,39 +374,26 @@ export default function RockPaperScissors() {
   const showOpponent = opponentChoice && !revealing;
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
-      <View style={st.topBar}>
-        <TouchableOpacity style={st.backBtn} onPress={handleBack}>
-          <Text style={st.backText}>← 返回</Text>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader title={`剪刀石头布${isOnline ? ' · 联机' : ' · 人机'}`} onBack={handleBack} />
+      <View style={st.actionRow}>
+        <TouchableOpacity
+          style={[
+            st.restartBtn,
+            isOnline && opponentRestart && { backgroundColor: '#4CAF50' },
+          ]}
+          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handleRestart(); }}
+        >
+          <Text style={st.restartText}>
+            {isOnline
+              ? opponentRestart
+                ? '✓'
+                : restartSent
+                  ? '⏳'
+                  : '↻'
+              : '↻'}
+          </Text>
         </TouchableOpacity>
-        <Text style={st.title}>
-          剪刀石头布{isOnline ? ' · 联机' : ' · 人机'}
-        </Text>
-        <View style={st.topActions}>
-          <TouchableOpacity
-            style={st.helpBtn}
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}
-          >
-            <Text style={st.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              st.restartBtn,
-              isOnline && opponentRestart && { backgroundColor: '#4CAF50' },
-            ]}
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handleRestart(); }}
-          >
-            <Text style={st.restartText}>
-              {isOnline
-                ? opponentRestart
-                  ? '✓'
-                  : restartSent
-                    ? '⏳'
-                    : '↻'
-                : '↻'}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       <View style={st.scoreRow}>
@@ -531,72 +506,44 @@ export default function RockPaperScissors() {
         />
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.helpOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.helpTitle}>玩法介绍</Text>
-              <Text style={st.helpText}>
-                选择石头、剪刀或布进行对决。石头胜剪刀，剪刀胜布，布胜石头。{'\n\n'}
-                · 人机对战：与 AI 机器人对决{'\n'}
-                · 联机对战：实时匹配在线玩家，双方同时出拳后揭晓结果
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={[st.helpCloseBtn, { minHeight: MIN_BTN }]} onPress={() => setShowHelp(false)}>
-              <Text style={st.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+  container: sharedStyles.container,
+  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   scoreRow: {
     flexDirection: 'row', justifyContent: 'center', gap: 40, paddingVertical: 8,
   },
   scoreItem: { alignItems: 'center' },
   scoreVal: { fontSize: 28, fontWeight: '800' },
-  scoreLabel: { fontSize: 13, color: '#888', fontWeight: '600' },
+  scoreLabel: { fontSize: 13, color: '#d7def6', fontWeight: '600' },
   arena: {
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
     paddingVertical: 20, gap: 20,
   },
   playerSection: { alignItems: 'center', gap: 8 },
-  playerLabel: { fontSize: 16, fontWeight: '700', color: '#333' },
+  playerLabel: { fontSize: 16, fontWeight: '700', color: '#d7def6' },
   choiceCircle: {
     width: 100, height: 100, borderRadius: 50,
-    backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)', justifyContent: 'center', alignItems: 'center',
     shadowColor: '#000', shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15, shadowRadius: 6, elevation: 4,
-    borderWidth: 2, borderColor: '#e0d8c8',
+    shadowOpacity: 0.3, shadowRadius: 6, elevation: 4,
+    borderWidth: 2, borderColor: 'rgba(139, 154, 190, 0.5)',
   },
   choiceEmoji: { fontSize: 48 },
-  choiceName: { fontSize: 14, fontWeight: '600', color: '#888' },
-  onlineHint: { fontSize: 12, color: '#999', fontWeight: '500' },
+  choiceName: { fontSize: 14, fontWeight: '600', color: '#d7def6' },
+  onlineHint: { fontSize: 12, color: '#d7def6', fontWeight: '500' },
   vsWrap: { justifyContent: 'center', alignItems: 'center' },
-  vsText: { fontSize: 24, fontWeight: '800', color: '#e53935' },
+  vsText: { fontSize: 24, fontWeight: '800', color: '#ff4f82' },
   resultBox: {
     marginHorizontal: 40, borderRadius: 12, borderWidth: 2,
     paddingHorizontal: 20, paddingVertical: 8, alignItems: 'center',
-    backgroundColor: '#fff', alignSelf: 'center', marginBottom: 8,
+    backgroundColor: 'rgba(13, 15, 33, 0.92)', alignSelf: 'center', marginBottom: 8,
   },
   resultText: { fontSize: 20, fontWeight: '800' },
   choices: {
@@ -604,89 +551,40 @@ const st = StyleSheet.create({
   },
   choiceBtn: {
     width: 80, height: 100, borderRadius: 16,
-    backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)', justifyContent: 'center', alignItems: 'center',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1, shadowRadius: 4, elevation: 3,
-    borderWidth: 1, borderColor: '#e0d8c8', gap: 4,
+    shadowOpacity: 0.3, shadowRadius: 4, elevation: 3,
+    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)', gap: 4,
   },
   choiceDisabled: { opacity: 0.5 },
   choiceBtnEmoji: { fontSize: 36 },
-  choiceBtnName: { fontSize: 12, fontWeight: '600', color: '#888' },
+  choiceBtnName: { fontSize: 12, fontWeight: '600', color: '#d7def6' },
   historyWrap: { flex: 1, paddingHorizontal: 16, paddingTop: 4 },
-  historyTitle: { fontSize: 14, fontWeight: '700', color: '#555', marginBottom: 6 },
+  historyTitle: { fontSize: 14, fontWeight: '700', color: '#d7def6', marginBottom: 6 },
   historyList: { flex: 1 },
   historyItem: {
     flexDirection: 'row', justifyContent: 'space-between',
-    paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#e8dcc8',
+    paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(139, 154, 190, 0.3)',
   },
   historyEmoji: { fontSize: 16 },
   historyResult: { fontSize: 14, fontWeight: '700' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-
   // 模式选择
-  modeContainer: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
-  modeTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 30 },
-  modeCard: {
-    flexDirection: 'row', alignItems: 'center',
-    padding: 20, borderRadius: 16, marginBottom: 16, gap: 16,
-  },
-  modeEmoji: { fontSize: 36 },
-  modeName: { fontSize: 18, fontWeight: '700', color: '#333' },
-  modeDesc: { fontSize: 13, color: '#888', marginTop: 4 },
+  modeContainer: sharedStyles.modeContainer,
+  modeTitle: { fontSize: 24, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 30 },
+  modeCard: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
+  modeName: { fontSize: 18, fontWeight: '700', color: '#263128' },
+  modeDesc: { fontSize: 13, color: '#6c6c60', marginTop: 4 },
   lanGuide: {
-    marginTop: 28, backgroundColor: '#fff', borderRadius: 16, padding: 16,
-    borderWidth: 1, borderColor: '#e0e0e0',
+    marginTop: 28, backgroundColor: 'rgba(13, 15, 33, 0.92)', borderRadius: 16, padding: 16,
+    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  lanGuideTitle: { fontSize: 15, fontWeight: '700', color: '#333', marginBottom: 10 },
-  lanGuideText: { fontSize: 13, color: '#555', lineHeight: 22 },
+  lanGuideTitle: { fontSize: 15, fontWeight: '700', color: '#d7def6', marginBottom: 10 },
+  lanGuideText: { fontSize: 13, color: '#d7def6', lineHeight: 22 },
 
   // 等待匹配
-  waitingContainer: {
-    flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20,
-  },
-  waitingText: { fontSize: 18, color: '#666', fontWeight: '600' },
-  cancelBtn: {
-    paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24,
-    backgroundColor: '#e0e0e0',
-  },
-  cancelBtnText: { fontSize: 16, color: '#666', fontWeight: '600' },
-
-  // 覆盖层
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 24,
-    padding: 36,
-    alignItems: 'center',
-    minWidth: 260,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  overlaySubtitle: { fontSize: 16, color: '#ff4578', fontWeight: '600', marginBottom: 12 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5',
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
+  waitingContainer: sharedStyles.waitingContainer,
+  waitingText: sharedStyles.waitingText,
+  cancelBtn: sharedStyles.cancelBtn,
+  cancelBtnText: sharedStyles.cancelBtnText,
 });

@@ -18,6 +18,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_POP = require("../../../assets/audio/pop.mp3");
 
@@ -29,7 +31,7 @@ const CELL = Math.floor((width - BOARD_PAD * 2 - GAP * (SIZE + 1)) / SIZE);
 const BOARD_W = CELL * SIZE + GAP * (SIZE + 1);
 
 const THEME = {
-  bg: "#07071f",
+  bg: "#050611",
   card: "rgba(15, 18, 52, 0.86)",
   card2: "rgba(22, 25, 68, 0.92)",
   border: "rgba(123, 77, 255, 0.55)",
@@ -323,18 +325,16 @@ export default function Game2048() {
   }, []);
 
   return (
-    <SafeAreaView style={st.container} edges={["top"]}>
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={st.backText}>‹ 返回</Text>
-        </TouchableOpacity>
-
-        <Text style={st.title}>2048</Text>
-
-        <TouchableOpacity style={st.restartBtn} onPress={restart}>
-          <Text style={st.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title="2048"
+        onBack={() => router.back()}
+        rightContent={
+          <TouchableOpacity style={st.restartBtn} onPress={restart}>
+            <Text style={st.restartText}>↻</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <View style={st.header}>
         <View style={st.scoreBox}>
@@ -410,45 +410,11 @@ export default function Game2048() {
 }
 
 const st = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: THEME.bg,
-  },
+  container: sharedStyles.container,
 
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    marginTop: 8,
-  },
+  restartBtn: sharedStyles.refreshBtn,
 
-  backText: {
-    color: THEME.text,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  title: {
-    color: THEME.text,
-    fontSize: 30,
-    fontWeight: "900",
-  },
-
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: THEME.purple,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  restartText: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "900",
-  },
+  restartText: sharedStyles.refreshBtnText,
 
   header: {
     flexDirection: "row",
@@ -525,67 +491,5 @@ const st = StyleSheet.create({
 
   tileText: {
     fontWeight: "900",
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(4, 5, 20, 0.76)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-    paddingHorizontal: 28,
-  },
-  ovCard: {
-    width: "100%",
-    maxWidth: 330,
-    backgroundColor: "rgba(16, 19, 54, 0.96)",
-    borderRadius: 28,
-    padding: 30,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: THEME.border2,
-  },
-  ovEmoji: {
-    fontSize: 52,
-    marginBottom: 10,
-  },
-  ovTitle: {
-    fontSize: 23,
-    fontWeight: "900",
-    color: THEME.text,
-    marginBottom: 6,
-  },
-  ovSub: {
-    fontSize: 16,
-    color: THEME.muted,
-    marginBottom: 20,
-    fontWeight: "700",
-  },
-  ovBtn: {
-    minWidth: 160,
-    backgroundColor: THEME.purple,
-    paddingHorizontal: 28,
-    paddingVertical: 13,
-    borderRadius: 22,
-    marginBottom: 10,
-    alignItems: "center",
-  },
-  ovBtnGold: {
-    backgroundColor: THEME.gold,
-  },
-  ovBtnT: {
-    color: THEME.text,
-    fontSize: 15,
-    fontWeight: "900",
-  },
-  ovBtnGoldText: {
-    color: "#211932",
-  },
-  ovBack: {
-    paddingVertical: 6,
-  },
-  ovBackT: {
-    color: THEME.cyan,
-    fontSize: 14,
-    fontWeight: "800",
   },
 });

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Image,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,10 +15,12 @@ import {
 import { ANIMAL_IMG, CELL_IMG } from "./constants";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
 import { getAIMove } from "./animalchess-ai";
 
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
 const COLS = 7;
 const ROWS = 9;
 const BOARD_W = width;
@@ -214,7 +215,6 @@ export default function AnimalChessGame() {
   const [selected, setSelected] = useState(null);
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
-  const [showHelp, setShowHelp] = useState(false);
 
   const {
     status: onlineStatus,
@@ -447,14 +447,8 @@ export default function AnimalChessGame() {
   // 模式选择
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={ss.container} edges={["top"]}>
-        <View style={ss.topBar}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={ss.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={ss.title}>斗兽棋</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={ss.container} edges={["bottom"]}>
+        <GameHeader title="斗兽棋" onBack={handleBack} />
         <View style={ss.modeWrap}>
           <Text style={ss.modeTitle}>选择模式</Text>
           <TouchableOpacity
@@ -501,19 +495,8 @@ export default function AnimalChessGame() {
   // 联机等待
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
-      <SafeAreaView style={ss.container} edges={["top"]}>
-        <View style={ss.topBar}>
-          <TouchableOpacity
-            onPress={() => {
-              leaveGame();
-              router.back();
-            }}
-          >
-            <Text style={ss.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={ss.title}>斗兽棋</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={ss.container} edges={["bottom"]}>
+        <GameHeader title="斗兽棋" onBack={() => { leaveGame(); router.back(); }} />
         <View style={ss.waitWrap}>
           <Text style={ss.waitText}>正在匹配对手...</Text>
         </View>
@@ -522,43 +505,29 @@ export default function AnimalChessGame() {
   }
 
   return (
-    <SafeAreaView style={ss.container} edges={["top"]}>
-      <View style={ss.topBar}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={ss.backText}>← 返回</Text>
+    <SafeAreaView style={ss.container} edges={["bottom"]}>
+      <GameHeader title="斗兽棋" onBack={handleBack} />
+      <View style={ss.actionRow}>
+        <TouchableOpacity
+          style={[
+            ss.rstBtn,
+            gameMode === MODE.ONLINE &&
+              oppRestart && { backgroundColor: "#4CAF50" },
+          ]}
+          onPress={() =>
+            gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
+          }
+        >
+          <Text style={ss.rstText}>
+            {gameMode === MODE.ONLINE
+              ? oppRestart
+                ? "✓"
+                : restartSent
+                  ? "⏳"
+                  : "↻"
+              : "↻"}
+          </Text>
         </TouchableOpacity>
-        <Text style={ss.title}>斗兽棋</Text>
-        <View style={ss.topAct}>
-          <TouchableOpacity
-            style={ss.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={ss.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              ss.rstBtn,
-              gameMode === MODE.ONLINE &&
-                oppRestart && { backgroundColor: "#4CAF50" },
-            ]}
-            onPress={() =>
-              gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
-            }
-          >
-            <Text style={ss.rstText}>
-              {gameMode === MODE.ONLINE
-                ? oppRestart
-                  ? "✓"
-                  : restartSent
-                    ? "⏳"
-                    : "↻"
-                : "↻"}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       <View style={ss.status}>
@@ -711,78 +680,33 @@ export default function AnimalChessGame() {
         onSecondaryPress={handleBack}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={ss.hOverlay}>
-          <View style={ss.hCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={ss.hTitle}>斗兽棋 · 国际规则</Text>
-              <Text style={ss.hText}>
-                双方各 8 只动物：象狮虎豹狼狗猫鼠。{"\n\n"}
-                实力等级：象&gt;狮&gt;虎&gt;豹&gt;狼&gt;狗&gt;猫&gt;鼠{"\n"}
-                特殊：鼠可吃象（象不能吃鼠）{"\n\n"}
-                虎/狮可跳过河流 | 鼠是唯一能进河的动物{"\n"}
-                陷阱中棋子可被任意棋子吃掉{"\n\n"}
-                获胜：进入敌方兽穴
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={ss.hClose}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={ss.hCloseT}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const ss = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
+  container: sharedStyles.container,
+  actionRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10, paddingVertical: 4 },
   topAct: { flexDirection: "row", alignItems: "center", gap: 8 },
-  rstBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  rstText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  rstBtn: sharedStyles.refreshBtn,
+  rstText: sharedStyles.refreshBtnText,
   status: { alignItems: "center", paddingVertical: 4 },
   winText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
-  turnText: { fontSize: 16, fontWeight: "600", color: "#555" },
-  modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
+  turnText: { fontSize: 16, fontWeight: "600", color: "#d7def6" },
+  modeWrap: sharedStyles.modeContainer,
   modeTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#333",
+    color: "#fff",
     textAlign: "center",
     marginBottom: 32,
   },
-  modeBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 16,
-    gap: 16,
-  },
-  modeEmoji: { fontSize: 36 },
-  modeName: { fontSize: 18, fontWeight: "700", color: "#333" },
-  modeDesc: { fontSize: 13, color: "#888", marginTop: 4 },
-  waitWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
-  waitText: { fontSize: 18, color: "#666", fontWeight: "600" },
+  modeBtn: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
+  modeName: { fontSize: 18, fontWeight: "700", color: "#263128" },
+  modeDesc: { fontSize: 13, color: "#6c6c60", marginTop: 4 },
+  waitWrap: sharedStyles.waitingContainer,
+  waitText: sharedStyles.waitingText,
   scrollV: { alignItems: "center", paddingBottom: 4 },
   board: {
     width: BOARD_PX_W,
@@ -832,74 +756,5 @@ const ss = StyleSheet.create({
     height: "100%",
   },
   legend: { alignItems: "center", paddingVertical: 4 },
-  legText: { fontSize: 11, color: "#888", fontWeight: "600" },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  ovCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
-  },
-  ovEmoji: { fontSize: 48, marginBottom: 12 },
-  ovTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 16,
-  },
-  ovBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  ovBtnT: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  ovBack: { paddingVertical: 8 },
-  ovBackT: { color: "#888", fontSize: 14 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  hOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  hCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  hTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  hText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  hClose: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  hCloseT: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  legText: { fontSize: 11, color: "#d7def6", fontWeight: "600" },
 });

@@ -4,9 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
   PanResponder,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,6 +19,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_CLEAR = require("../../../assets/audio/clear.mp3");
 
@@ -92,7 +92,6 @@ export default function BreakoutGame() {
   const [gameOver, setGameOver] = useState(false);
   const [gameWon, setGameWon] = useState(false);
   const [running, setRunning] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
 
   const diffRef = useRef(difficulty);
   diffRef.current = difficulty;
@@ -327,6 +326,11 @@ export default function BreakoutGame() {
     }),
   ).current;
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   const restartGame = useCallback(() => {
     const curDiff = difficulty;
     if (!curDiff) return;
@@ -372,20 +376,8 @@ export default function BreakoutGame() {
   // 难度选择界面
   if (!difficulty) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.back();
-            }}
-          >
-            <Text style={styles.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>打砖块</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="打砖块" onBack={handleBack} />
         <View style={s.modeWrap}>
           <Text style={s.modeTitle}>选择难度</Text>
           {DIFFICULTIES.map((d) => (
@@ -405,37 +397,8 @@ export default function BreakoutGame() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setDifficulty(null);
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>打砖块 {difficulty.label}</Text>
-        <TouchableOpacity
-          style={s.helpBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowHelp(true);
-          }}
-        >
-          <Text style={s.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.restartBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            restartGame();
-          }}
-        >
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title={`打砖块 ${difficulty.label}`} onBack={handleBack} />
 
       <View style={styles.infoRow}>
         <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
@@ -443,6 +406,11 @@ export default function BreakoutGame() {
         </Animated.Text>
         <Text style={styles.levelText}>Lv.{level}</Text>
         <Text style={styles.livesText}>{"❤️".repeat(Math.max(0, lives))}</Text>
+        <View style={styles.infoActions}>
+          <TouchableOpacity style={s.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+            <Text style={s.gameActionText}>↻</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.gameArea} {...panResponder.panHandlers}>
@@ -526,72 +494,16 @@ export default function BreakoutGame() {
           />
         </Animated.View>
       )}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>
-                拖拽屏幕左右移动球拍反弹小球。击碎砖块得分，砖块上的数字表示剩余击打次数。小球落到底部会失去一条命。清空所有砖块进入下一关，挑战更高难度！
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={s.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 50 },
   modeTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#333",
+    color: "#fff",
     textAlign: "center",
     marginBottom: 30,
   },
@@ -599,39 +511,33 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "rgba(66,165,245,0.1)",
+    backgroundColor: COLORS.card,
     paddingHorizontal: 20,
     paddingVertical: 18,
     borderRadius: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "rgba(66,165,245,0.2)",
+    borderColor: COLORS.border,
   },
-  modeLabel: { fontSize: 20, fontWeight: "700", color: "#333" },
-  modeDesc: { fontSize: 14, color: "#888", fontWeight: "500" },
-});
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
+  modeLabel: { fontSize: 20, fontWeight: "700", color: "#fff" },
+  modeDesc: { fontSize: 14, color: "#d7def6", fontWeight: "500" },
+  gameActionBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(139,154,190,0.2)",
     justifyContent: "center",
     alignItems: "center",
   },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  gameActionText: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+});
+
+const styles = StyleSheet.create({
+  container: sharedStyles.container,
   infoRow: {
     flexDirection: "row",
     justifyContent: "center",
@@ -639,8 +545,13 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingVertical: 6,
   },
-  scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
-  levelText: { fontSize: 14, fontWeight: "600", color: "#42a5f5" },
+  infoActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginLeft: 8,
+  },
+  scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff647a" },
+  levelText: { fontSize: 14, fontWeight: "600", color: "#39e7ff" },
   livesText: { fontSize: 16 },
   gameArea: { flex: 1 },
   brick: {
@@ -685,46 +596,4 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   tapHintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-  },
-  overlayScore: {
-    fontSize: 18,
-    color: "#ff4578",
-    fontWeight: "600",
-    marginBottom: 24,
-  },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
 });

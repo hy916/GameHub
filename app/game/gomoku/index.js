@@ -23,6 +23,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { getAIMove } from "./gomoku-ai";
 
 const BOARD_SIZE = 15;
@@ -876,14 +878,8 @@ export default function GomokuGame() {
   // 模式选择
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
-            <Text style={styles.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>五子棋</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="五子棋" onBack={handleBack} />
         <ModeSelect
           onSelect={(mode) => {
             if (mode === MODE.ONLINE) {
@@ -901,14 +897,8 @@ export default function GomokuGame() {
   // 联机等待中
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={cancelMatch}>
-            <Text style={styles.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>五子棋</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="五子棋" onBack={cancelMatch} />
         <OnlineWaiting onCancel={cancelMatch} />
       </SafeAreaView>
     );
@@ -916,7 +906,8 @@ export default function GomokuGame() {
 
   // 游戏进行中
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="五子棋" onBack={handleBack} />
       <View style={styles.matchHeader}>
         <PlayerCard
           name="玩家"
@@ -1014,7 +1005,7 @@ export default function GomokuGame() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#050611" },
+  container: sharedStyles.container,
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1033,15 +1024,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#e8e0cc",
   },
   undoText: { fontSize: 14, color: "#666", fontWeight: "600" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   matchHeader: {
     height: 132,
     paddingTop: 16,
@@ -1116,68 +1100,15 @@ const styles = StyleSheet.create({
     marginTop: -8,
   },
 
-  // 模式选择
-  modeContainer: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
-  modeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 16,
-    gap: 16,
-  },
-  modeEmoji: { fontSize: 36 },
+  // 模式选择 & 等待 & 帮助 (shared)
+  modeContainer: sharedStyles.modeContainer,
+  modeTitle: { fontSize: 26, fontWeight: "800", color: "#fff", marginBottom: 24, textAlign: "center" },
+  modeCard: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
   modeName: { fontSize: 18, fontWeight: "700", color: "#333" },
   modeDesc: { fontSize: 13, color: "#888", marginTop: 4 },
 
-  // 联机配置
-  onlineSection: {
-    marginTop: 8,
-  },
-  onlineCard: {
-    marginTop: 12,
-  },
-  serverLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#666",
-    marginBottom: 8,
-  },
-  serverRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  serverPrefix: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#888",
-    marginRight: 2,
-  },
-  serverInput: {
-    flex: 1,
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#333",
-    borderWidth: 1,
-    borderColor: "#e0d8c8",
-    minWidth: 60,
-  },
-  serverSuffix: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#888",
-    marginLeft: 2,
-  },
-  serverHint: {
-    fontSize: 12,
-    color: "#aaa",
-    marginTop: 6,
-    marginBottom: 4,
-  },
+  // LAN 联机说明
   lanGuide: {
     marginTop: 28,
     backgroundColor: "#fff",
@@ -1197,11 +1128,6 @@ const styles = StyleSheet.create({
     color: "#555",
     lineHeight: 22,
   },
-  lanCode: {
-    fontFamily: "monospace",
-    backgroundColor: "#f5f5f5",
-    color: "#e04040",
-  },
   lanNote: {
     fontSize: 12,
     color: "#999",
@@ -1210,24 +1136,12 @@ const styles = StyleSheet.create({
   },
 
   // 等待匹配
-  waitingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 20,
-  },
-  waitingText: { fontSize: 18, color: "#666", fontWeight: "600" },
-  cancelBtn: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
-    backgroundColor: "#e0e0e0",
-  },
-  cancelBtnText: { fontSize: 16, color: "#666", fontWeight: "600" },
+  waitingContainer: sharedStyles.waitingContainer,
+  waitingText: sharedStyles.waitingText,
+  cancelBtn: sharedStyles.cancelBtn,
+  cancelBtnText: sharedStyles.cancelBtnText,
 
   // 棋盘
-  scrollH: { alignItems: "center", justifyContent: "center" },
-  scrollV: { alignItems: "center", justifyContent: "center" },
   boardWrap: {
     flex: 1,
     paddingVertical: 8,
@@ -1235,61 +1149,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  bottomPanel: {
-    paddingHorizontal: 16,
-    paddingBottom: 18,
-    gap: 14,
-  },
-  actionRow: {
-    flexDirection: "row",
-    gap: 14,
-  },
-  actionButton: {
-    flex: 1,
-    height: 76,
-    borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: "rgba(139, 154, 190, 0.86)",
-    backgroundColor: "rgba(13, 15, 33, 0.92)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionDisabled: {
-    opacity: 0.45,
-  },
-  actionText: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  resignButton: {
-    borderColor: "rgba(255, 82, 108, 0.82)",
-  },
-  resignText: {
-    color: "#ff647a",
-  },
-  moveLog: {
-    minHeight: 66,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "rgba(74, 91, 152, 0.86)",
-    backgroundColor: "rgba(13, 18, 43, 0.94)",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    justifyContent: "center",
-  },
-  moveLogText: {
-    color: "#d7def6",
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  statusHint: {
-    color: "#22e7ff",
-    fontSize: 16,
-    fontWeight: "800",
-    textAlign: "center",
-    marginTop: 8,
-  },
+  bottomPanel: sharedStyles.bottomPanel,
+  actionRow: sharedStyles.actionRow,
+  actionButton: sharedStyles.actionButton,
+  actionDisabled: sharedStyles.actionButtonDisabled,
+  actionText: sharedStyles.actionText,
+  resignButton: sharedStyles.dangerButton,
+  resignText: sharedStyles.dangerText,
+  moveLog: sharedStyles.infoPanel,
+  moveLogText: sharedStyles.infoText,
+  statusHint: sharedStyles.statusHint,
   board: {
     width: BOARD_PX,
     height: BOARD_PX,
@@ -1480,56 +1349,4 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
 
-  // 覆盖层
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: "rgba(255,255,255,0.92)",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-  },
-  overlaySubtitle: {
-    fontSize: 16,
-    color: "#ff4578",
-    fontWeight: "600",
-    marginBottom: 12,
-  },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
 });

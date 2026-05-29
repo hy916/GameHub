@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useReducer, useRef } from "react";
 import {
-  ImageBackground,
   PanResponder,
   Pressable,
   SafeAreaView,
@@ -14,10 +13,11 @@ import { router } from "expo-router";
 import { DOG_CONFIG, DOG_DIFFICULTY, getDogColor, getDogGlow } from "../../../constants/doggodog/config";
 import { DOGGODOG_SVG_ICONS } from "../../../components/doggodog/SvgIcons";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
 
-const bg = require("../../../assets/images/nexplay/login.png");
 const EMPTY = -1;
 
 const cloneGrid = (grid) => grid.map((row) => [...row]);
@@ -443,20 +443,18 @@ export default function DogGoDogGame() {
   };
 
   return (
-    <ImageBackground source={bg} style={styles.bg} imageStyle={styles.bgImage}>
+    <View style={sharedStyles.container}>
       <SafeAreaView style={styles.safe}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.iconButton}>
-            <Ionicons name="chevron-back" size={24} color="#fff" />
-          </Pressable>
-          <View style={styles.headerCopy}>
-            <Text style={styles.title}>狗了个狗</Text>
-            <Text style={styles.subtitle}>关卡 {state.level} · 难度 {state.difficulty.name}</Text>
-          </View>
-          <Pressable onPress={() => dispatch({ type: "hint" })} style={styles.iconButton}>
-            <Ionicons name="bulb" size={20} color="#FDE68A" />
-          </Pressable>
-        </View>
+        <GameHeader
+          title="狗了个狗"
+          onBack={() => router.back()}
+          rightContent={
+            <Pressable onPress={() => dispatch({ type: "hint" })} style={styles.iconButton}>
+              <Ionicons name="bulb" size={20} color="#FDE68A" />
+            </Pressable>
+          }
+        />
+        <Text style={styles.subtitle}>关卡 {state.level} · 难度 {state.difficulty.name}</Text>
 
         <View style={styles.scoreRow}>
           <Stat label="剩余" value={activeCount} />
@@ -542,7 +540,7 @@ export default function DogGoDogGame() {
           onSecondaryPress={() => router.back()}
         />
       </SafeAreaView>
-    </ImageBackground>
+    </View>
   );
 }
 
@@ -632,9 +630,7 @@ function Stat({ label, value }) {
 }
 
 const styles = StyleSheet.create({
-  bg: { flex: 1, backgroundColor: "#030712" },
-  bgImage: { opacity: 0.28 },
-  safe: { flex: 1, paddingTop: 8, paddingHorizontal: 8 },
+  safe: { flex: 1, paddingHorizontal: 8 },
   header: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   iconButton: {
     width: 40,

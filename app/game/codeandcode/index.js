@@ -1,6 +1,5 @@
 import React, { useEffect, useReducer, useRef } from "react";
 import {
-  ImageBackground,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -16,10 +15,10 @@ import { LottieEffectLayer } from "../../../components/codeandcode/LottieEffectL
 import { ScoreBar } from "../../../components/codeandcode/ScoreBar";
 import { SlotBar } from "../../../components/codeandcode/SlotBar";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
-
-const bg = require("../../../assets/images/nexplay/login.png");
 
 export default function CodeAndCodeGame() {
   const [state, dispatch] = useReducer(
@@ -97,21 +96,19 @@ export default function CodeAndCodeGame() {
   };
 
   return (
-    <ImageBackground source={bg} style={styles.bg} imageStyle={styles.bgImage}>
+    <View style={sharedStyles.container}>
       <SafeAreaView style={styles.safe}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.iconButton}>
-            <Ionicons name="chevron-back" size={24} color="#fff" />
-          </Pressable>
-          <View style={styles.titleBlock}>
-            <Text style={styles.title}>码了个码</Text>
-            <Text style={styles.subtitle}>复刻三消槽位与遮挡核心玩法</Text>
-          </View>
-          <Pressable onPress={handleReset} style={styles.resetButton}>
-            <Ionicons name="refresh" size={17} color="#fff" />
-            <Text style={styles.resetText}>重开</Text>
-          </Pressable>
-        </View>
+        <GameHeader
+          title="码了个码"
+          onBack={() => router.back()}
+          rightContent={
+            <Pressable onPress={handleReset} style={styles.resetButton}>
+              <Ionicons name="refresh" size={17} color="#fff" />
+              <Text style={styles.resetText}>重开</Text>
+            </Pressable>
+          }
+        />
+        <Text style={styles.subtitle}>复刻三消槽位与遮挡核心玩法</Text>
 
         <View style={styles.modeRow}>
           {Object.values(GAME_MODES).map((mode) => {
@@ -193,7 +190,7 @@ export default function CodeAndCodeGame() {
           onNext={handleNext}
         />
       </SafeAreaView>
-    </ImageBackground>
+    </View>
   );
 }
 
@@ -236,16 +233,9 @@ function ResultModal({ status, score, moves, level, message, onReset, onNext }) 
 }
 
 const styles = StyleSheet.create({
-  bg: {
-    flex: 1,
-    backgroundColor: "#030712",
-  },
-  bgImage: {
-    opacity: 0.3,
-  },
   safe: {
     flex: 1,
-    paddingTop: 8,
+    paddingTop: 0,
   },
   header: {
     paddingHorizontal: 14,

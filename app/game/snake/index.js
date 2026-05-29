@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
   PanResponder,
   ScrollView,
   StyleSheet,
@@ -24,6 +23,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_EAT = require("../../../assets/audio/chi.mp3");
 
@@ -204,7 +205,6 @@ export default function SnakeGame() {
   const [gameOver, setGameOver] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
   const [speed, setSpeed] = useState(DIFFICULTY.medium.baseSpeed);
-  const [showHelp, setShowHelp] = useState(false);
   const [deathPos, setDeathPos] = useState(null); // 死亡位置
 
   const directionRef = useRef(direction); directionRef.current = direction;
@@ -338,6 +338,11 @@ export default function SnakeGame() {
     }),
   ).current;
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   const startGame = useCallback((diff, ctrl) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setDifficulty(diff); setControlMode(ctrl); setScreen("game");
@@ -391,16 +396,8 @@ export default function SnakeGame() {
       hard: { bg: "#fce4ec", text: "#c62828" },
     };
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-            <Text style={styles.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>贪吃蛇</Text>
-          <TouchableOpacity style={ss.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={ss.helpBtnText}>?</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="贪吃蛇" onBack={handleBack} />
         <ScrollView style={st.selectScroll} contentContainerStyle={st.selectContent}>
           <Text style={st.selectSectionTitle}>选择操控</Text>
           <View style={st.modeToggleRow}>
@@ -433,17 +430,6 @@ export default function SnakeGame() {
             <Text style={st.startGameBtnText}>确认选择</Text>
           </TouchableOpacity>
         </ScrollView>
-        <Modal visible={showHelp} transparent animationType="fade">
-          <View style={ss.helpOverlay}><View style={ss.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={ss.helpTitle}>玩法介绍</Text>
-              <Text style={ss.helpText}>选择操控方式和难度后开始游戏。滑动屏幕或点击方向键控制贪吃蛇移动。吃到食物得分并增长身体。撞到墙壁或自己的身体游戏结束。速度会随得分增加而加快，挑战最高分！</Text>
-            </ScrollView>
-            <TouchableOpacity style={ss.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={ss.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View></View>
-        </Modal>
       </SafeAreaView>
     );
   }
@@ -452,19 +438,8 @@ export default function SnakeGame() {
   const cfg = DIFFICULTY[difficulty];
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>贪吃蛇</Text>
-        <TouchableOpacity style={ss.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={ss.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="贪吃蛇" onBack={handleBack} />
 
       <View style={styles.scoreRow}>
         <Animated.Text style={[styles.scoreText, scorePopStyle]}>得分：{score}</Animated.Text>
@@ -533,6 +508,12 @@ export default function SnakeGame() {
         </View>
       )}
 
+      <View style={styles.gameActions}>
+        <TouchableOpacity style={styles.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+          <Text style={styles.gameActionText}>↻ 重新开始</Text>
+        </TouchableOpacity>
+      </View>
+
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
           <GameResultOverlay
@@ -553,49 +534,21 @@ export default function SnakeGame() {
         </Animated.View>
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={ss.helpOverlay}><View style={ss.helpCard}>
-          <ScrollView style={{ maxHeight: height * 0.6 }}>
-            <Text style={ss.helpTitle}>玩法介绍</Text>
-            <Text style={ss.helpText}>滑动屏幕或点击方向键控制贪吃蛇移动。吃到食物得分并增长身体。撞到墙壁或自己的身体游戏结束。速度会随得分增加而加快，挑战最高分！</Text>
-          </ScrollView>
-          <TouchableOpacity style={ss.helpCloseBtn} onPress={() => setShowHelp(false)}>
-            <Text style={ss.helpCloseText}>知道了</Text>
-          </TouchableOpacity>
-        </View></View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 // ---- 样式 ----
-const ss = StyleSheet.create({
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: "#ddd", justifyContent: "center", alignItems: "center" },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" },
-  helpCard: { backgroundColor: "#fff", borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: "bold", color: "#333", textAlign: "center", marginBottom: 12 },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: "#42a5f5", borderRadius: 20, paddingVertical: 12, alignItems: "center" },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-});
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f0f8f0" },
-  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, marginTop: 10 },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#2e7d32" },
-  restartBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#42a5f5", justifyContent: "center", alignItems: "center" },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  container: sharedStyles.container,
   scoreRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 20, paddingVertical: 8 },
-  scoreText: { fontSize: 18, fontWeight: "bold", color: "#e74c3c" },
-  speedText: { fontSize: 14, color: "#888" },
+  scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff647a" },
+  speedText: { fontSize: 14, color: "#d7def6" },
   boardWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
   board: {
     width: GRID_WIDTH, height: BOARD_HEIGHT,
-    backgroundColor: CLR.boardBg, borderRadius: 14,
-    overflow: "hidden", borderWidth: 3, borderColor: CLR.boardBorder,
+    backgroundColor: "#0a0a1a", borderRadius: 14,
+    overflow: "hidden", borderWidth: 3, borderColor: "rgba(139,154,190,0.3)",
   },
   gridV: {
     position: "absolute", top: 0, width: StyleSheet.hairlineWidth,
@@ -623,13 +576,13 @@ const styles = StyleSheet.create({
   dpadBtn: {
     position: "absolute", width: BTN - 8, height: BTN - 8,
     borderRadius: (BTN - 8) / 2,
-    backgroundColor: "#e8f5e9",
+    backgroundColor: "rgba(13,15,33,0.92)",
     justifyContent: "center", alignItems: "center",
-    shadowColor: "#8b9a8b",
+    shadowColor: "#000",
     shadowOffset: { width: -2, height: -2 },
     shadowOpacity: 0.6, shadowRadius: 4,
     elevation: 6,
-    borderWidth: 1.5, borderColor: "#c8e6c9",
+    borderWidth: 1.5, borderColor: "rgba(139,154,190,0.5)",
   },
   dpadUp: { top: 4, left: BTN + 4 - (BTN - 8) / 2 },
   dpadLeft: { top: BTN + 4 - (BTN - 8) / 2, left: 4 },
@@ -638,22 +591,30 @@ const styles = StyleSheet.create({
   dpadCenter: {
     position: "absolute", top: BTN + 4 - (BTN - 8) / 2, left: BTN + 4 - (BTN - 8) / 2,
     width: BTN - 8, height: BTN - 8, borderRadius: (BTN - 8) / 2,
-    backgroundColor: "#d5e8d5",
-    shadowColor: "#666", shadowOffset: { width: 1, height: 1 },
+    backgroundColor: "rgba(17,18,42,0.94)",
+    shadowColor: "#000", shadowOffset: { width: 1, height: 1 },
     shadowOpacity: 0.3, shadowRadius: 2, elevation: 2,
   },
-  dpadText: { fontSize: BTN >= 72 ? 26 : 22, color: "#4a7c59", fontWeight: "bold" },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", zIndex: 100 },
-  overlayCard: { backgroundColor: "#fff", borderRadius: 24, padding: 36, alignItems: "center", minWidth: 260, shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 16, elevation: 10 },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: "bold", color: "#333", marginBottom: 8 },
-  overlayScore: { fontSize: 18, color: "#ff4578", fontWeight: "600", marginBottom: 24 },
-  overlayBtn: { backgroundColor: "#42a5f5", paddingHorizontal: 32, paddingVertical: 12, borderRadius: 24, marginBottom: 10 },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
-  overlayBtn2: { backgroundColor: "#fff", paddingHorizontal: 32, paddingVertical: 12, borderRadius: 24, marginBottom: 10, borderWidth: 1.5, borderColor: "#42a5f5" },
-  overlayBtn2Text: { color: "#42a5f5", fontSize: 16, fontWeight: "600" },
+  dpadText: { fontSize: BTN >= 72 ? 26 : 22, color: "#d7def6", fontWeight: "bold" },
+  gameActions: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    paddingBottom: 16,
+  },
+  gameActionBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
+  },
+  gameActionText: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    fontWeight: "600",
+  },
   diffChip: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },
   diffChipText: { fontSize: 11, fontWeight: "700" },
 });
@@ -661,18 +622,18 @@ const styles = StyleSheet.create({
 const st = StyleSheet.create({
   selectScroll: { flex: 1 },
   selectContent: { padding: 20, paddingBottom: 40 },
-  selectSectionTitle: { fontSize: 18, fontWeight: "700", color: "#333", textAlign: "center", marginBottom: 14, marginTop: 4 },
-  modeToggleRow: { flexDirection: "row", marginBottom: 28, backgroundColor: "#e8f5e9", borderRadius: 14, padding: 4, marginHorizontal: 20 },
+  selectSectionTitle: { fontSize: 18, fontWeight: "700", color: "#fff", textAlign: "center", marginBottom: 14, marginTop: 4 },
+  modeToggleRow: { flexDirection: "row", marginBottom: 28, backgroundColor: "rgba(13,15,33,0.92)", borderRadius: 14, padding: 4, marginHorizontal: 20, borderWidth: 1, borderColor: "rgba(139,154,190,0.3)" },
   modeToggleBtn: { flex: 1, paddingVertical: 12, borderRadius: 11, alignItems: "center" },
-  modeToggleBtnActive: { backgroundColor: "#fff", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
+  modeToggleBtnActive: { backgroundColor: "rgba(17,18,42,0.94)", borderWidth: 1, borderColor: "rgba(139,154,190,0.5)" },
   modeToggleText: { fontSize: 15, fontWeight: "600", color: "#888" },
-  modeToggleTextActive: { color: "#333" },
-  selectCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#fff", borderRadius: 16, padding: 18, marginBottom: 12, borderWidth: 1, borderColor: "#e0d8c8", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 2 },
-  selectCardActive: { borderColor: "#42a5f5", backgroundColor: "#e3f2fd" },
-  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#333" },
-  selectCardDesc: { fontSize: 13, color: "#888", marginTop: 4 },
+  modeToggleTextActive: { color: "#fff" },
+  selectCard: { flexDirection: "row", alignItems: "center", backgroundColor: "rgba(13,15,33,0.92)", borderRadius: 16, padding: 18, marginBottom: 12, borderWidth: 1, borderColor: "rgba(139,154,190,0.5)" },
+  selectCardActive: { borderColor: "#39e7ff", backgroundColor: "rgba(17,18,42,0.94)" },
+  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#fff" },
+  selectCardDesc: { fontSize: 13, color: "#d7def6", marginTop: 4 },
   diffBadge: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 6 },
   diffBadgeText: { fontSize: 12, fontWeight: "700" },
-  startGameBtn: { backgroundColor: "#4CAF50", marginHorizontal: 20, paddingVertical: 16, borderRadius: 24, alignItems: "center", marginTop: 20, shadowColor: "#4CAF50", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  startGameBtnText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
+  startGameBtn: { backgroundColor: "#39e7ff", marginHorizontal: 20, paddingVertical: 16, borderRadius: 24, alignItems: "center", marginTop: 20 },
+  startGameBtnText: { color: "#050611", fontSize: 18, fontWeight: "bold" },
 });

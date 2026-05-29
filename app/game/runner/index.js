@@ -24,6 +24,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 // 用横屏虚拟尺寸做游戏坐标，避免手机未完成旋转时仍按竖屏比例计算。
 const { width: rawWidth, height: rawHeight } = Dimensions.get("window");
@@ -346,7 +348,6 @@ export default function RunnerGame() {
   const [shieldExpiresAt, setShieldExpiresAt] = useState(0);
   const [isCrouching, setIsCrouching] = useState(false);
   const [worldOffset, setWorldOffset] = useState(0);
-  const [showHelp, setShowHelp] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [tuning, setTuning] = useState(DEFAULT_TUNING);
@@ -729,6 +730,11 @@ export default function RunnerGame() {
     gameLoopRef.current = requestAnimationFrame(gameLoopFn);
   }, [clearCrouch, clearShield, endGame, playerRotation, playerScale, playerY]);
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   const startGame = useCallback(() => {
     const currentLayout = layoutRef.current;
     const playerGroundTop =
@@ -861,11 +867,6 @@ export default function RunnerGame() {
     resumeGame();
   }, [resumeGame]);
 
-  const closeHelp = useCallback(() => {
-    setShowHelp(false);
-    resumeGame();
-  }, [resumeGame]);
-
   const updateTuning = useCallback((key, direction) => {
     const field = TUNING_FIELDS.find((item) => item.key === key);
     if (!field) return;
@@ -977,23 +978,22 @@ export default function RunnerGame() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
-      <TouchableOpacity
-        activeOpacity={0.82}
-        hitSlop={14}
-        style={styles.debugBtn}
-        onPress={openDebug}
-      >
-        <Text style={styles.debugBtnText}>调试</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        activeOpacity={0.82}
-        hitSlop={14}
-        style={styles.settingsBtn}
-        onPress={openSettings}
-      >
-        <Text style={styles.settingsBtnText}>⚙</Text>
-      </TouchableOpacity>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="酷跑闯关"
+        onBack={handleBack}
+        rightContent={
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              style={styles.headerSettingsBtn}
+              onPress={openSettings}
+            >
+              <Text style={styles.headerSettingsText}>⚙</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={styles.gameArea}>
         <View pointerEvents="none" style={styles.cssSkyBase} />
@@ -1263,21 +1263,6 @@ export default function RunnerGame() {
           />
         </Animated.View>
       )}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>
-                左侧按钮控制下蹲，点击会短暂下蹲，长按会持续下蹲；右侧按钮控制跳跃，空中再次点击可触发二段跳。石头、蜗牛需要跳过；乌龟会左右慢慢爬行；仙人掌很高，需要二段跳；彩色轮胎可二段跳越过，也可下蹲通过；蜘蛛只能下蹲钻过去。拾取蓝色能量护盾后，可抵消一次障碍伤害。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={closeHelp}>
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
       <Modal visible={showSettings} transparent animationType="fade">
         <View style={s.helpOverlay}>
           <View style={styles.settingsPanel}>
@@ -1299,16 +1284,6 @@ export default function RunnerGame() {
               }}
             >
               <Text style={styles.settingsActionText}>重新开始</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.settingsAction}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowSettings(false);
-                setShowHelp(true);
-              }}
-            >
-              <Text style={styles.settingsActionText}>玩法说明</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.settingsAction, styles.settingsExitAction]}
@@ -1376,77 +1351,24 @@ export default function RunnerGame() {
 }
 
 const s = StyleSheet.create({
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  helpOverlay: sharedStyles.helpModalOverlay,
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  debugBtn: {
-    position: "absolute",
-    left: 12,
-    top: 10,
-    minWidth: 68,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: "#263a55",
+  container: sharedStyles.container,
+  headerActions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  headerSettingsBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(139,154,190,0.3)",
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 16,
-    zIndex: 200,
-    elevation: 20,
   },
-  debugBtnText: { color: "#fff", fontSize: 14, fontWeight: "900" },
-  settingsBtn: {
-    position: "absolute",
-    right: 12,
-    top: 10,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(38, 58, 85, 0.92)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 200,
-    elevation: 20,
-  },
-  settingsBtnText: { color: "#fff", fontSize: 23, fontWeight: "900" },
+  headerSettingsText: { color: "#d7def6", fontSize: 18, fontWeight: "900" },
   gameArea: {
     flex: 1,
     overflow: "hidden",

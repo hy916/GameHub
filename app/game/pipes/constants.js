@@ -64,21 +64,21 @@ export function generatePipePath(baseType, cellSize) {
 
 // 颜色常量
 export const COLORS = {
-  bg: '#e8f5e9',
-  board: '#a5d6a7',
-  title: '#2e7d32',
-  btn: '#43a047',
-  back: '#42a5f5',
-  cell: '#ffffff',
-  cellBorder: '#c8e6c9',
-  pipeNormal: '#757575',
-  pipeWater: '#2196F3',
-  pipeWaterBg: '#E3F2FD',
-  pipeWaterBorder: '#90CAF9',
-  startBg: '#c8e6c9',
-  startBorder: '#388e3c',
-  endBg: '#ffcdd2',
-  endBorder: '#c62828',
+  bg: '#050611',
+  board: 'rgba(13, 15, 33, 0.92)',
+  title: '#fff',
+  btn: '#a855f7',
+  back: '#39e7ff',
+  cell: 'rgba(17, 18, 42, 0.94)',
+  cellBorder: 'rgba(139, 154, 190, 0.5)',
+  pipeNormal: '#8b9abe',
+  pipeWater: '#39e7ff',
+  pipeWaterBg: 'rgba(57, 231, 255, 0.12)',
+  pipeWaterBorder: 'rgba(57, 231, 255, 0.5)',
+  startBg: 'rgba(34, 197, 94, 0.2)',
+  startBorder: 'rgba(34, 197, 94, 0.7)',
+  endBg: 'rgba(255, 100, 122, 0.2)',
+  endBorder: 'rgba(255, 100, 122, 0.7)',
 };
 
 // 关卡定义

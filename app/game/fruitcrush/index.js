@@ -4,8 +4,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -14,6 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get('window');
 const ROWS = 8;
@@ -103,7 +103,6 @@ export default function FruitCrushGame() {
   const [maxChain, setMaxChain] = useState(0);
   const [animating, setAnimating] = useState(false);
   const [gameOver, setGameOver] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
 
   useEffect(() => {
@@ -203,23 +202,23 @@ export default function FruitCrushGame() {
   const isSelected = (r, c) => selected && selected.r === r && selected.c === c;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.scoreText}>{score}/{targetScore}</Text>
-          <View style={styles.progressBar}>
-            <View style={[styles.progress, { width: `${Math.min(100, score / targetScore * 100)}%` }]} />
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="水果大乱斗"
+        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}>
+              <Text style={styles.restartIcon}>↻</Text>
+            </TouchableOpacity>
           </View>
+        }
+      />
+      <View style={{ alignItems: 'center', paddingVertical: 4 }}>
+        <Text style={styles.scoreText}>{score}/{targetScore}</Text>
+        <View style={styles.progressBar}>
+          <View style={[styles.progress, { width: `${Math.min(100, score / targetScore * 100)}%` }]} />
         </View>
-        <TouchableOpacity style={styles.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}>
-          <Text style={styles.restartIcon}>↻</Text>
-        </TouchableOpacity>
       </View>
 
       <View style={styles.boardWrap}>
@@ -250,57 +249,37 @@ export default function FruitCrushGame() {
           onRestart={restart} onBack={() => router.back()} />
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>点击相邻水果交换位置，三个或以上相同水果连成一线即可消除。达到目标分数即可通关，挑战最长消除链！</Text>
-            </ScrollView>
-            <TouchableOpacity style={styles.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  scoreText: { fontSize: 16, fontWeight: 'bold', color: '#ff4578', textAlign: 'center' },
+  container: sharedStyles.container,
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  scoreText: { fontSize: 16, fontWeight: 'bold', color: '#39e7ff', textAlign: 'center' },
   progressBar: {
-    width: 100, height: 6, backgroundColor: '#e0d8c8',
+    width: 100, height: 6, backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: 3, marginTop: 4, alignSelf: 'center',
   },
-  progress: { height: '100%', backgroundColor: '#6bcb77', borderRadius: 3 },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center',
-  },
-  restartIcon: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  progress: { height: '100%', backgroundColor: '#39e7ff', borderRadius: 3 },
+  restartBtn: sharedStyles.refreshBtn,
+  restartIcon: sharedStyles.refreshBtnText,
   boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   board: {
     width: BOARD_S, height: BOARD_S, borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.05)', position: 'relative',
+    backgroundColor: 'rgba(13, 18, 43, 0.5)', position: 'relative',
+    borderWidth: 1, borderColor: 'rgba(74, 91, 152, 0.3)',
   },
   cell: {
     position: 'absolute',
     width: CELL - 6, height: CELL - 6,
-    borderRadius: 10, backgroundColor: '#fff',
+    borderRadius: 10, backgroundColor: 'rgba(13, 15, 33, 0.92)',
     justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1, shadowRadius: 2, elevation: 2,
+    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.2)',
   },
   cellSel: {
-    backgroundColor: 'rgba(255,107,138,0.2)',
-    borderWidth: 2, borderColor: '#ff6b8a',
+    backgroundColor: 'rgba(255,100,122,0.15)',
+    borderWidth: 2, borderColor: '#ff647a',
   },
   fruitText: { fontSize: CELL * 0.5 },
   overlay: {
@@ -323,12 +302,4 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

@@ -3,8 +3,6 @@ import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,6 +11,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -181,7 +181,6 @@ export default function Game() {
   const [currentNode, setCurrentNode] = useState(null);
   const [won, setWon] = useState(false);
   const [error, setError] = useState("");
-  const [showHelp, setShowHelp] = useState(false);
 
   const handleNodePress = useCallback(
     (nodeIdx) => {
@@ -271,25 +270,18 @@ export default function Game() {
   );
 
   return (
-    <SafeAreaView style={st.container} edges={["top"]}>
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={st.title}>一笔画 · {level.name}</Text>
-        <TouchableOpacity
-          style={st.helpBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowHelp(true);
-          }}
-        >
-          <Text style={st.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={st.restartBtn} onPress={restart}>
-          <Text style={st.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title={`一笔画 · ${level.name}`}
+        onBack={() => router.back()}
+        rightContent={
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TouchableOpacity style={st.restartBtn} onPress={restart}>
+              <Text style={st.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={st.infoRow}>
         <Text style={st.infoText}>
@@ -405,69 +397,31 @@ export default function Game() {
           router.back();
         }}
       />
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.helpOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.helpTitle}>玩法介绍</Text>
-              <Text style={st.helpText}>
-                点击节点开始画线，沿着边依次经过相邻节点。每条边只能走一次，不能重复。
-                {"\n\n"}
-                数学原理（欧拉路径）：图中奇点数为 0 或 2 才能一笔画完。{"\n"}
-                奇点 = 连接奇数条边的节点。{"\n"}
-                页面顶部会提示应从哪个节点开始。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={st.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={st.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 18, fontWeight: "bold", color: "#333" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  container: sharedStyles.container,
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   infoRow: { alignItems: "center", paddingVertical: 6, gap: 4 },
-  infoText: { fontSize: 15, fontWeight: "600", color: "#555" },
-  oddHint: { fontSize: 13, color: "#e53935", fontWeight: "600" },
-  errorText: { fontSize: 14, color: "#e53935", fontWeight: "600" },
+  infoText: sharedStyles.infoText,
+  oddHint: { fontSize: 13, color: "#facc15", fontWeight: "600" },
+  errorText: { fontSize: 14, color: "#ff647a", fontWeight: "600" },
   undoBtn: {
     paddingHorizontal: 16,
     paddingVertical: 4,
-    backgroundColor: "#e8e0cc",
+    backgroundColor: "rgba(139, 154, 190, 0.2)",
     borderRadius: 12,
   },
-  undoText: { fontSize: 14, color: "#666", fontWeight: "600" },
+  undoText: { fontSize: 14, color: "#d7def6", fontWeight: "600" },
   board: {
     alignSelf: "center",
-    backgroundColor: "#faf8f0",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#e0d8c8",
+    borderColor: "rgba(139, 154, 190, 0.86)",
     marginTop: 8,
   },
   edge: { position: "absolute", borderRadius: 2 },
@@ -484,79 +438,8 @@ const st = StyleSheet.create({
   nodeText: { fontSize: 16, fontWeight: "bold" },
   instructions: {
     textAlign: "center",
-    color: "#999",
+    color: "#d7def6",
     fontSize: 13,
     marginTop: 12,
   },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-  },
-  overlaySubtitle: { fontSize: 16, color: "#666", marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-    width: isTablet ? 500 : undefined,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

@@ -87,6 +87,7 @@ function GameResultOverlay({
   style,
   cardStyle,
   imageStyle,
+  onClose,
 }) {
   if (!visible) return null;
 
@@ -113,6 +114,11 @@ function GameResultOverlay({
           cardStyle,
         ]}
       >
+        {onClose ? (
+          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <Text style={styles.closeBtnText}>✕</Text>
+          </TouchableOpacity>
+        ) : null}
         <Image
           source={resultArt[normalizedResult]}
           style={[
@@ -209,31 +215,50 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     maxWidth: 360,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingBottom: 18,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+    paddingTop: 12,
     alignItems: "center",
     backgroundColor: "rgba(8, 12, 30, 0.94)",
   },
   compactCard: {
     maxWidth: 320,
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingBottom: 20,
+    paddingTop: 8,
+  },
+  closeBtn: {
+    position: "absolute",
+    top: 8,
+    right: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  closeBtnText: {
+    color: "#93a1c7",
+    fontSize: 16,
+    fontWeight: "700",
   },
   badge: {
-    width: 248,
-    height: 252,
-    marginTop: -16,
+    width: 280,
+    height: 280,
+    marginTop: -20,
     resizeMode: "contain",
   },
   compactBadge: {
-    width: 196,
-    height: 188,
+    width: 220,
+    height: 220,
   },
   drawBadge: {
-    height: 186,
-    marginTop: 8,
+    height: 210,
+    marginTop: 4,
   },
   title: {
     width: "100%",

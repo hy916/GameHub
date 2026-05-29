@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,10 +13,12 @@ import {
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
 import { getAIMove } from './go-ai';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 const SIZE = 19;
 const CELL = Math.floor((width * 1.75) / SIZE); // 格子加大，棋盘超出屏幕可滚动
 const STONE_R = CELL * 0.42; // 棋子直径 = 84% 格子，交叉点清晰可见
@@ -133,7 +134,6 @@ export default function GoGame() {
   const [turn, setTurn] = useState(BLACK);
   const [passCount, setPassCount] = useState(0);
   const [winner, setWinner] = useState(null);
-  const [showHelp, setShowHelp] = useState(false);
   const [capturedBlack, setCapturedBlack] = useState(0);
   const [capturedWhite, setCapturedWhite] = useState(0);
   const [prevBoard, setPrevBoard] = useState(null);
@@ -404,12 +404,8 @@ export default function GoGame() {
 
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={ss.container} edges={['top']}>
-        <View style={ss.topBar}>
-          <TouchableOpacity onPress={handleBack}><Text style={ss.backText}>← 返回</Text></TouchableOpacity>
-          <Text style={ss.title}>围棋 19×19</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={ss.container} edges={["bottom"]}>
+        <GameHeader title="围棋 19×19" onBack={handleBack} />
         <View style={ss.modeContainer}>
           <Text style={ss.modeTitle}>选择模式</Text>
           <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#FFF8ED' }]} onPress={() => { restart(); setGameMode(MODE.LOCAL); }}>
@@ -429,11 +425,8 @@ export default function GoGame() {
   // Online connecting
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={ss.container} edges={['top']}>
-        <View style={ss.topBar}>
-          <TouchableOpacity onPress={() => { leaveGame(); router.back(); }}><Text style={ss.backText}>← 返回</Text></TouchableOpacity>
-          <Text style={ss.title}>围棋 19×19</Text><View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={ss.container} edges={["bottom"]}>
+        <GameHeader title="围棋 19×19" onBack={() => { leaveGame(); router.back(); }} />
         <View style={ss.waitWrap}>
           <Text style={ss.waitText}>正在匹配对手...</Text>
         </View>
@@ -442,19 +435,13 @@ export default function GoGame() {
   }
 
   return (
-    <SafeAreaView style={ss.container} edges={['top']}>
-      <View style={ss.topBar}>
-        <TouchableOpacity onPress={handleBack}><Text style={ss.backText}>← 返回</Text></TouchableOpacity>
-        <Text style={ss.title}>围棋 19×19</Text>
-        <View style={ss.topActions}>
-          <TouchableOpacity style={ss.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={ss.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[ss.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
-            onPress={() => gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()}>
-            <Text style={ss.restartText}>{gameMode === MODE.ONLINE ? (oppRestart ? '✓' : restartSent ? '⏳' : '↻') : '↻'}</Text>
-          </TouchableOpacity>
-        </View>
+    <SafeAreaView style={ss.container} edges={["bottom"]}>
+      <GameHeader title="围棋 19×19" onBack={handleBack} />
+      <View style={ss.actionRow}>
+        <TouchableOpacity style={[ss.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
+          onPress={() => gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()}>
+          <Text style={ss.restartText}>{gameMode === MODE.ONLINE ? (oppRestart ? '✓' : restartSent ? '⏳' : '↻') : '↻'}</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={ss.statusBar}>
@@ -550,44 +537,22 @@ export default function GoGame() {
         onSecondaryPress={handleBack}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={ss.helpOverlay}>
-          <View style={ss.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={ss.helpTitle}>玩法介绍</Text>
-              <Text style={ss.helpText}>
-                国际规则 · 19×19 标准棋盘{'\n\n'}
-                · 黑方先行，交替落子在交叉点{'\n'}
-                · 一组棋子相邻气点全部被占时被提走{'\n'}
-                · 禁止自杀（落子后己方无气）{'\n'}
-                · 打劫规则：禁止全局同形再现{'\n'}
-                · 双方连续虚手则终局{'\n'}
-                · 黑方贴 6.5 目（日本规则 Komi）{'\n'}
-                · 终局计算：围地 + 提子 = 目数，多者胜
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={ss.helpCloseBtn} onPress={() => setShowHelp(false)}><Text style={ss.helpCloseText}>知道了</Text></TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const ss = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginTop: 10 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+  container: sharedStyles.container,
+  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  restartBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center' },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   statusBar: { alignItems: 'center', paddingVertical: 6 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
   turnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   turnDot: { width: 18, height: 18, borderRadius: 9 },
-  turnText: { fontSize: 15, fontWeight: '600', color: '#555' },
-  capText: { fontSize: 12, color: '#888', marginTop: 2 },
+  turnText: { fontSize: 15, fontWeight: '600', color: '#d7def6' },
+  capText: { fontSize: 12, color: '#d7def6', marginTop: 2 },
   scrollH: { alignItems: 'center' },
   scrollV: { alignItems: 'center' },
   boardWrap: { padding: CELL * 0.5 },
@@ -599,30 +564,14 @@ const ss = StyleSheet.create({
   stone: { position: 'absolute', width: STONE_R * 2, height: STONE_R * 2, borderRadius: STONE_R, borderWidth: 1.5, shadowColor: '#000', shadowOffset: { width: 1, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 3, zIndex: 10 },
   lastMark: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: '#ff4578', zIndex: 3 },
   actionBar: { alignItems: 'center', paddingVertical: 10 },
-  passBtn: { backgroundColor: '#e8e0cc', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 20 },
-  passText: { fontSize: 15, color: '#666', fontWeight: '600' },
-  modeContainer: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
-  modeTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 32 },
-  modeCard: { flexDirection: 'row', alignItems: 'center', padding: 20, borderRadius: 16, marginBottom: 16, gap: 16 },
-  modeEmoji: { fontSize: 36 },
-  modeName: { fontSize: 18, fontWeight: '700', color: '#333' },
-  modeDesc: { fontSize: 13, color: '#888', marginTop: 4 },
-  waitWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  waitText: { fontSize: 18, color: '#666', fontWeight: '600' },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center', zIndex: 100 },
-  overlayCard: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 24, padding: 36, alignItems: 'center', minWidth: 260 },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 16 },
-  overlayBtn: { backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12, borderRadius: 24, marginBottom: 10 },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  passBtn: sharedStyles.cancelBtn,
+  passText: sharedStyles.cancelBtnText,
+  modeContainer: sharedStyles.modeContainer,
+  modeTitle: { fontSize: 24, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 32 },
+  modeCard: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
+  modeName: { fontSize: 18, fontWeight: '700', color: '#263128' },
+  modeDesc: { fontSize: 13, color: '#6c6c60', marginTop: 4 },
+  waitWrap: sharedStyles.waitingContainer,
+  waitText: sharedStyles.waitingText,
 });

@@ -19,6 +19,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 import { useOnline } from '../../../contexts/OnlineContext';
 import {
   countNextIdioms,
@@ -318,7 +320,6 @@ export default function IdiomChain() {
   const [hintStep, setHintStep] = useState(0);
   const [hintTarget, setHintTarget] = useState('');
   const [message, setMessage] = useState('');
-  const [showHelp, setShowHelp] = useState(false);
   const [showLookup, setShowLookup] = useState(false);
   const [detailWord, setDetailWord] = useState('');
   const [gameOver, setGameOver] = useState(false);
@@ -659,14 +660,8 @@ export default function IdiomChain() {
 
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity style={st.backBtn} onPress={handleBack}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>成语接龙</Text>
-          <View style={{ width: 58 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="成语接龙" onBack={handleBack} />
         <ModeSelect
           aiDifficulty={aiDifficulty}
           onDifficultyChange={setAiDifficulty}
@@ -686,14 +681,8 @@ export default function IdiomChain() {
 
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity style={st.backBtn} onPress={cancelMatch}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>成语接龙</Text>
-          <View style={{ width: 58 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="成语接龙" onBack={cancelMatch} />
         <OnlineWaiting onCancel={cancelMatch} />
       </SafeAreaView>
     );
@@ -708,45 +697,36 @@ export default function IdiomChain() {
   const lastWord = getLastWord(chain);
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
       <KeyboardAvoidingView
         style={st.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
-        <View style={st.topBar}>
-          <TouchableOpacity style={st.backBtn} onPress={handleBack}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>成语接龙 · {modeLabel}</Text>
-          <View style={st.topActions}>
-            <TouchableOpacity
-              style={st.helpBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowHelp(true);
-              }}
-            >
-              <Text style={st.helpBtnText}>?</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                st.restartBtn,
-                isOnline && opponentRestart && { backgroundColor: '#00a884' },
-              ]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                handleRestart();
-              }}
-            >
-              <Text style={st.restartText}>
-                {isOnline
-                  ? opponentRestart ? '✓' : restartSent ? '…' : '↻'
-                  : '↻'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <GameHeader
+          title={`成语接龙 · ${modeLabel}`}
+          onBack={handleBack}
+          rightContent={
+            <View style={st.topActions}>
+              <TouchableOpacity
+                style={[
+                  st.restartBtn,
+                  isOnline && opponentRestart && { backgroundColor: '#00a884' },
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  handleRestart();
+                }}
+              >
+                <Text style={st.restartText}>
+                  {isOnline
+                    ? opponentRestart ? '✓' : restartSent ? '…' : '↻'
+                    : '↻'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          }
+        />
 
         <View style={st.statsRow}>
           <View style={st.statBox}>
@@ -919,24 +899,6 @@ export default function IdiomChain() {
         />
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade" onRequestClose={() => setShowHelp(false)}>
-        <View style={st.modalOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.62 }}>
-              <Text style={st.helpTitle}>玩法说明</Text>
-              <Text style={st.helpText}>
-                当前词库包含 {IDIOM_DICT.length} 条四字成语。根据开局字或上一个成语末字，输入同字开头的四字成语，不可重复。{'\n\n'}
-                人机挑战中，困难模式会参考后续候选数量，优先选择更难继续的成语。{'\n\n'}
-                提示按钮会依次给出解释、前三个字、候选列表和完整答案；查词可按前缀搜索并查看释义。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={st.primaryBtn} onPress={() => setShowHelp(false)}>
-              <Text style={st.primaryBtnText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
       <IdiomDetailModal
         visible={Boolean(detailWord)}
         idiom={detailWord}
@@ -953,72 +915,40 @@ export default function IdiomChain() {
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f7fb' },
+  container: sharedStyles.container,
   keyboardAvoid: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 8,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#2f80ed', fontWeight: '700' },
-  title: { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', color: '#1f2937' },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  helpBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#e5e7eb',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  helpBtnText: { fontSize: 18, fontWeight: '900', color: '#4b5563' },
-  restartBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#2f80ed',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: '900' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
 
   modeContainer: { flex: 1, paddingHorizontal: 22 },
   modeContent: { paddingTop: 24, paddingBottom: 40 },
-  modeTitle: { fontSize: 32, fontWeight: '900', color: '#111827', textAlign: 'center' },
-  modeSubtitle: { marginTop: 8, fontSize: 14, color: '#6b7280', textAlign: 'center' },
+  modeTitle: { fontSize: 32, fontWeight: '900', color: '#fff', textAlign: 'center' },
+  modeSubtitle: { marginTop: 8, fontSize: 14, color: '#d7def6', textAlign: 'center' },
   libraryPanel: {
     marginTop: 24,
     marginBottom: 24,
     minHeight: 94,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
   },
   libraryMetric: { flex: 1, alignItems: 'center' },
-  libraryNumber: { fontSize: 22, color: '#111827', fontWeight: '900' },
-  libraryLabel: { marginTop: 5, color: '#6b7280', fontSize: 12, fontWeight: '700' },
-  libraryDivider: { width: 1, height: 44, backgroundColor: '#e5e7eb' },
-  sectionLabel: { marginTop: 8, marginBottom: 10, color: '#374151', fontSize: 15, fontWeight: '800' },
+  libraryNumber: { fontSize: 22, color: '#fff', fontWeight: '900' },
+  libraryLabel: { marginTop: 5, color: '#d7def6', fontSize: 12, fontWeight: '700' },
+  libraryDivider: { width: 1, height: 44, backgroundColor: 'rgba(139, 154, 190, 0.3)' },
+  sectionLabel: { marginTop: 8, marginBottom: 10, color: '#d7def6', fontSize: 15, fontWeight: '800' },
   modeCard: {
     position: 'relative',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     minHeight: 96,
     paddingVertical: 16,
     paddingLeft: 22,
@@ -1034,9 +964,9 @@ const st = StyleSheet.create({
     backgroundColor: '#2f80ed',
   },
   modeTextWrap: { gap: 4 },
-  modeName: { fontSize: 19, fontWeight: '900', color: '#111827' },
-  modeDesc: { fontSize: 14, color: '#4b5563', lineHeight: 20 },
-  modeMeta: { fontSize: 12, color: '#6b7280', fontWeight: '700' },
+  modeName: { fontSize: 19, fontWeight: '900', color: '#fff' },
+  modeDesc: { fontSize: 14, color: '#d7def6', lineHeight: 20 },
+  modeMeta: { fontSize: 12, color: '#d7def6', fontWeight: '700' },
   difficultyTabs: {
     flexDirection: 'row',
     gap: 8,
@@ -1046,25 +976,25 @@ const st = StyleSheet.create({
     flex: 1,
     height: 42,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  difficultyTabActive: { backgroundColor: '#111827', borderColor: '#111827' },
-  difficultyLabel: { color: '#4b5563', fontWeight: '800', fontSize: 14 },
-  difficultyLabelActive: { color: '#fff' },
+  difficultyTabActive: { backgroundColor: '#39e7ff', borderColor: '#39e7ff' },
+  difficultyLabel: { color: '#d7def6', fontWeight: '800', fontSize: 14 },
+  difficultyLabelActive: { color: '#050611' },
   lanGuide: {
     marginTop: 14,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderRadius: 8,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  lanGuideTitle: { fontSize: 15, fontWeight: '800', color: '#111827', marginBottom: 8 },
-  lanGuideText: { fontSize: 13, color: '#4b5563', lineHeight: 22 },
+  lanGuideTitle: { fontSize: 15, fontWeight: '800', color: '#39e7ff', marginBottom: 8 },
+  lanGuideText: { fontSize: 13, color: '#d7def6', lineHeight: 22 },
 
   statsRow: {
     flexDirection: 'row',
@@ -1074,15 +1004,15 @@ const st = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
   },
-  statLabel: { color: '#6b7280', fontSize: 12, fontWeight: '700' },
-  statValue: { marginTop: 3, color: '#111827', fontSize: 20, fontWeight: '900' },
+  statLabel: { color: '#d7def6', fontSize: 12, fontWeight: '700' },
+  statValue: { marginTop: 3, color: '#fff', fontSize: 20, fontWeight: '900' },
   promptPanel: {
     marginHorizontal: 16,
     marginBottom: 10,
@@ -1115,13 +1045,13 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: 'rgba(139, 154, 190, 0.3)',
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     paddingHorizontal: 20,
   },
-  emptyChainTitle: { fontSize: 18, fontWeight: '900', color: '#1f2937', marginBottom: 8 },
-  emptyChainText: { fontSize: 14, color: '#6b7280', textAlign: 'center', lineHeight: 20 },
+  emptyChainTitle: { fontSize: 18, fontWeight: '900', color: '#fff', marginBottom: 8 },
+  emptyChainText: { fontSize: 14, color: '#d7def6', textAlign: 'center', lineHeight: 20 },
   chainItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1143,79 +1073,79 @@ const st = StyleSheet.create({
     color: '#1d4ed8',
   },
   idiomBox: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#dbeafe',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  idiomBoxAlt: { backgroundColor: '#ecfdf5', borderColor: '#99f6e4' },
+  idiomBoxAlt: { backgroundColor: 'rgba(17, 35, 33, 0.92)', borderColor: 'rgba(57, 231, 255, 0.3)' },
   wordRow: { flexDirection: 'row', gap: 4 },
-  idiomChar: { fontSize: 19, fontWeight: '800', color: '#1f2937' },
-  altChar: { color: '#047857' },
-  lastChar: { color: '#e11d48', fontWeight: '900' },
-  chainTag: { marginTop: 3, fontSize: 11, color: '#60a5fa', fontWeight: '800' },
-  chainTagAlt: { color: '#00a884' },
+  idiomChar: { fontSize: 19, fontWeight: '800', color: '#fff' },
+  altChar: { color: '#39e7ff' },
+  lastChar: { color: '#ff647a', fontWeight: '900' },
+  chainTag: { marginTop: 3, fontSize: 11, color: '#39e7ff', fontWeight: '800' },
+  chainTagAlt: { color: '#39e7ff' },
   msg: {
     textAlign: 'center',
     fontSize: 14,
     fontWeight: '800',
-    color: '#dc2626',
+    color: '#ff647a',
     paddingHorizontal: 16,
     marginBottom: 6,
   },
-  msgOk: { color: '#00a884' },
+  msgOk: { color: '#39e7ff' },
   hintBox: {
     marginHorizontal: 16,
-    backgroundColor: '#fff7d6',
+    backgroundColor: 'rgba(57, 231, 255, 0.1)',
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#f2c94c',
+    borderColor: 'rgba(57, 231, 255, 0.3)',
   },
-  hintText: { fontSize: 15, fontWeight: '700', color: '#5f4300', lineHeight: 21, textAlign: 'center' },
+  hintText: { fontSize: 15, fontWeight: '700', color: '#39e7ff', lineHeight: 21, textAlign: 'center' },
   inputPanel: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
-    backgroundColor: '#f5f7fb',
+    backgroundColor: '#050611',
     borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
+    borderTopColor: 'rgba(139, 154, 190, 0.3)',
   },
   inputRow: { flexDirection: 'row', gap: 8 },
   input: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 18,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    color: '#111827',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
+    color: '#fff',
   },
   submitBtn: {
-    backgroundColor: '#2f80ed',
+    backgroundColor: '#39e7ff',
     borderRadius: 8,
     paddingHorizontal: 22,
     justifyContent: 'center',
   },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  submitText: { color: '#050611', fontSize: 16, fontWeight: '900' },
   toolRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   toolBtn: {
     flex: 1,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toolBtnText: { color: '#374151', fontSize: 13, fontWeight: '900' },
+  toolBtnText: { color: '#d7def6', fontSize: 13, fontWeight: '900' },
   waitingTurn: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -1223,16 +1153,18 @@ const st = StyleSheet.create({
     paddingVertical: 12,
     gap: 8,
   },
-  waitingTurnText: { fontSize: 14, color: '#6b7280', fontWeight: '700' },
+  waitingTurnText: { fontSize: 14, color: '#d7def6', fontWeight: '700' },
   waitingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 },
-  waitingText: { fontSize: 18, color: '#4b5563', fontWeight: '800' },
+  waitingText: { fontSize: 18, color: '#d7def6', fontWeight: '800' },
   cancelBtn: {
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  cancelBtnText: { fontSize: 16, color: '#4b5563', fontWeight: '800' },
+  cancelBtnText: { fontSize: 16, color: '#d7def6', fontWeight: '800' },
 
   overlay: {
     ...StyleSheet.absoluteFillObject,
@@ -1266,48 +1198,31 @@ const st = StyleSheet.create({
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: '#6b7280', fontSize: 14, fontWeight: '800' },
 
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15,23,42,0.52)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-  },
-  helpCard: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 22,
-    width: Math.min(width - 40, 420),
-    maxHeight: height * 0.78,
-  },
-  helpTitle: { fontSize: 21, fontWeight: '900', color: '#111827', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#4b5563', lineHeight: 24 },
-  primaryBtn: {
-    marginTop: 16,
-    backgroundColor: '#2f80ed',
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  modalOverlay: sharedStyles.helpModalOverlay,
+  primaryBtn: sharedStyles.helpModalCloseBtn,
+  primaryBtnText: sharedStyles.helpModalCloseText,
   detailCard: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.98)',
     borderRadius: 8,
     padding: 22,
     width: Math.min(width - 40, 440),
     maxHeight: height * 0.78,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  detailTitle: { fontSize: 26, fontWeight: '900', color: '#111827', textAlign: 'center', marginBottom: 14 },
+  detailTitle: { fontSize: 26, fontWeight: '900', color: '#fff', textAlign: 'center', marginBottom: 14 },
   detailBody: { maxHeight: height * 0.55 },
   detailRow: { marginBottom: 14 },
-  detailLabel: { fontSize: 13, color: '#2f80ed', fontWeight: '900', marginBottom: 5 },
-  detailText: { fontSize: 15, color: '#374151', lineHeight: 23 },
+  detailLabel: { fontSize: 13, color: '#39e7ff', fontWeight: '900', marginBottom: 5 },
+  detailText: { fontSize: 15, color: '#d7def6', lineHeight: 23 },
   lookupCard: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.98)',
     borderRadius: 8,
     padding: 18,
     width: Math.min(width - 36, 460),
     maxHeight: height * 0.78,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
   lookupHeader: {
     flexDirection: 'row',
@@ -1315,27 +1230,27 @@ const st = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  lookupTitle: { fontSize: 21, fontWeight: '900', color: '#111827' },
+  lookupTitle: { fontSize: 21, fontWeight: '900', color: '#fff' },
   lookupClose: { paddingVertical: 6, paddingHorizontal: 8 },
-  lookupCloseText: { color: '#2f80ed', fontSize: 15, fontWeight: '900' },
+  lookupCloseText: { color: '#39e7ff', fontSize: 15, fontWeight: '900' },
   lookupInput: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 16,
-    color: '#111827',
+    color: '#fff',
     marginBottom: 10,
   },
   lookupResults: { maxHeight: height * 0.52 },
   lookupItem: {
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#eef2f7',
+    borderBottomColor: 'rgba(139, 154, 190, 0.2)',
   },
-  lookupWord: { fontSize: 18, color: '#111827', fontWeight: '900' },
-  lookupPinyin: { marginTop: 3, color: '#6b7280', fontSize: 13 },
-  lookupEmpty: { paddingVertical: 26, textAlign: 'center', color: '#6b7280', lineHeight: 22 },
+  lookupWord: { fontSize: 18, color: '#fff', fontWeight: '900' },
+  lookupPinyin: { marginTop: 3, color: '#d7def6', fontSize: 13 },
+  lookupEmpty: { paddingVertical: 26, textAlign: 'center', color: '#d7def6', lineHeight: 22 },
 });

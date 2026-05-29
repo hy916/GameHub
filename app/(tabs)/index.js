@@ -158,6 +158,7 @@ export default function NexplayPrototype() {
         source: "detail",
         ...(options.mode ? { mode: options.mode } : {}),
         ...(options.difficulty ? { difficulty: options.difficulty } : {}),
+        ...(options.level !== undefined ? { level: String(options.level) } : {}),
       },
     });
   };
@@ -184,49 +185,53 @@ export default function NexplayPrototype() {
     <View style={styles.desktopStage}>
       <View style={[styles.shell, { maxWidth: appWidth }]}>
         <View style={styles.screenHost}>
-          {showTab ? (
-            <View style={styles.tabScreenHost}>
-              <View
-                pointerEvents={activeTab === "home" ? "auto" : "none"}
-                style={[
-                  styles.tabPane,
-                  activeTab !== "home" && styles.tabPaneHidden,
-                ]}
-              >
-                <HomeScreen
-                  profile={profile}
-                  setScreen={setScreen}
-                  openCollectionList={openCollectionList}
-                  openNotify={() => setNoticeOpen(true)}
-                  openGameDetail={openGameDetail}
-                  recentGames={recentGames}
-                  favoriteGames={favoriteGames}
-                />
-              </View>
-              <View
-                pointerEvents={activeTab === "library" ? "auto" : "none"}
-                style={[
-                  styles.tabPane,
-                  activeTab !== "library" && styles.tabPaneHidden,
-                ]}
-              >
-                <LibraryScreen openGameDetail={openGameDetail} />
-              </View>
-              <View
-                pointerEvents={activeTab === "profile" ? "auto" : "none"}
-                style={[
-                  styles.tabPane,
-                  activeTab !== "profile" && styles.tabPaneHidden,
-                ]}
-              >
-                <ProfileScreen
-                  profile={profile}
-                  setScreen={setScreen}
-                  openCollectionList={openCollectionList}
-                />
-              </View>
+          <View
+            style={[
+              styles.tabScreenHost,
+              !showTab && styles.tabScreenHostHidden,
+            ]}
+          >
+            <View
+              pointerEvents={activeTab === "home" ? "auto" : "none"}
+              style={[
+                styles.tabPane,
+                activeTab !== "home" && styles.tabPaneHidden,
+              ]}
+            >
+              <HomeScreen
+                profile={profile}
+                setScreen={setScreen}
+                openCollectionList={openCollectionList}
+                openNotify={() => setNoticeOpen(true)}
+                openGameDetail={openGameDetail}
+                recentGames={recentGames}
+                favoriteGames={favoriteGames}
+              />
             </View>
-          ) : (
+            <View
+              pointerEvents={activeTab === "library" ? "auto" : "none"}
+              style={[
+                styles.tabPane,
+                activeTab !== "library" && styles.tabPaneHidden,
+              ]}
+            >
+              <LibraryScreen openGameDetail={openGameDetail} />
+            </View>
+            <View
+              pointerEvents={activeTab === "profile" ? "auto" : "none"}
+              style={[
+                styles.tabPane,
+                activeTab !== "profile" && styles.tabPaneHidden,
+              ]}
+            >
+              <ProfileScreen
+                profile={profile}
+                setScreen={setScreen}
+                openCollectionList={openCollectionList}
+              />
+            </View>
+          </View>
+          {!showTab && (
             <>
               {screen === "recentList" && (
                 <GameCollectionScreen

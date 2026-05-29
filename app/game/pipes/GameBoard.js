@@ -144,7 +144,7 @@ const st = StyleSheet.create({
   status: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#555',
+    color: '#d7def6',
     marginBottom: 2,
   },
   statusFlow: {
@@ -152,7 +152,7 @@ const st = StyleSheet.create({
   },
   moves: {
     fontSize: 14,
-    color: '#888',
+    color: '#8b9abe',
   },
   board: {
     alignSelf: 'center',
@@ -200,10 +200,10 @@ const st = StyleSheet.create({
     borderRadius: 20,
   },
   levelBtnDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: 'rgba(139, 154, 190, 0.3)',
   },
   levelBtnLocked: {
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(139, 154, 190, 0.2)',
   },
   levelBtnText: {
     color: '#fff',
@@ -212,7 +212,7 @@ const st = StyleSheet.create({
   },
   levelIndicator: {
     fontSize: 14,
-    color: '#666',
+    color: '#d7def6',
     fontWeight: '600',
   },
 });

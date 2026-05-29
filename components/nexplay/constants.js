@@ -670,6 +670,14 @@ const playOptionConfig = {
       ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
     ],
   },
+  tictactoe: {
+    title: "选择玩法",
+    options: [
+      ["local", uiIcons.feature.local, "本地双人", "同屏轮流落子"],
+      ["ai", uiIcons.feature.robot, "人机对战", "与 AI 对弈"],
+      ["online", uiIcons.feature.online, "联机对战", "实时匹配在线玩家"],
+    ],
+  },
   chinesechess: {
     title: "选择玩法",
     options: [
@@ -729,6 +737,14 @@ const playOptionConfig = {
     options: [
       ["solo", uiIcons.feature.robot, "单人闯关", "和庄家比拼点数"],
       ["online", uiIcons.feature.online, "联机对战", "两位玩家同桌挑战"],
+    ],
+  },
+  chengyu: {
+    title: "选择玩法",
+    options: [
+      ["level", uiIcons.feature.local, "关卡闯关", "四重关卡 · 逐步进阶"],
+      ["daily", uiIcons.feature.coin, "每日挑战", "今日挑战 · 极难模式"],
+      ["story", uiIcons.feature.points, "典故图鉴", "查看已解锁成语典故"],
     ],
   },
   idiom: {
@@ -803,6 +819,7 @@ const difficultyOptionConfig = {
   },
   chengyu: {
     title: "选择难度",
+    modeKey: "level",
     options: [
       ["0", "初入门径", "简单 · 10 个成语"],
       ["1", "渐入佳境", "中等 · 节奏更快"],
@@ -817,6 +834,28 @@ const difficultyOptionConfig = {
       ["2", "简单", "5x5 初显身手"],
       ["3", "普通", "6x6 稳扎稳打"],
       ["4", "困难", "7x7 高手过招"],
+    ],
+  },
+};
+
+const levelOptionConfig = {
+  spotdiff: {
+    title: "选择关卡",
+    options: [
+      [0, "第1关 · 汤姆和杰瑞", "风格：卡通"],
+      [1, "第2关 · 疯狂动物城", "风格：卡通"],
+      [2, "第3关 · 海底总动员", "风格：海洋"],
+      [3, "第4关 · 冰雪奇缘", "风格：奇幻"],
+      [4, "第5关 · 漫威英雄", "风格：动作"],
+      [5, "第6关 · 龙猫", "风格：治愈"],
+      [6, "第7关 · 千与千寻", "风格：奇幻"],
+      [7, "第8关 · 星球大战", "风格：科幻"],
+      [8, "第9关 · 哈利波特", "风格：魔法"],
+      [9, "第10关 · 名侦探柯南", "风格：推理"],
+      [10, "第11关 · 宠物小精灵", "风格：冒险"],
+      [11, "第12关 · 超级马里奥", "风格：经典"],
+      [12, "第13关 · 狮子王", "风格：经典"],
+      [13, "第14关 · 玩具总动员", "风格：动画"],
     ],
   },
 };
@@ -939,6 +978,7 @@ export {
   getGamesByIds,
   getRecentGameList,
   internalBackTargets,
+  levelOptionConfig,
   neon,
   opponentStones,
   playOptionConfig,

@@ -2,8 +2,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -14,6 +12,8 @@ import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 
 const SOUND_MOVE = require('../../../assets/audio/yinxiao.mp3');
 
@@ -191,7 +191,6 @@ export default function KlotskiGame() {
   const [moves, setMoves] = useState(0);
   const [time, setTime] = useState(0);
   const [won, setWon] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [hintLoading, setHintLoading] = useState(false);
   const [hintResult, setHintResult] = useState(null);
   const [dragOffset, setDragOffset] = useState(null);
@@ -410,16 +409,11 @@ export default function KlotskiGame() {
   // Selection screen
   if (layoutIdx === null) {
     return (
-      <SafeAreaView style={s.container} edges={['top']}>
-        <View style={s.topBar}>
-          <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-            <Text style={s.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>华容道</Text>
-          <TouchableOpacity style={s.smallBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={s.smallBtnText}>?</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={s.container} edges={["bottom"]}>
+        <GameHeader
+          title="华容道"
+          onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+        />
 
         <ScrollView contentContainerStyle={s.menuWrap}>
           <Text style={s.menuTitle}>选择关卡</Text>
@@ -441,38 +435,6 @@ export default function KlotskiGame() {
           ))}
         </ScrollView>
 
-        <Modal visible={showHelp} transparent animationType="fade">
-          <View style={s.modalOverlay}>
-            <View style={s.modalCard}>
-              <ScrollView style={{ maxHeight: height * 0.6 }}>
-                <Text style={s.modalTitle}>玩法介绍</Text>
-                <Text style={s.helpText}>
-                  华容道是中国古老的滑块解谜游戏。{'\n\n'}
-                  <Text style={{ fontWeight: 'bold' }}>目标：</Text>
-                  将最大的方块（曹操，2x2）移到底部中央出口。{'\n\n'}
-                  <Text style={{ fontWeight: 'bold' }}>规则：</Text>{'\n'}
-                  • 触摸拖拽方块进行滑动{'\n'}
-                  • 方块只能上下左右移动，不可旋转{'\n'}
-                  • 方块不能重叠或移出棋盘边界{'\n'}
-                  • 利用两个空格逐步腾挪{'\n\n'}
-                  <Text style={{ fontWeight: 'bold' }}>操作：</Text>{'\n'}
-                  • 按住方块拖动，自动锁定方向{'\n'}
-                  • 可连续滑过多格{'\n'}
-                  • 点击「↩ 撤销」可回退上一步{'\n'}
-                  • 点击「← 选关」返回关卡选择{'\n\n'}
-                  <Text style={{ fontWeight: 'bold' }}>四大经典布局：</Text>{'\n'}
-                  • 横刀立马 — 81步最优解{'\n'}
-                  • 层层设防 — 102步最优解{'\n'}
-                  • 插翅难飞 — 62步最优解{'\n'}
-                  • 近在咫尺 — 入门练习
-                </Text>
-              </ScrollView>
-              <TouchableOpacity style={s.modalCloseBtn} onPress={() => setShowHelp(false)}>
-                <Text style={s.modalCloseText}>知道了</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
       </SafeAreaView>
     );
   }
@@ -480,22 +442,18 @@ export default function KlotskiGame() {
   const currentLayout = LAYOUTS[layoutIdx];
 
   return (
-    <SafeAreaView style={s.container} edges={['top']}>
-      {/* Top Bar */}
-      <View style={s.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setLayoutIdx(null); }}>
-          <Text style={s.backText}>← 选关</Text>
-        </TouchableOpacity>
-        <Text style={s.title}>华容道</Text>
-        <View style={s.topRight}>
-          <TouchableOpacity style={s.smallBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={s.smallBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.restartBtn} onPress={() => restart()}>
-            <Text style={s.restartText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+    <SafeAreaView style={s.container} edges={["bottom"]}>
+      <GameHeader
+        title="华容道"
+        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setLayoutIdx(null); }}
+        rightContent={
+          <View style={s.topRight}>
+            <TouchableOpacity style={s.restartBtn} onPress={() => restart()}>
+              <Text style={s.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       {/* Info Row */}
       <View style={s.infoRow}>
@@ -645,120 +603,73 @@ export default function KlotskiGame() {
         ]}
       />
 
-      {/* Help Modal */}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.modalTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>
-                华容道是中国古老的滑块解谜游戏。{'\n\n'}
-                <Text style={{ fontWeight: 'bold' }}>目标：</Text>
-                将最大的方块（曹操，2x2）移到底部中央出口。{'\n\n'}
-                <Text style={{ fontWeight: 'bold' }}>规则：</Text>{'\n'}
-                • 触摸拖拽方块进行滑动{'\n'}
-                • 方块只能上下左右移动，不可旋转{'\n'}
-                • 方块不能重叠或移出棋盘边界{'\n'}
-                • 利用两个空格逐步腾挪{'\n\n'}
-                <Text style={{ fontWeight: 'bold' }}>操作：</Text>{'\n'}
-                • 按住方块拖动，自动锁定方向{'\n'}
-                • 可连续滑过多格{'\n'}
-                • 点击「↩ 撤销」可回退上一步{'\n'}
-                • 点击「← 选关」返回关卡选择{'\n\n'}
-                <Text style={{ fontWeight: 'bold' }}>四大经典布局：</Text>{'\n'}
-                • 横刀立马 — 81步最优解{'\n'}
-                • 层层设防 — 102步最优解{'\n'}
-                • 插翅难飞 — 62步最优解{'\n'}
-                • 近在咫尺 — 入门练习
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={s.modalCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={s.modalCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 12, marginTop: 6,
-  },
+  container: sharedStyles.container,
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  smallBtn: {
-    width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  smallBtnText: { fontSize: 14, fontWeight: '800', color: '#666' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   infoRow: {
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
     flexWrap: 'wrap', gap: 6, paddingVertical: 6, paddingHorizontal: 8,
   },
   infoChip: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', borderRadius: 12,
+    backgroundColor: 'rgba(17, 18, 42, 0.94)', borderRadius: 12,
     paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: '#e0d8c8',
+    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.86)',
   },
-  infoLabel: { fontSize: 11, color: '#888' },
-  infoValue: { fontSize: 13, fontWeight: '700', color: '#333' },
+  infoLabel: { fontSize: 11, color: '#d7def6' },
+  infoValue: { fontSize: 13, fontWeight: '700', color: '#fff' },
   undoBtn: {
-    backgroundColor: '#e3f2fd', borderRadius: 12,
+    backgroundColor: 'rgba(57, 231, 255, 0.12)', borderRadius: 12,
     paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: '#90caf9',
+    borderWidth: 1, borderColor: 'rgba(57, 231, 255, 0.4)',
   },
-  undoText: { fontSize: 13, fontWeight: '600', color: '#1976d2' },
+  undoText: { fontSize: 13, fontWeight: '600', color: '#39e7ff' },
   hintBtn: {
-    backgroundColor: '#fff3e0', borderRadius: 12,
+    backgroundColor: 'rgba(234, 179, 8, 0.12)', borderRadius: 12,
     paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: '#ffcc80',
+    borderWidth: 1, borderColor: 'rgba(234, 179, 8, 0.4)',
   },
-  hintBtnText: { fontSize: 13, fontWeight: '600', color: '#e65100' },
+  hintBtnText: { fontSize: 13, fontWeight: '600', color: '#facc15' },
   hintBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff8e1',
+    backgroundColor: 'rgba(234, 179, 8, 0.1)',
     marginHorizontal: 12,
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#ffcc80',
+    borderColor: 'rgba(234, 179, 8, 0.3)',
   },
   hintBarNone: {
-    backgroundColor: '#f5f5f5',
-    borderColor: '#ddd',
+    backgroundColor: 'rgba(17, 18, 42, 0.94)',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
   hintBarIcon: { fontSize: 16, marginRight: 8 },
-  hintBarText: { flex: 1, fontSize: 13, color: '#795548' },
-  hintBarBold: { fontWeight: 'bold', color: '#e65100' },
-  hintBarClose: { fontSize: 16, color: '#bbb', paddingLeft: 8 },
+  hintBarText: { flex: 1, fontSize: 13, color: '#d7def6' },
+  hintBarBold: { fontWeight: 'bold', color: '#facc15' },
+  hintBarClose: { fontSize: 16, color: '#8b9abe', paddingLeft: 8 },
   boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: PAD },
   board: {
     width: BOARD_W, height: BOARD_H,
-    backgroundColor: '#d4a76a',
+    backgroundColor: '#5d4037',
     borderRadius: 6,
     borderWidth: 3,
-    borderColor: '#8b5e3c',
+    borderColor: '#3e2723',
     position: 'relative',
   },
   gridH: {
     position: 'absolute', left: 0, width: BOARD_W,
-    height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(0,0,0,0.25)',
+    height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)',
   },
   gridV: {
     position: 'absolute', top: 0, height: BOARD_H,
-    width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(0,0,0,0.25)',
+    width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)',
   },
   exitMarker: {
     position: 'absolute',
@@ -782,55 +693,15 @@ const s = StyleSheet.create({
   },
   caoText: { fontSize: Math.max(18, CELL * 0.55) },
   caoSub: { fontSize: 9, color: 'rgba(255,255,255,0.7)', marginTop: 1 },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 280,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 56, marginBottom: 12 },
-  overlayTitle: { fontSize: 22, fontWeight: 'bold', color: '#333', marginBottom: 6 },
-  overlaySub: { fontSize: 14, color: '#888', marginBottom: 24 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 40, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10, width: 200, alignItems: 'center',
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBtn2: {
-    backgroundColor: '#fff', paddingHorizontal: 40, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10, width: 200, alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#42a5f5',
-  },
-  overlayBtn2Text: { color: '#42a5f5', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalCard: {
-    backgroundColor: '#fff', borderRadius: 20, padding: 24,
-    marginHorizontal: 24, maxHeight: height * 0.7, minWidth: 280,
-  },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 16 },
   menuWrap: { padding: 20, paddingTop: 12 },
-  menuTitle: { fontSize: 22, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 20 },
+  menuTitle: { fontSize: 22, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 20 },
   menuCard: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', borderRadius: 16, padding: 18, marginBottom: 12,
-    borderWidth: 1, borderColor: '#e0d8c8',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
+    backgroundColor: COLORS.cardAlt, borderRadius: 16, padding: 18, marginBottom: 12,
+    borderWidth: 1, borderColor: COLORS.border,
   },
-  menuCardTitle: { fontSize: 18, fontWeight: '700', color: '#333' },
-  menuCardDesc: { fontSize: 13, color: '#888', marginTop: 4 },
+  menuCardTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
+  menuCardDesc: { fontSize: 13, color: COLORS.textMuted, marginTop: 4 },
   diffBadge: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
   diffBadgeText: { fontSize: 12, fontWeight: '700' },
-  modalCloseBtn: {
-    marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20,
-    paddingVertical: 12, alignItems: 'center',
-  },
-  modalCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  helpText: { fontSize: 14, color: '#555', lineHeight: 22 },
 });

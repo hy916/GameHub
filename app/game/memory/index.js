@@ -4,8 +4,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -19,6 +17,8 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
@@ -128,7 +128,6 @@ export default function Game() {
   const [won, setWon] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [timeLeft, setTimeLeft] = useState(DIFFICULTIES[initialDifficulty].time);
-  const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
   const timerRef = useRef(null);
   const launchHandledRef = useRef(false);
@@ -286,16 +285,11 @@ export default function Game() {
   // Difficulty selection screen
   if (!difficulty) {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>记忆翻牌</Text>
-          <TouchableOpacity style={st.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={st.helpBtnText}>?</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader
+          title="记忆翻牌"
+          onBack={() => router.back()}
+        />
 
         <View style={st.menuWrap}>
           <Text style={st.menuTitle}>选择难度</Text>
@@ -312,22 +306,6 @@ export default function Game() {
           ))}
         </View>
 
-        <Modal visible={showHelp} transparent animationType="fade">
-          <View style={st.helpOverlay}>
-            <View style={st.helpCard}>
-              <ScrollView style={{ maxHeight: height * 0.6 }}>
-                <Text style={st.helpTitle}>玩法介绍</Text>
-                <Text style={st.helpText}>
-                  翻开卡片寻找相同的配对图案。每次可以翻开两张卡片，若图案相同则配对成功并消除，不同则翻回隐藏。记住卡片的位置和图案，用最少的步数完成全部配对即可获胜。{'\n\n'}
-                  注意时间限制，超时则游戏失败。完成配对所用步数越少，星级评价越高。
-                </Text>
-              </ScrollView>
-              <TouchableOpacity style={st.helpCloseBtn} onPress={() => setShowHelp(false)}>
-                <Text style={st.helpCloseText}>知道了</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
       </SafeAreaView>
     );
   }
@@ -336,19 +314,18 @@ export default function Game() {
   const stars = getStars(moves, pairCount);
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={backToMenu}>
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={st.title}>记忆翻牌</Text>
-        <TouchableOpacity style={st.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={st.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={st.restartBtn} onPress={restart}>
-          <Text style={st.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title="记忆翻牌"
+        onBack={backToMenu}
+        rightContent={
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TouchableOpacity style={st.restartBtn} onPress={restart}>
+              <Text style={st.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={st.infoRow}>
         <Text style={st.infoText}>步数：{moves}</Text>
@@ -398,45 +375,20 @@ export default function Game() {
         onSecondaryPress={backToMenu}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.helpOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.helpTitle}>玩法介绍</Text>
-              <Text style={st.helpText}>
-                翻开卡片寻找相同的配对图案。每次可以翻开两张卡片，若图案相同则配对成功并消除，不同则翻回隐藏。记住卡片的位置和图案，用最少的步数完成全部配对即可获胜。{'\n\n'}
-                注意时间限制，超时则游戏失败。完成配对所用步数越少，星级评价越高。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={st.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={st.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  container: sharedStyles.container,
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   infoRow: {
     flexDirection: 'row', justifyContent: 'center', gap: 20,
     paddingVertical: 8,
   },
-  infoText: { fontSize: 15, fontWeight: '600', color: '#555' },
-  timeWarn: { color: '#e53935' },
+  infoText: sharedStyles.infoText,
+  timeWarn: { color: '#ff647a' },
   boardWrap: { alignItems: 'center', marginTop: 4 },
   board: {
     flexDirection: 'row', flexWrap: 'wrap',
@@ -461,54 +413,25 @@ const st = StyleSheet.create({
   },
   cardQ: { fontWeight: 'bold', color: '#fff' },
   cardEmoji: { },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 260,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 22, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  starRow: { fontSize: 36, marginBottom: 8 },
-  overlaySubtitle: { fontSize: 16, color: '#666', marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7, width: isTablet ? 500 : undefined },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   // Difficulty selection screen styles
   menuWrap: {
     flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
   },
   menuTitle: {
-    fontSize: 28, fontWeight: 'bold', color: '#333', marginBottom: 32,
+    fontSize: 28, fontWeight: 'bold', color: '#fff', marginBottom: 32,
   },
   diffCard: {
     width: '100%', maxWidth: 320,
-    backgroundColor: '#fff', borderRadius: 16,
+    backgroundColor: COLORS.cardAlt, borderRadius: 16,
     paddingVertical: 20, paddingHorizontal: 24,
     marginBottom: 16,
-    borderWidth: 2, borderColor: '#e0e0e0',
+    borderWidth: 2, borderColor: COLORS.border,
     alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08, shadowRadius: 8, elevation: 3,
   },
   diffLabel: {
-    fontSize: 22, fontWeight: 'bold', color: '#333', marginBottom: 6,
+    fontSize: 22, fontWeight: 'bold', color: COLORS.text, marginBottom: 6,
   },
   diffDesc: {
-    fontSize: 15, color: '#888',
+    fontSize: 15, color: COLORS.textMuted,
   },
 });

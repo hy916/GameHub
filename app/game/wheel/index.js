@@ -22,6 +22,8 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 import Svg, { Path, Text as SvgText, G } from 'react-native-svg';
 
 const { width: SW, height: SH } = Dimensions.get('window');
@@ -151,7 +153,6 @@ export default function LuckyWheel() {
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [showOverlay, setShowOverlay] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [segments, setSegments] = useState(DEFAULT_SEGMENTS);
   const MIN_BTN = SW >= 768 ? 64 : 48;
@@ -263,49 +264,37 @@ export default function LuckyWheel() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
       {/* Top bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>幸运转盘</Text>
-        <View style={styles.topActions}>
-          <TouchableOpacity
-            style={styles.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.editBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowEditor(true);
-            }}
-          >
-            <Text style={styles.editBtnText}>✎</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.restartBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              reset();
-            }}
-          >
-            <Text style={styles.restartText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <GameHeader
+        title="幸运转盘"
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity
+              style={styles.editBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowEditor(true);
+              }}
+            >
+              <Text style={styles.editBtnText}>✎</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.restartBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                reset();
+              }}
+            >
+              <Text style={styles.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       {/* Wheel */}
       <View style={styles.wheelWrap}>
@@ -479,76 +468,24 @@ export default function LuckyWheel() {
         </View>
       </Modal>
 
-      {/* Help modal */}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: SH * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                点击转盘按钮开始抽奖，转盘旋转后随机停下。指针所指即为奖品，记录会保存在下方列表中。{'\n\n'}
-                编辑转盘：{'\n'}
-                {'  '}点击顶部 ✎ 按钮进入编辑模式{'\n'}
-                {'  '}拖拽或点击调整每个区域的权重{'\n'}
-                {'  '}权重越大 → 区域面积越大 → 中奖概率越高{'\n'}
-                {'  '}可以修改图标、名称和颜色{'\n\n'}
-                底部概率条实时显示每个区域的概率百分比。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={[styles.helpCloseBtn, { minHeight: MIN_BTN }]}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3', alignItems: 'center' },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginTop: 10,
-    width: '100%',
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+  container: { ...sharedStyles.container, alignItems: 'center' },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#ddd',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
   editBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#42a5f5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  editBtnText: { fontSize: 14, fontWeight: '800', color: '#fff' },
-  restartBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#42a5f5',
+    backgroundColor: '#39e7ff',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  editBtnText: { fontSize: 14, fontWeight: '800', color: '#050611' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   wheelWrap: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -595,26 +532,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 154, 190, 0.3)',
   },
   probDot: { width: 8, height: 8, borderRadius: 4 },
-  probText: { fontSize: 11, color: '#555' },
+  probText: { fontSize: 11, color: '#d7def6' },
   spinBtn: {
     marginTop: 16,
-    backgroundColor: '#e53935',
+    backgroundColor: '#ff647a',
     paddingHorizontal: 48,
     paddingVertical: 16,
     borderRadius: 30,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
   },
-  spinBtnDisabled: { backgroundColor: '#ccc' },
+  spinBtnDisabled: { backgroundColor: 'rgba(255,255,255,0.1)' },
   spinBtnText: { fontSize: 20, fontWeight: '700', color: '#fff' },
   historyWrap: {
     flex: 1,
@@ -625,7 +559,7 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#555',
+    color: '#d7def6',
     marginBottom: 8,
   },
   historyItem: {
@@ -634,10 +568,10 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8dcc8',
+    borderBottomColor: 'rgba(139, 154, 190, 0.2)',
   },
   historyEmoji: { fontSize: 20 },
-  historyPrize: { fontSize: 15, fontWeight: '500', color: '#333' },
+  historyPrize: { fontSize: 15, fontWeight: '500', color: '#fff' },
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -680,35 +614,6 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: '#888', fontSize: 14 },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  helpCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: SH * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: '#42a5f5',
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 
   /* Editor */
   editorOverlay: {
@@ -717,7 +622,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   editorCard: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(13, 15, 33, 0.98)',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: SH * 0.75,
@@ -731,17 +636,19 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: 'rgba(139, 154, 190, 0.3)',
   },
-  editorTitle: { fontSize: 18, fontWeight: '700', color: '#333' },
-  editorCloseText: { fontSize: 16, fontWeight: '600', color: '#42a5f5' },
+  editorTitle: { fontSize: 18, fontWeight: '700', color: '#fff' },
+  editorCloseText: { fontSize: 16, fontWeight: '600', color: '#39e7ff' },
   editorList: { paddingHorizontal: 16 },
   editorListContent: { paddingTop: 12 },
   segCard: {
-    backgroundColor: '#f8f9fc',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 12,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 154, 190, 0.3)',
   },
   segRow: {
     flexDirection: 'row',
@@ -758,57 +665,58 @@ const styles = StyleSheet.create({
   emojiInput: {
     width: 48,
     height: 36,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 8,
     textAlign: 'center',
     fontSize: 18,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
+    color: '#fff',
   },
   nameInput: {
     flex: 1,
     height: 36,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 8,
     paddingHorizontal: 8,
     fontSize: 14,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
-    color: '#333',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
+    color: '#fff',
   },
   weightBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
   weightBtn: {
     width: 28,
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#eee',
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
-  weightBtnText: { fontSize: 16, fontWeight: '600', color: '#555' },
+  weightBtnText: { fontSize: 16, fontWeight: '600', color: '#d7def6' },
   weightInput: {
     width: 44,
     height: 36,
     textAlign: 'center',
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: '#fff',
   },
   delBtn: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#fee',
+    backgroundColor: 'rgba(255,100,122,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  delText: { fontSize: 14, color: '#e53935', fontWeight: '700' },
+  delText: { fontSize: 14, color: '#ff647a', fontWeight: '700' },
   delPlaceholder: { width: 28 },
   colorRow: {
     flexDirection: 'row',
@@ -828,19 +736,19 @@ const styles = StyleSheet.create({
   },
   colorSelected: { borderColor: '#333', borderWidth: 3 },
   addBtn: {
-    backgroundColor: '#e8f0fe',
+    backgroundColor: 'rgba(57,231,255,0.08)',
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
     borderWidth: 1.5,
-    borderColor: '#42a5f5',
+    borderColor: '#39e7ff',
     borderStyle: 'dashed',
   },
-  addBtnText: { fontSize: 15, fontWeight: '600', color: '#42a5f5' },
+  addBtnText: { fontSize: 15, fontWeight: '600', color: '#39e7ff' },
   editorHint: {
     fontSize: 12,
-    color: '#999',
+    color: '#d7def6',
     textAlign: 'center',
     marginTop: 12,
   },

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,9 +14,11 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 const MIN_TOUCH = width >= 768 ? 64 : 48;
 const SIZE = 8;
 const PAD = 12;
@@ -279,8 +280,6 @@ export default function ChessGame() {
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
   const [inCheck, setInCheck] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-
   const {
     status: onlineStatus,
     myColor,
@@ -492,14 +491,8 @@ export default function ChessGame() {
 
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={s.container} edges={['top']}>
-        <View style={s.topBar}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={s.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>国际象棋</Text>
-          <View style={{ width: 64 }} />
-        </View>
+      <SafeAreaView style={s.container} edges={["bottom"]}>
+        <GameHeader title="国际象棋" onBack={handleBack} />
         <View style={s.modeWrap}>
           <Text style={s.modeTitle}>选择模式</Text>
           <TouchableOpacity style={[s.modeCard, { backgroundColor: '#FFF8ED' }]} onPress={() => { restart(); setGameMode(MODE.LOCAL); }}>
@@ -530,14 +523,8 @@ export default function ChessGame() {
 
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={s.container} edges={['top']}>
-        <View style={s.topBar}>
-          <TouchableOpacity onPress={() => { leaveGame(); router.back(); }}>
-            <Text style={s.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>国际象棋</Text>
-          <View style={{ width: 64 }} />
-        </View>
+      <SafeAreaView style={s.container} edges={["bottom"]}>
+        <GameHeader title="国际象棋" onBack={() => { leaveGame(); router.back(); }} />
         <View style={s.waitWrap}>
           <ActivityIndicator size="large" color="#42a5f5" />
           <Text style={s.waitText}>正在匹配对手...</Text>
@@ -547,15 +534,9 @@ export default function ChessGame() {
   }
 
   return (
-    <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.topBar}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={s.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={s.title}>国际象棋{gameMode === MODE.ONLINE ? ' · 联机' : gameMode === MODE.AI ? ' · AI' : ''}</Text>
-        <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={s.helpBtnText}>?</Text>
-        </TouchableOpacity>
+    <SafeAreaView style={s.container} edges={["bottom"]}>
+      <GameHeader title={`国际象棋${gameMode === MODE.ONLINE ? ' · 联机' : gameMode === MODE.AI ? ' · AI' : ''}`} onBack={handleBack} />
+      <View style={s.actionRow}>
         <TouchableOpacity
           style={[s.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
           onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
@@ -656,43 +637,18 @@ export default function ChessGame() {
         onSecondaryPress={handleBack}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>
-                国际象棋在8x8棋盘上进行，白方先行。每种棋子有特定走法：王每步一格；后走直线或斜线任意格；车走直线；象走斜线；马跳日字形；兵向前走一格（首次可走两格），斜前方吃子。兵到达对方底线可升变为后。将死对方王获胜，无合法走法且未将军则为逼和。
-                {'\n\n'}
-                人机对战中你执白方先行；联机对战会自动匹配对手并按回合同步棋局。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  container: sharedStyles.container,
+  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   status: { alignItems: 'center', paddingVertical: 6 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  turnText: { fontSize: 16, fontWeight: '600', color: '#555' },
+  turnText: { fontSize: 16, fontWeight: '600', color: '#d7def6' },
   scrollH: { alignItems: 'center', justifyContent: 'center' },
   scrollV: { alignItems: 'center', justifyContent: 'center' },
   boardWrap: { padding: 8 },
@@ -717,45 +673,12 @@ const s = StyleSheet.create({
     fontSize: CELL * 0.6, textShadowColor: 'rgba(0,0,0,0.3)',
     textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2,
   },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 260,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 4 },
-  overlaySub: { fontSize: 14, color: '#888', marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  modeWrap: { padding: 24, gap: 16 },
-  modeTitle: { fontSize: 26, fontWeight: '800', color: '#333', marginBottom: 4, textAlign: 'center' },
-  modeCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    borderRadius: 16, padding: 18,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
-  },
-  modeEmoji: { fontSize: 34 },
-  modeName: { fontSize: 18, fontWeight: '800', color: '#333' },
-  modeDesc: { fontSize: 14, color: '#666', marginTop: 4 },
-  waitWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  waitText: { fontSize: 17, fontWeight: '700', color: '#333' },
+  modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
+  modeTitle: { fontSize: 26, fontWeight: '800', color: '#fff', marginBottom: 4, textAlign: 'center' },
+  modeCard: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
+  modeName: { fontSize: 18, fontWeight: '800', color: '#263128' },
+  modeDesc: { fontSize: 14, color: '#6c6c60', marginTop: 4 },
+  waitWrap: sharedStyles.waitingContainer,
+  waitText: sharedStyles.waitingText,
 });

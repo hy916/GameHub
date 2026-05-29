@@ -3,9 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal,
   PanResponder,
-  ScrollView,
   Text,
   TouchableOpacity,
   View,
@@ -15,6 +13,7 @@ import {
   useSharedValue,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import GameHeader from "../../../components/game/GameHeader";
 
 import {
   ActiveBubble,
@@ -66,7 +65,6 @@ export default function BubbleGame() {
   const [isMuted, setIsMuted] = useState(false);
   const [trailDots, setTrailDots] = useState([]);
   const [ceilingHint, setCeilingHint] = useState('');
-  const [showHelp, setShowHelp] = useState(false);
 
   const ballX = useSharedValue(CANNON_X);
   const ballY = useSharedValue(CANNON_Y);
@@ -366,36 +364,25 @@ export default function BubbleGame() {
   const isPlaying = gameState === GAME_STATE.PLAYING;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.score}>得分：{score}</Text>
-        <View style={styles.topActions}>
-          <TouchableOpacity style={styles.iconBtn} onPress={toggleMute}>
-            <Text style={styles.iconText}>{isMuted ? '🔇' : '🔊'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
-            <Text style={styles.restartText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="泡泡龙"
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity style={styles.iconBtn} onPress={toggleMute}>
+              <Text style={styles.iconText}>{isMuted ? '🔇' : '🔊'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
+              <Text style={styles.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
+      <Text style={styles.score}>得分：{score}</Text>
 
       {ceilingHint !== '' && (
         <View style={styles.ceilingHint}>
@@ -436,25 +423,6 @@ export default function BubbleGame() {
 
       <GameOverlay state={gameState} score={score} onRestart={restartGame} onBack={() => router.back()} />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                拖动屏幕瞄准，松开发射泡泡。匹配3个或更多同色泡泡即可消除。{'\n\n'}
-                泡泡碰到左右墙壁会反弹，碰到顶部或其他泡泡后会吸附。{'\n'}
-                消除泡泡后，悬浮的泡泡会掉落并计入额外得分。{'\n'}
-                每发射10次，泡泡整体下降一行。泡泡到达警戒线则失败。{'\n'}
-                清除全部泡泡即可获胜！
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={styles.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }

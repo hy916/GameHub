@@ -1,6 +1,7 @@
 import { getSpotdiffMaxLevel, saveSpotdiffMaxLevel } from "@/utils/storage";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Audio } from "expo-av";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -15,8 +16,11 @@ import {
   Vibration,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width } = Dimensions.get("window");
 const IMG_WIDTH = width - 30;
@@ -425,7 +429,9 @@ const getStarRank = (useTime, clickStep, totalDiff) => {
 };
 
 export default function FindDiffGame() {
-  const [curLevelIdx, setCurLevelIdx] = useState(0);
+  const { level: launchLevel } = useLocalSearchParams();
+  const initialLevel = launchLevel ? Math.min(Math.max(parseInt(launchLevel, 10) || 0, 0), LEVELS.length - 1) : 0;
+  const [curLevelIdx, setCurLevelIdx] = useState(initialLevel);
   const [foundList, setFoundList] = useState([]);
   const [lifeNum, setLifeNum] = useState(3);
   const [gameTime, setGameTime] = useState(0);
@@ -436,17 +442,9 @@ export default function FindDiffGame() {
   const [useHintCount, setUseHintCount] = useState(0);
   const MAX_HINT = 3;
 
-  const [showLevelPage, setShowLevelPage] = useState(false);
   const [showSettingPage, setShowSettingPage] = useState(false);
   const [maxCompletedLevel, setMaxCompletedLevel] = useState(-1);
   const [soundOpen, setSoundOpen] = useState(true);
-
-  const isAllCleared = maxCompletedLevel >= LEVELS.length - 1;
-
-  // 判断关卡是否解锁：全部通关 → 所有关都可选；否则只能选已完成关的下一关
-  const isLevelUnlocked = (idx) => {
-    return isAllCleared || idx <= maxCompletedLevel + 1;
-  };
 
   const timer = useRef(null);
   const soundRight = useRef(null);
@@ -656,48 +654,10 @@ export default function FindDiffGame() {
     return str;
   };
 
-  if (showLevelPage) {
-    return (
-      <View style={styles.pageWrap}>
-        <Text style={styles.pageTitle}>选择关卡</Text>
-        {isAllCleared && (
-          <Text style={styles.allClearedHint}>🎉 已全部通关，可任选关卡</Text>
-        )}
-        {LEVELS.map((item, idx) => {
-          const unlocked = isLevelUnlocked(idx);
-          return (
-            <TouchableOpacity
-              key={item.id}
-              disabled={!unlocked}
-              style={[styles.levelItem, !unlocked && styles.lockItem]}
-              onPress={() => {
-                resetCurrentLevel(idx);
-                setShowLevelPage(false);
-              }}
-            >
-              <Text style={styles.levelText}>
-                {unlocked
-                  ? `第${item.id}关 · ${item.title}${idx <= maxCompletedLevel ? " ✅" : ""}`
-                  : `🔒 第${item.id}关 未解锁`}
-              </Text>
-              <Text style={styles.themeTxt}>风格：{item.theme}</Text>
-            </TouchableOpacity>
-          );
-        })}
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => setShowLevelPage(false)}
-        >
-          <Text style={styles.backTxt}>返回游戏</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
   if (showSettingPage) {
     return (
-      <View style={styles.pageWrap}>
-        <Text style={styles.pageTitle}>游戏设置</Text>
+      <SafeAreaView style={styles.pageWrap}>
+        <GameHeader title="游戏设置" onBack={() => setShowSettingPage(false)} />
         <View style={styles.setRow}>
           <Text style={styles.setTxt}>音效开启</Text>
           <Switch value={soundOpen} onValueChange={setSoundOpen} />
@@ -708,16 +668,17 @@ export default function FindDiffGame() {
         >
           <Text style={styles.backTxt}>返回游戏</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
+      <GameHeader
+        title={curLevel.title}
+        onBack={() => router.back()}
+      />
       <View style={styles.topInfoBar}>
-        <TouchableOpacity onPress={() => setShowLevelPage(true)}>
-          <Text style={styles.levelName}>{curLevel.title}</Text>
-        </TouchableOpacity>
         <Text style={styles.liveTxt}>❤️ {lifeNum}</Text>
         <Text style={styles.timeTxt}>⏱ {formatTime(gameTime)}</Text>
         <Text style={styles.progressTxt}>
@@ -779,7 +740,7 @@ export default function FindDiffGame() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.selectLevelBtn}
-          onPress={() => setShowLevelPage(true)}
+          onPress={() => router.back()}
         >
           <Text style={styles.btnFont}>选关</Text>
         </TouchableOpacity>
@@ -799,7 +760,7 @@ export default function FindDiffGame() {
             label: "下一关",
             onPress: () => resetCurrentLevel(curLevelIdx + 1),
           },
-          { label: "选择关卡", onPress: () => setShowLevelPage(true), variant: "secondary" },
+          { label: "选择关卡", onPress: () => router.back(), variant: "secondary" },
         ].filter(Boolean)}
       />
       <GameResultOverlay
@@ -810,32 +771,24 @@ export default function FindDiffGame() {
         primaryLabel="重新开始"
         onPrimaryPress={() => resetCurrentLevel(curLevelIdx)}
         secondaryLabel="选择关卡"
-        onSecondaryPress={() => setShowLevelPage(true)}
+        onSecondaryPress={() => router.back()}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f8f9fa",
-    paddingTop: 40,
-    paddingHorizontal: 15,
-  },
+  container: { ...sharedStyles.container, paddingHorizontal: 15 },
   topInfoBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
   },
-  levelName: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#2374e1",
-  },
-  liveTxt: { fontSize: 15, color: "#e63946" },
-  timeTxt: { fontSize: 15, color: "#06a77d" },
+  liveTxt: { fontSize: 15, color: "#ff647a" },
+  timeTxt: { fontSize: 15, color: "#39e7ff" },
   progressTxt: { fontSize: 15, color: "#f77f00" },
   imgBox: {
     width: IMG_WIDTH,
@@ -966,25 +919,28 @@ const styles = StyleSheet.create({
   },
   pageWrap: {
     flex: 1,
-    backgroundColor: "#f8f9fa",
-    paddingTop: 50,
+    backgroundColor: "#050611",
     paddingHorizontal: 20,
   },
   pageTitle: {
     fontSize: 24,
     fontWeight: "bold",
     textAlign: "center",
-    marginBottom: 30,
+    marginBottom: 20,
+    color: "#fff",
   },
   levelItem: {
-    backgroundColor: "#2374e1",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     paddingVertical: 16,
     borderRadius: 10,
     marginBottom: 12,
     paddingHorizontal: 15,
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
   lockItem: {
-    backgroundColor: "#adb5bd",
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderColor: "rgba(255,255,255,0.1)",
   },
   levelText: {
     color: "#fff",
@@ -992,7 +948,7 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
   themeTxt: {
-    color: "#e9ecef",
+    color: "#d7def6",
     fontSize: 12,
     marginTop: 4,
   },
@@ -1002,10 +958,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 15,
     borderBottomWidth: 1,
-    borderBottomColor: "#ddd",
+    borderBottomColor: "rgba(139, 154, 190, 0.3)",
   },
   setTxt: {
     fontSize: 16,
+    color: "#fff",
   },
   backBtn: {
     marginTop: 30,
@@ -1013,6 +970,6 @@ const styles = StyleSheet.create({
   },
   backTxt: {
     fontSize: 16,
-    color: "#2374e1",
+    color: "#39e7ff",
   },
 });

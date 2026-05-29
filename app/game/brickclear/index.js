@@ -6,7 +6,6 @@ import {
   Dimensions,
   Modal,
   PanResponder,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +15,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 import {
   getBrickclearDaily,
   getBrickclearFloor,
@@ -613,7 +614,6 @@ export default function BrickClearGame() {
   const [selected, setSelected] = useState(null);
   const [hintCells, setHintCells] = useState([]);
   const [message, setMessage] = useState("左右滑动任意一行，制造同图案直线消除");
-  const [showHelp, setShowHelp] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
   const [secretText, setSecretText] = useState("");
   const [dailyClaimed, setDailyClaimed] = useState(false);
@@ -978,34 +978,21 @@ export default function BrickClearGame() {
   }, [playLightHaptic, startGame]);
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => {
-            playLightHaptic();
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.title}>砖了个砖</Text>
-
-        <View style={styles.topActions}>
-          <TouchableOpacity
-            style={styles.circleButton}
-            onPress={() => {
-              playLightHaptic();
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.circleButtonText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.circleButton} onPress={restart}>
-            <Text style={styles.circleButtonText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="砖了个砖"
+        onBack={() => {
+          playLightHaptic();
+          router.back();
+        }}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity style={styles.restartBtn} onPress={restart}>
+              <Text style={styles.restartBtnText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={styles.stats}>
         <View style={styles.statItem}>
@@ -1153,31 +1140,6 @@ export default function BrickClearGame() {
         />
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.modalShade}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.58 }}>
-              <Text style={styles.helpTitle}>玩法规则</Text>
-              <Text style={styles.helpText}>
-                横向滑动棋盘任意一行，行内可滑动砖会向空白边界平移。灰色边缘砖固定，带数字角标的堆叠砖会先露出上层。
-              </Text>
-              <Text style={styles.helpText}>
-                2 个及以上同图案砖块只要处在同一行或同一列，且中间没有任何砖块阻挡，就会在滑动后自动消除。也可以先后点击两块符合条件的砖手动消除。
-              </Text>
-              <Text style={styles.helpText}>
-                消除会扩大空白区域，并触发最多 3 层连锁。清空所有砖块即可通关当前楼层。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={styles.modalButton}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={styles.modalButtonText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
       <Modal visible={showSecret} transparent animationType="fade">
         <View style={styles.modalShade}>
           <View style={styles.secretCard}>
@@ -1212,47 +1174,14 @@ export default function BrickClearGame() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F5F2EA",
-  },
-  topBar: {
-    minHeight: 52,
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  backText: {
-    width: 72,
-    color: "#2D7DD2",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  title: {
-    color: "#2D2A32",
-    fontSize: 22,
-    fontWeight: "900",
-  },
+  container: sharedStyles.container,
   topActions: {
-    width: 72,
     flexDirection: "row",
     justifyContent: "flex-end",
     gap: 8,
   },
-  circleButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#2D7DD2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  circleButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "900",
-  },
+  restartBtn: sharedStyles.refreshBtn,
+  restartBtnText: sharedStyles.refreshBtnText,
   stats: {
     marginHorizontal: 14,
     marginBottom: 8,
@@ -1261,20 +1190,20 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: "rgba(45,42,50,0.08)",
+    borderColor: "rgba(139, 154, 190, 0.2)",
   },
   statItem: {
     minWidth: 68,
     alignItems: "center",
   },
   statLabel: {
-    color: "#77737D",
+    color: "#d7def6",
     fontSize: 12,
     fontWeight: "700",
   },
   statValue: {
     marginTop: 2,
-    color: "#2D2A32",
+    color: "#fff",
     fontSize: 18,
     fontWeight: "900",
   },
@@ -1286,9 +1215,9 @@ const styles = StyleSheet.create({
   },
   board: {
     position: "relative",
-    backgroundColor: "#DCE8E4",
+    backgroundColor: "rgba(13, 18, 43, 0.94)",
     borderWidth: 3,
-    borderColor: "#2D7DD2",
+    borderColor: "#39e7ff",
     borderRadius: 8,
   },
   cell: {
@@ -1300,8 +1229,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   emptyCell: {
-    backgroundColor: "rgba(255,255,255,0.24)",
-    borderColor: "rgba(255,255,255,0.24)",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderColor: "rgba(255,255,255,0.06)",
   },
   selectedCell: {
     borderColor: "#FF4F79",
@@ -1334,7 +1263,7 @@ const styles = StyleSheet.create({
   message: {
     marginHorizontal: 16,
     marginBottom: 8,
-    color: "#5B5663",
+    color: "#d7def6",
     fontSize: 13,
     fontWeight: "700",
     textAlign: "center",
@@ -1348,28 +1277,28 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 66,
     borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(45,42,50,0.08)",
+    borderColor: "rgba(139, 154, 190, 0.3)",
   },
   toolDisabled: {
     opacity: 0.38,
   },
   toolIcon: {
-    color: "#2D7DD2",
+    color: "#39e7ff",
     fontSize: 24,
     fontWeight: "900",
     lineHeight: 26,
   },
   toolText: {
-    color: "#2D2A32",
+    color: "#fff",
     fontSize: 12,
     fontWeight: "800",
   },
   toolCount: {
-    color: "#FF4F79",
+    color: "#ff647a",
     fontSize: 11,
     fontWeight: "900",
   },
@@ -1384,12 +1313,12 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 42,
     borderRadius: 8,
-    backgroundColor: "#2D7DD2",
+    backgroundColor: "#39e7ff",
     alignItems: "center",
     justifyContent: "center",
   },
   secretButtonText: {
-    color: "#FFFFFF",
+    color: "#050611",
     fontSize: 15,
     fontWeight: "900",
   },
@@ -1397,12 +1326,14 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 42,
     borderRadius: 8,
-    backgroundColor: "#3D405B",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
   restartButtonText: {
-    color: "#FFFFFF",
+    color: "#fff",
     fontSize: 15,
     fontWeight: "900",
   },
@@ -1481,61 +1412,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
   },
-  modalShade: {
-    flex: 1,
-    backgroundColor: "rgba(45,42,50,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  helpCard: {
-    width: "100%",
-    maxWidth: 360,
-    borderRadius: 16,
-    backgroundColor: "#FFFFFF",
-    padding: 22,
-  },
+  modalShade: sharedStyles.helpModalOverlay,
   secretCard: {
     width: "100%",
     maxWidth: 340,
     borderRadius: 16,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "rgba(13, 15, 33, 0.98)",
     padding: 22,
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
-  helpTitle: {
-    color: "#2D2A32",
-    fontSize: 20,
-    fontWeight: "900",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: {
-    color: "#5B5663",
-    fontSize: 15,
-    fontWeight: "600",
-    lineHeight: 23,
-    marginBottom: 12,
-  },
-  modalButton: {
-    height: 44,
-    borderRadius: 8,
-    backgroundColor: "#2D7DD2",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 12,
-  },
-  modalButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "900",
-  },
+  helpTitle: sharedStyles.helpModalTitle,
+  modalButton: sharedStyles.helpModalCloseBtn,
+  modalButtonText: sharedStyles.helpModalCloseText,
   modalGhostButton: {
     alignItems: "center",
     justifyContent: "center",
     paddingTop: 14,
   },
   modalGhostText: {
-    color: "#77737D",
+    color: "#d7def6",
     fontSize: 14,
     fontWeight: "800",
   },
@@ -1543,12 +1439,12 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#D8DDE6",
+    borderColor: "rgba(139, 154, 190, 0.5)",
     paddingHorizontal: 14,
-    color: "#2D2A32",
+    color: "#fff",
     fontSize: 18,
     fontWeight: "800",
     textAlign: "center",
-    backgroundColor: "#F7F8FA",
+    backgroundColor: "rgba(255,255,255,0.06)",
   },
 });

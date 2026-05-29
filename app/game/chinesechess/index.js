@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,7 +14,9 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
 import { getAIMove } from './chinesechess-ai';
 
 const { width, height } = Dimensions.get('window');
@@ -360,7 +361,6 @@ export default function ChineseChessGame() {
   const [selected, setSelected] = useState(null);
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
-  const [showHelp, setShowHelp] = useState(false);
   const [lastMove, setLastMove] = useState(null);
   const moveSoundRef = useRef(null);
   const launchHandledRef = useRef(false);
@@ -648,14 +648,8 @@ export default function ChineseChessGame() {
   // Mode select screen
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={s.container} edges={['top']}>
-        <View style={s.topBar}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={s.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>中国象棋</Text>
-          <View style={{ width: 36 }} />
-        </View>
+      <SafeAreaView style={s.container} edges={["bottom"]}>
+        <GameHeader title="中国象棋" onBack={handleBack} />
         <ModeSelect onSelect={(m) => {
           if (m === MODE.ONLINE) { enterOnline(); return; }
           setGameMode(m);
@@ -668,39 +662,25 @@ export default function ChineseChessGame() {
   // Online waiting screen
   if (gameMode === MODE.ONLINE && onlineStatus === 'matching') {
     return (
-      <SafeAreaView style={s.container} edges={['top']}>
-        <View style={s.topBar}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={s.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>中国象棋</Text>
-          <View style={{ width: 36 }} />
-        </View>
+      <SafeAreaView style={s.container} edges={["bottom"]}>
+        <GameHeader title="中国象棋" onBack={cancelMatch} />
         <OnlineWaiting onCancel={cancelMatch} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handleBack(); }}>
-          <Text style={s.backText}>← 返回</Text>
+    <SafeAreaView style={s.container} edges={["bottom"]}>
+      <GameHeader title="中国象棋" onBack={handleBack} />
+      <View style={s.actionRow}>
+        <TouchableOpacity
+          style={s.restartBtn}
+          onPress={() => {
+            if (gameMode === MODE.ONLINE) { handleOnlineRestart(); } else { restart(); }
+          }}
+        >
+          <Text style={s.restartText}>↻</Text>
         </TouchableOpacity>
-        <Text style={s.title}>中国象棋</Text>
-        <View style={s.topRight}>
-          <TouchableOpacity style={s.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={s.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={s.restartBtn}
-            onPress={() => {
-              if (gameMode === MODE.ONLINE) { handleOnlineRestart(); } else { restart(); }
-            }}
-          >
-            <Text style={s.restartText}>↻</Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       <View style={s.status}>
@@ -836,47 +816,26 @@ export default function ChineseChessGame() {
         onSecondaryPress={handleBack}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>中国象棋采用回合制，红方先行。每位玩家轮流移动己方棋子，目标是将军对方的将或帅。{'\n\n'}每类棋子走法：{'\n'}• 帅/将：九宫内直行一步{'\n'}• 仕/士：九宫内斜行一步{'\n'}• 相/象：走田字，不可过河{'\n'}• 馬：走日字，注意蹩脚{'\n'}• 車：直线走任意步{'\n'}• 砲/炮：直线走，隔子吃{'\n'}• 兵/卒：过河前只能向前，过河后可左右前{'\n\n'}特殊规则：{'\n'}• 将帅不可对面{'\n'}• 连续将军三次判负（长将）{'\n'}• 同一局面重复三次判和棋{'\n'}• 无子可走（困毙）为输</Text>
-            </ScrollView>
-            <TouchableOpacity style={s.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 12, marginTop: 6,
-  },
+  container: sharedStyles.container,
+  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   status: { alignItems: 'center', paddingVertical: 6 },
   statusRow: { alignItems: 'center', gap: 4 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  turnText: { fontSize: 15, fontWeight: '600', color: '#555' },
+  turnText: { fontSize: 15, fontWeight: '600', color: '#d7def6' },
   acceptBtn: {
-    backgroundColor: '#ff4578', paddingHorizontal: 16, paddingVertical: 6,
+    backgroundColor: '#ff4f82', paddingHorizontal: 16, paddingVertical: 6,
     borderRadius: 14,
   },
   acceptBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  waitingRestart: { fontSize: 14, color: '#888', marginBottom: 16 },
+  waitingRestart: { fontSize: 14, color: '#d7def6', marginBottom: 16 },
   boardWrap: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -928,56 +887,19 @@ const s = StyleSheet.create({
     position: 'absolute', borderWidth: 3, borderColor: '#ffa726',
     zIndex: 1,
   },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 260,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  modeContainer: { flex: 1, paddingHorizontal: 16, paddingTop: 8 },
-  modeTitle: { fontSize: 22, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 20 },
-  modeCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    padding: 20, borderRadius: 16, marginBottom: 12,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
-  },
-  modeEmoji: { fontSize: 36 },
-  modeName: { fontSize: 18, fontWeight: '600', color: '#333', marginBottom: 4 },
-  modeDesc: { fontSize: 14, color: '#888' },
+  modeContainer: sharedStyles.modeContainer,
+  modeTitle: { fontSize: 22, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 20 },
+  modeCard: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
+  modeName: { fontSize: 18, fontWeight: '600', color: '#263128', marginBottom: 4 },
+  modeDesc: { fontSize: 14, color: '#6c6c60' },
   lanGuide: {
-    marginTop: 20, backgroundColor: '#f5f5f5', borderRadius: 12, padding: 16,
+    marginTop: 20, backgroundColor: 'rgba(13, 15, 33, 0.92)', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  lanGuideTitle: { fontSize: 15, fontWeight: '600', color: '#555', marginBottom: 8 },
-  lanGuideText: { fontSize: 13, color: '#777', lineHeight: 22 },
-  waitingContainer: {
-    flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16,
-  },
-  waitingText: { fontSize: 16, fontWeight: '600', color: '#555', marginTop: 8 },
-  cancelBtn: {
-    marginTop: 16, backgroundColor: '#e0e0e0', paddingHorizontal: 24,
-    paddingVertical: 10, borderRadius: 20,
-  },
-  cancelBtnText: { color: '#666', fontSize: 15, fontWeight: '600' },
+  lanGuideTitle: { fontSize: 15, fontWeight: '600', color: '#d7def6', marginBottom: 8 },
+  lanGuideText: { fontSize: 13, color: '#d7def6', lineHeight: 22 },
+  waitingContainer: sharedStyles.waitingContainer,
+  waitingText: sharedStyles.waitingText,
+  cancelBtn: sharedStyles.cancelBtn,
+  cancelBtnText: sharedStyles.cancelBtnText,
 });

@@ -19,8 +19,8 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import Matter from "matter-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router } from "expo-router";
 import {
-  BackHandler,
   Platform,
   ScrollView,
   StyleSheet,
@@ -45,6 +45,8 @@ import Animated, {
 import { create } from "zustand";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 // 技能池配置：title/desc 只负责 UI 展示；具体数值在下面的调试参数区统一调整。
 const SKILLS = {
@@ -2920,12 +2922,17 @@ export default function StickmanArcherGame() {
   }, [resetGame]);
 
   const exitGame = useCallback(() => {
-    if (Platform.OS === "android") {
-      BackHandler.exitApp();
-      return;
+    router.back();
+  }, []);
+
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (chapter) {
+      resetGame();
+    } else {
+      router.back();
     }
-    resetGame();
-  }, [resetGame]);
+  }, [chapter, resetGame]);
 
   const updateDebugValue = useCallback((key, rawValue) => {
     const field = DEBUG_TUNING_FIELDS.find((item) => item.key === key);
@@ -3376,8 +3383,9 @@ export default function StickmanArcherGame() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <StatusBar hidden />
+      <GameHeader title="火柴人弓箭手" onBack={handleBack} />
       <GestureDetector gesture={shootGesture}>
-        <View style={styles.root}>
+        <View style={styles.gameContainer}>
           <StickmanArcherScene
             width={width}
             height={height}
@@ -3437,13 +3445,6 @@ export default function StickmanArcherGame() {
       {!chapter && (
         <View style={styles.modalOverlay}>
           <View style={styles.chapterPanel}>
-            <TouchableOpacity
-              activeOpacity={0.82}
-              style={styles.chapterExitButton}
-              onPress={exitGame}
-            >
-              <Text style={styles.chapterExitText}>退出游戏</Text>
-            </TouchableOpacity>
             <Text style={styles.panelTitle}>选择章节</Text>
             <Text style={styles.panelSubtitle}>
               先选章节，再选择关卡。每关 10 波，每 2 波选择一次技能
@@ -3706,9 +3707,9 @@ export default function StickmanArcherGame() {
 }
 
 const styles = StyleSheet.create({
-  root: {
+  root: sharedStyles.container,
+  gameContainer: {
     flex: 1,
-    backgroundColor: "#050505",
   },
   hudLayer: {
     ...StyleSheet.absoluteFillObject,

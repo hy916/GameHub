@@ -3,8 +3,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,8 +11,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
 const BOARD_SIZE = Math.min(width - 24, 420);
 const CELL = BOARD_SIZE / 9;
 const GRID_THIN = StyleSheet.hairlineWidth;
@@ -300,8 +300,6 @@ function GameScreen({ difficulty, onBack }) {
   const [gameOver, setGameOver] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const [timer, setTimer] = useState(0);
-  const [showHelp, setShowHelp] = useState(false);
-
   const historyRef = useRef([]);
   const timerRef = useRef(null);
   const solvedRef = useRef(puzzleData.solved);
@@ -564,27 +562,21 @@ function GameScreen({ difficulty, onBack }) {
   );
 
   return (
-    <SafeAreaView style={st.container} edges={["top"]}>
-      <View style={st.topBar}>
-        <TouchableOpacity
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onBack();
-          }}
-        >
-          <Text style={st.backText}>‹</Text>
-        </TouchableOpacity>
-
-        <View style={st.topCenter}>
-          <Text style={st.title}>星际数独</Text>
-          <View style={[st.diffChip, { backgroundColor: diffCfg.bg }]}>
-            <Text style={[st.diffChipText, { color: diffCfg.color }]}>
-              {diffCfg.label}
-            </Text>
-          </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title="星际数独"
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onBack();
+        }}
+        rightContent={<Text style={st.timerText}>{formatTime(timer)}</Text>}
+      />
+      <View style={{ alignItems: "center", marginTop: 8 }}>
+        <View style={[st.diffChip, { backgroundColor: diffCfg.bg }]}>
+          <Text style={[st.diffChipText, { color: diffCfg.color }]}>
+            {diffCfg.label}
+          </Text>
         </View>
-
-        <Text style={st.timerText}>{formatTime(timer)}</Text>
       </View>
 
       <View style={st.scorePanel}>
@@ -827,31 +819,6 @@ function GameScreen({ difficulty, onBack }) {
         onSecondaryPress={onBack}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <TouchableOpacity
-          style={st.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowHelp(false)}
-        >
-          <View style={st.modalCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.modalTitle}>玩法介绍</Text>
-              <Text style={st.modalText}>
-                点击格子后选择数字填入。{"\n\n"}
-                每行、每列、每个 3×3 宫内数字 1-9 不可重复。{"\n\n"}
-                错误累计 3 次游戏失败。所有格子填满且无冲突即为胜利。
-              </Text>
-            </ScrollView>
-
-            <TouchableOpacity
-              style={st.modalCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={st.modalCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -873,36 +840,7 @@ export default function Game() {
 }
 
 const st = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#050713",
-  },
-
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 6,
-  },
-
-  backText: {
-    fontSize: 34,
-    color: "#e8edff",
-    fontWeight: "900",
-  },
-
-  topCenter: {
-    alignItems: "center",
-  },
-
-  title: {
-    fontSize: 20,
-    color: "#ffffff",
-    fontWeight: "900",
-    letterSpacing: 1,
-  },
+  container: sharedStyles.container,
 
   diffChip: {
     marginTop: 4,
@@ -1126,8 +1064,8 @@ const st = StyleSheet.create({
     height: 82,
     borderRadius: 22,
     borderWidth: 2,
-    borderColor: "#67719b",
-    backgroundColor: "#080b1a",
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1138,7 +1076,7 @@ const st = StyleSheet.create({
   },
 
   bigActionText: {
-    color: "#ffffff",
+    color: COLORS.text,
     fontSize: 26,
     fontWeight: "900",
     letterSpacing: 1,
@@ -1149,36 +1087,18 @@ const st = StyleSheet.create({
   },
 
   surrenderBtn: {
-    borderColor: "#ff5c86",
+    borderColor: COLORS.dangerBorder,
   },
 
   surrenderText: {
-    color: "#ff5c86",
+    color: COLORS.danger,
   },
 
-  currentHintBox: {
-    marginTop: 16,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: "#39477f",
-    backgroundColor: "#0f1430",
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    alignItems: "center",
-  },
+  currentHintBox: sharedStyles.infoPanel,
 
-  currentHintText: {
-    color: "#dfe6ff",
-    fontSize: 18,
-    fontWeight: "900",
-    marginBottom: 8,
-  },
+  currentHintText: sharedStyles.infoText,
 
-  currentModeText: {
-    color: "#31dfff",
-    fontSize: 18,
-    fontWeight: "900",
-  },
+  currentModeText: sharedStyles.statusHint,
 
   numPad: {
     flexDirection: "row",
@@ -1237,117 +1157,5 @@ const st = StyleSheet.create({
 
   eraseText: {
     color: "#ff5c86",
-  },
-
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 100,
-    backgroundColor: "rgba(0,0,0,0.72)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  overlayCard: {
-    width: width - 64,
-    borderRadius: 28,
-    padding: 30,
-    backgroundColor: "#10162d",
-    borderWidth: 1,
-    borderColor: "#39477f",
-    alignItems: "center",
-  },
-
-  overlayEmoji: {
-    fontSize: 54,
-    marginBottom: 12,
-  },
-
-  overlayTitle: {
-    color: "#ffffff",
-    fontSize: 30,
-    fontWeight: "900",
-    marginBottom: 8,
-  },
-
-  overlaySubtitle: {
-    color: "#aab7ff",
-    fontSize: 15,
-    marginBottom: 22,
-  },
-
-  overlayBtn: {
-    width: 220,
-    borderRadius: 24,
-    paddingVertical: 13,
-    backgroundColor: "#7c3aed",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-
-  overlayBtnText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "900",
-  },
-
-  overlayBtn2: {
-    width: 220,
-    borderRadius: 24,
-    paddingVertical: 13,
-    backgroundColor: "#0b1026",
-    borderWidth: 1.5,
-    borderColor: "#67719b",
-    alignItems: "center",
-  },
-
-  overlayBtn2Text: {
-    color: "#dfe6ff",
-    fontSize: 16,
-    fontWeight: "900",
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.62)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  modalCard: {
-    backgroundColor: "#10162d",
-    borderRadius: 22,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-    borderWidth: 1,
-    borderColor: "#39477f",
-  },
-
-  modalTitle: {
-    color: "#ffffff",
-    fontSize: 20,
-    fontWeight: "900",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-
-  modalText: {
-    color: "#d7ddff",
-    fontSize: 14,
-    lineHeight: 22,
-  },
-
-  modalCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#7c3aed",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-
-  modalCloseText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "900",
   },
 });

@@ -4,8 +4,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -14,6 +12,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -328,7 +328,6 @@ export default function Game() {
   const [score, setScore] = useState(0);
   const [hintPair, setHintPair] = useState(null);
   const [gameOver, setGameOver] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [timeLeft, setTimeLeft] = useState(60);
   const [gameKey, setGameKey] = useState(0);
   const soundRef = useRef(null);
@@ -548,17 +547,14 @@ export default function Game() {
   // ── Difficulty selection ──
   if (!difficulty) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.menuTop}>
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.back();
-            }}
-          >
-            <Text style={styles.backText}>{"← 返回"}</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader
+          title="连连看"
+          onBack={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
+        />
         <View style={styles.menuContent}>
           <Text style={styles.menuEmoji}>{"🔗"}</Text>
           <Text style={styles.menuTitle}>连连看</Text>
@@ -581,50 +577,42 @@ export default function Game() {
 
   // ── Game screen ──
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
       {/* Top bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={backToMenu}>
-          <Text style={styles.backText}>{"← 返回"}</Text>
-        </TouchableOpacity>
-        <View style={styles.topCenter}>
-          <Text
-            style={[styles.timerText, timeLeft <= 10 && styles.timerDanger]}
-          >
-            {formatTime(timeLeft)}
-          </Text>
-          <Text style={styles.scoreText}>得分：{score}</Text>
-        </View>
-        <View style={styles.topActions}>
-          <TouchableOpacity
-            style={styles.smallBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.smallBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.hintBtn, score < 50 && styles.hintBtnDisabled]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              handleHint();
-            }}
-            disabled={score < 50 || !!gameOver}
-          >
-            <Text style={styles.hintText}>{"💡"}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.restartBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              restart();
-            }}
-          >
-            <Text style={styles.restartIcon}>{"↻"}</Text>
-          </TouchableOpacity>
-        </View>
+      <GameHeader
+        title="连连看"
+        onBack={backToMenu}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity
+              style={[styles.hintBtn, score < 50 && styles.hintBtnDisabled]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleHint();
+              }}
+              disabled={score < 50 || !!gameOver}
+            >
+              <Text style={styles.hintText}>{"💡"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.restartBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                restart();
+              }}
+            >
+              <Text style={styles.restartIcon}>{"↻"}</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
+      <View style={styles.topCenter}>
+        <Text
+          style={[styles.timerText, timeLeft <= 10 && styles.timerDanger]}
+        >
+          {formatTime(timeLeft)}
+        </Text>
+        <Text style={styles.scoreText}>得分：{score}</Text>
       </View>
 
       {/* Board */}
@@ -682,47 +670,14 @@ export default function Game() {
         />
       )}
 
-      {/* Help modal */}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                点击两个相同图案的方块，如果它们之间能用不超过两个拐角的直线连接，即可消除。
-                {"\n\n"}
-                难度说明：{"\n"}
-                {"  "}简单：6x6 棋盘，60秒{"\n"}
-                {"  "}中等：6x8 棋盘，90秒{"\n"}
-                {"  "}困难：8x10 棋盘，120秒{"\n\n"}
-                得分规则：{"\n"}
-                {"  "}消除一对 +100 分{"\n"}
-                {"  "}使用提示 -50 分{"\n"}
-                {"  "}通关时间奖励：剩余每秒 +10 分{"\n\n"}
-                提示按钮（💡）会高亮显示一对可消除的方块（消耗50分）。在限定时间内消除所有方块即可通关！
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={styles.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
+  container: sharedStyles.container,
 
   /* ── Menu ── */
-  menuTop: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-  },
   menuContent: {
     flex: 1,
     justifyContent: "center",
@@ -733,16 +688,16 @@ const styles = StyleSheet.create({
   menuTitle: {
     fontSize: 32 * baseScale,
     fontWeight: "bold",
-    color: "#333",
+    color: "#fff",
     marginBottom: 4,
   },
   menuSubtitle: {
     fontSize: 16 * baseScale,
-    color: "#888",
+    color: "#d7def6",
     marginBottom: 32,
   },
   diffBtn: {
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderRadius: 16,
     paddingVertical: 20,
     paddingHorizontal: 24,
@@ -750,62 +705,35 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 340,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
   diffLabel: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#333",
+    color: "#fff",
     marginBottom: 4,
   },
-  diffDesc: { fontSize: 13, color: "#888" },
+  diffDesc: { fontSize: 13, color: "#d7def6" },
 
   /* ── Top bar ── */
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-  },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  topCenter: { alignItems: "center" },
-  timerText: { fontSize: 18, fontWeight: "bold", color: "#333" },
-  timerDanger: { color: "#ff4578" },
-  scoreText: { fontSize: 16, fontWeight: "bold", color: "#ff4578" },
+  topCenter: { alignItems: "center", paddingVertical: 4 },
+  timerText: { fontSize: 18, fontWeight: "bold", color: "#fff" },
+  timerDanger: { color: "#ff647a" },
+  scoreText: { fontSize: 16, fontWeight: "bold", color: "#39e7ff" },
   topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  smallBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  smallBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
   hintBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#e8e0cc",
+    backgroundColor: "rgba(255,255,255,0.1)",
     justifyContent: "center",
     alignItems: "center",
   },
   hintBtnDisabled: { opacity: 0.4 },
   hintText: { fontSize: 18 },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartIcon: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  restartBtn: sharedStyles.refreshBtn,
+  restartIcon: sharedStyles.refreshBtnText,
 
   /* ── Board ── */
   boardWrap: {
@@ -820,19 +748,21 @@ const styles = StyleSheet.create({
   cell: {
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.8)",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     margin: 2,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.2)",
   },
   cellSelected: {
-    backgroundColor: "rgba(66,165,245,0.3)",
+    backgroundColor: "rgba(57,231,255,0.15)",
     borderWidth: 2,
-    borderColor: "#42a5f5",
+    borderColor: "#39e7ff",
   },
   cellHinted: {
-    backgroundColor: "rgba(255,69,120,0.2)",
+    backgroundColor: "rgba(255,100,122,0.15)",
     borderWidth: 2,
-    borderColor: "#ff4578",
+    borderColor: "#ff647a",
   },
   emoji: {},
 
@@ -884,35 +814,4 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: "#888", fontSize: 14 },
-
-  /* ── Help modal ── */
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

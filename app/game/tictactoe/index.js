@@ -1,10 +1,8 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,9 +19,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 const CELL = Math.floor((width - 60) / 3);
 const MARK_SIZE = CELL * 0.55;
 
@@ -124,14 +124,19 @@ function Mark({ player, index, animate }) {
 }
 
 export default function TicTacToeGame() {
-  const [gameMode, setGameMode] = useState(null); // null = select, MODE values
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode =
+    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+      ? requestedMode
+      : null;
+  const [gameMode, setGameMode] = useState(initialMode);
   const [board, setBoard] = useState(createBoard);
   const [turn, setTurn] = useState('X');
   const [winner, setWinner] = useState(null);
   const [winLine, setWinLine] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const aiThinking = useRef(false);
-  const [showHelp, setShowHelp] = useState(false);
   const clickSoundRef = useRef(null);
 
   useEffect(() => {
@@ -172,6 +177,7 @@ export default function TicTacToeGame() {
   winnerRef.current = winner;
   const gameModeRef = useRef(gameMode);
   gameModeRef.current = gameMode;
+  const launchHandledRef = useRef(false);
 
   const isMyOnlineTurn =
     gameMode === MODE.ONLINE &&
@@ -192,10 +198,10 @@ export default function TicTacToeGame() {
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); restart(); setGameMode(null); } },
+        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
       ]);
     }
-  }, [gameMode, leaveGame, opponentLeft, restart]);
+  }, [gameMode, leaveGame, opponentLeft]);
 
   const makeMove = useCallback((r, c) => {
     if (winnerRef.current || boardRef.current[r][c] || aiThinking.current) return;
@@ -283,22 +289,28 @@ export default function TicTacToeGame() {
     });
   }, [onlineStatus, joinGame, restart]);
 
+  // 从详情页直接进入联机模式
+  useEffect(() => {
+    if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
+    launchHandledRef.current = true;
+    enterOnline();
+  }, [enterOnline, requestedMode]);
+
   const cancelMatch = useCallback(() => {
     leaveGame();
-    setGameMode(null);
+    router.back();
   }, [leaveGame]);
 
   const handleBack = useCallback(() => {
-    if (gameMode === MODE.ONLINE) {
+    if (gameModeRef.current === MODE.ONLINE) {
       Alert.alert('退出对战', '确定要退出当前对局吗？', [
         { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); setGameMode(null); restart(); } },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
       ]);
       return;
     }
-    setGameMode(null);
-    restart();
-  }, [gameMode, leaveGame, restart]);
+    router.back();
+  }, [leaveGame]);
 
   const handleOnlineRestart = useCallback(() => {
     if (gameMode !== MODE.ONLINE) return;
@@ -311,14 +323,8 @@ export default function TicTacToeGame() {
   // Mode selection
   if (!gameMode) {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>井字棋</Text>
-          <View style={{ width: 36 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="井字棋" onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }} />
         <View style={st.menu}>
           <TouchableOpacity style={st.menuBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); setGameMode(MODE.LOCAL); }}>
             <Text style={st.menuEmoji}>👥</Text>
@@ -340,14 +346,8 @@ export default function TicTacToeGame() {
   // Online connecting screen
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); leaveGame(); setGameMode(null); }}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>井字棋</Text>
-          <View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="井字棋" onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); leaveGame(); router.back(); }} />
         <View style={st.waitWrap}>
           <ActivityIndicator size="large" color="#42a5f5" />
           <Text style={st.waitText}>正在匹配对手...</Text>
@@ -360,25 +360,17 @@ export default function TicTacToeGame() {
   }
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={st.backText}>← 返回</Text>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader title="井字棋" onBack={handleBack} />
+      <View style={st.actionRow}>
+        <TouchableOpacity
+          style={[st.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
+          onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        >
+          <Text style={st.restartText}>
+            {gameMode === MODE.ONLINE ? (oppRestart ? '✓' : restartSent ? '⏳' : '↻') : '↻'}
+          </Text>
         </TouchableOpacity>
-        <Text style={st.title}>井字棋</Text>
-        <View style={st.topActions}>
-          <TouchableOpacity style={st.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={st.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[st.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
-            onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
-          >
-            <Text style={st.restartText}>
-              {gameMode === MODE.ONLINE ? (oppRestart ? '✓' : restartSent ? '⏳' : '↻') : '↻'}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       <View style={st.status}>
@@ -412,7 +404,7 @@ export default function TicTacToeGame() {
                   st.cell,
                   {
                     width: CELL, height: CELL,
-                    backgroundColor: isWinCell(ri, ci) ? '#fff9c4' : '#fff',
+                    backgroundColor: isWinCell(ri, ci) ? 'rgba(255,228,100,0.25)' : 'rgba(13,15,33,0.92)',
                   },
                   ri < 2 && { borderBottomWidth: 2 },
                   ci < 2 && { borderRightWidth: 2 },
@@ -467,97 +459,50 @@ export default function TicTacToeGame() {
         onSecondaryPress={handleBack}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.helpOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.helpTitle}>玩法介绍</Text>
-              <Text style={st.helpText}>井字棋在3x3棋盘上进行，双方轮流在空格落子。先在横、竖或斜方向连成三子的一方获胜。若棋盘填满且无人获胜则为平局。人机模式下你执X先手，AI执O后手。</Text>
-            </ScrollView>
-            <TouchableOpacity style={st.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={st.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
+  container: sharedStyles.container,
+  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#42a5f5',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   status: { alignItems: 'center', paddingVertical: 10, gap: 4 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  turnText: { fontSize: 16, fontWeight: '600', color: '#555' },
+  turnText: { fontSize: 16, fontWeight: '600', color: '#d7def6' },
   acceptBtn: {
-    backgroundColor: '#ff4578', paddingHorizontal: 16, paddingVertical: 6,
+    backgroundColor: '#ff4f82', paddingHorizontal: 16, paddingVertical: 6,
     borderRadius: 14,
   },
   acceptBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  waitingText: { fontSize: 14, color: '#888', marginBottom: 16 },
+  waitingText: { fontSize: 14, color: '#d7def6', marginBottom: 16 },
   menu: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 24 },
   menuBtn: {
-    backgroundColor: '#fff', paddingVertical: 24, paddingHorizontal: 48,
+    backgroundColor: 'rgba(13, 15, 33, 0.92)', paddingVertical: 24, paddingHorizontal: 48,
     borderRadius: 20, alignItems: 'center', width: width * 0.6,
+    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1, shadowRadius: 8, elevation: 4,
+    shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
   },
   menuEmoji: { fontSize: 40 },
-  menuLabel: { fontSize: 18, fontWeight: '600', color: '#333', marginTop: 8 },
+  menuLabel: { fontSize: 18, fontWeight: '600', color: '#d7def6', marginTop: 8 },
   boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   board: {
     flexDirection: 'row', flexWrap: 'wrap',
-    width: CELL * 3, backgroundColor: '#bbb',
+    width: CELL * 3, backgroundColor: 'rgba(139,154,190,0.3)',
     borderRadius: 8, overflow: 'hidden',
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15, shadowRadius: 12, elevation: 6,
   },
   cell: {
     justifyContent: 'center', alignItems: 'center',
-    borderColor: '#bbb',
+    borderColor: 'rgba(139,154,190,0.4)',
   },
   mark: { fontSize: MARK_SIZE, fontWeight: 'bold' },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 260,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  waitWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 },
-  waitText: { fontSize: 18, color: '#666', fontWeight: '600' },
-  cancelBtn: { marginTop: 16, backgroundColor: '#e0e0e0', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 20 },
-  cancelBtnText: { color: '#666', fontSize: 15, fontWeight: '600' },
+  waitWrap: sharedStyles.waitingContainer,
+  waitText: sharedStyles.waitingText,
+  cancelBtn: sharedStyles.cancelBtn,
+  cancelBtnText: sharedStyles.cancelBtnText,
 });

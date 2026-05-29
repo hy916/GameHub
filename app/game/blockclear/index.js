@@ -4,9 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
-  Modal,
   PanResponder,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,6 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get('window');
 const GRID_SIZE = 10;
@@ -80,7 +80,6 @@ export default function BlockClearGame() {
   const [dragState, setDragState] = useState(null);
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
   const boardRef = useRef(null);
   const boardPosRef = useRef({ x: 0, y: 0, w: 0, h: 0 });
@@ -281,19 +280,19 @@ export default function BlockClearGame() {
   const previewSet = new Set(previewCells.map(p => `${p.r},${p.c}`));
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.scoreText}>得分：{score}</Text>
-        <TouchableOpacity style={styles.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}>
-          <Text style={styles.restartIcon}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="方块消除"
+        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}>
+              <Text style={styles.restartIcon}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
+      <Text style={styles.scoreText}>得分：{score}</Text>
 
       <View style={styles.boardWrap}>
         <View
@@ -404,58 +403,39 @@ export default function BlockClearGame() {
         <Overlay score={score} onRestart={restart} onBack={() => router.back()} />
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>从下方拖拽方块到棋盘上放置。填满整行或整列即可消除得分。如果无法放置任何方块，游戏结束。</Text>
-            </ScrollView>
-            <TouchableOpacity style={styles.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  scoreText: { fontSize: 20, fontWeight: 'bold', color: '#ff4578' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center',
-  },
-  restartIcon: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  container: sharedStyles.container,
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  scoreText: { fontSize: 20, fontWeight: 'bold', color: '#39e7ff', textAlign: 'center', paddingVertical: 4 },
+  restartBtn: sharedStyles.refreshBtn,
+  restartIcon: sharedStyles.refreshBtnText,
   boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   board: {
     width: BOARD_S, height: BOARD_S, borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.06)', position: 'relative',
+    backgroundColor: 'rgba(13, 18, 43, 0.5)', position: 'relative',
+    borderWidth: 1, borderColor: 'rgba(74, 91, 152, 0.3)',
   },
   cell: {
     position: 'absolute', borderRadius: 4,
-    borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.08)',
+    borderWidth: 0.5, borderColor: 'rgba(139, 154, 190, 0.15)',
   },
   previewCell: {
-    backgroundColor: 'rgba(66,165,245,0.4)',
-    borderWidth: 1, borderColor: '#42a5f5',
+    backgroundColor: 'rgba(57,231,255,0.25)',
+    borderWidth: 1, borderColor: '#39e7ff',
   },
   piecesArea: {
     paddingHorizontal: 16, paddingBottom: 20, paddingTop: 8,
   },
-  pieceLabel: { fontSize: 13, color: '#888', marginBottom: 8 },
+  pieceLabel: { fontSize: 13, color: '#d7def6', marginBottom: 8 },
   piecesRow: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
   pieceWrap: {
     padding: 8, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.8)',
-    borderWidth: 2, borderColor: 'transparent',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)',
+    borderWidth: 2, borderColor: 'rgba(139, 154, 190, 0.3)',
   },
   pieceDragging: {
     opacity: 0.3,
@@ -499,12 +479,4 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

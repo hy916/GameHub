@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 
 const { width, height } = Dimensions.get('window');
 const MODES = [
@@ -76,8 +77,6 @@ export default function MineSweeper() {
   boardRef.current = board;
   const startedRef = useRef(started);
   startedRef.current = started;
-  const [showHelp, setShowHelp] = useState(false);
-
   const startNewGame = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     const m = MODES[modeIndex];
@@ -201,19 +200,18 @@ export default function MineSweeper() {
   const MIN_BTN = width >= 768 ? 64 : 48;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>扫雷</Text>
-        <TouchableOpacity style={styles.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); startNewGame(); }}>
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="扫雷"
+        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+        rightContent={
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); startNewGame(); }}>
+              <Text style={styles.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <ScrollView
         style={styles.playScroll}
@@ -259,10 +257,10 @@ export default function MineSweeper() {
                       let bg = cell.revealed
                         ? cell.mine
                           ? '#e53935'
-                          : '#e8dcc8'
-                        : '#bca470';
+                          : 'rgba(20, 22, 50, 0.9)'
+                        : 'rgba(30, 32, 65, 0.9)';
                       let content = '';
-                      let color = '#333';
+                      let color = '#fff';
                       if (cell.revealed) {
                         if (cell.mine) {
                           content = '💣';
@@ -311,40 +309,14 @@ export default function MineSweeper() {
         }}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>点击格子揭开，数字代表周围8格地雷数。长按标记/取消旗子。避开所有地雷，翻出全部安全格子即可获胜。</Text>
-            </ScrollView>
-            <TouchableOpacity style={[styles.helpCloseBtn, { minHeight: MIN_BTN }]} onPress={() => setShowHelp(false)}>
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  container: sharedStyles.container,
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   playScroll: { flex: 1 },
   playContent: { paddingBottom: 24 },
   modeRow: {
@@ -353,17 +325,19 @@ const styles = StyleSheet.create({
   },
   modeBtn: {
     paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
-    backgroundColor: '#e8dcc8',
+    backgroundColor: 'rgba(17, 18, 42, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  modeBtnActive: { backgroundColor: '#42a5f5' },
-  modeText: { fontSize: 14, color: '#666', fontWeight: '600' },
+  modeBtnActive: { backgroundColor: '#a855f7' },
+  modeText: { fontSize: 14, color: '#d7def6', fontWeight: '600' },
   modeTextActive: { color: '#fff' },
   infoBar: {
     flexDirection: 'row', justifyContent: 'center', gap: 40, paddingVertical: 8,
   },
   infoItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   infoIcon: { fontSize: 18 },
-  infoValue: { fontSize: 18, fontWeight: '700', color: '#555' },
+  infoValue: { fontSize: 18, fontWeight: '700', color: '#d7def6' },
   boardWrap: { alignItems: 'center', paddingTop: 6 },
   boardScrollContent: {
     flexGrow: 1,
@@ -372,42 +346,12 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   board: {
-    borderWidth: 2, borderColor: '#8b7355', borderRadius: 4,
+    borderWidth: 2, borderColor: 'rgba(139, 154, 190, 0.5)', borderRadius: 4,
   },
   row: { flexDirection: 'row' },
   cell: {
     justifyContent: 'center', alignItems: 'center',
-    borderWidth: 0.5, borderColor: '#8b7355',
+    borderWidth: 0.5, borderColor: 'rgba(139, 154, 190, 0.4)',
   },
   cellText: { fontWeight: '700' },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center',
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36,
-    alignItems: 'center', minWidth: 260,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  overlaySubtitle: { fontSize: 16, color: '#ff4578', fontWeight: '600', marginBottom: 12 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

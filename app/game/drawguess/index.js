@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,6 +13,8 @@ import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get('window');
 const CANVAS_W = width;
@@ -62,7 +62,6 @@ export default function DrawGuessGame() {
   const [round, setRound] = useState(1);
   const [msg, setMsg] = useState('');
   const [gameOver, setGameOver] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
 
   // 画笔数据：ref 持有全量（避免绘制中重渲染），state 用于触发最终渲染
   const strokesRef = useRef([]);
@@ -296,11 +295,8 @@ export default function DrawGuessGame() {
   // --- 渲染 ---
   if (phase === 'menu') {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity onPress={() => router.back()}><Text style={st.backText}>← 返回</Text></TouchableOpacity>
-          <Text style={st.title}>你画我猜</Text><View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="你画我猜" onBack={() => router.back()} />
         <View style={st.center}>
           <Text style={st.logo}>🎨</Text>
           <Text style={st.logoText}>你画我猜</Text>
@@ -313,20 +309,18 @@ export default function DrawGuessGame() {
 
   if (phase === 'online_playing' && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={st.container} edges={['top']}>
-        <View style={st.topBar}>
-          <TouchableOpacity onPress={() => { leaveGame(); setPhase('menu'); }}><Text style={st.backText}>← 返回</Text></TouchableOpacity>
-          <Text style={st.title}>你画我猜</Text><View style={{ width: 50 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="你画我猜" onBack={() => { leaveGame(); setPhase('menu'); }} />
         <View style={st.center}><Text style={st.waitText}>正在匹配...</Text></View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={() => {
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title="你画我猜"
+        onBack={() => {
           if (phase === 'online_playing') {
             Alert.alert('退出对战', '确定要退出当前对局吗？', [
               { text: '取消', style: 'cancel' },
@@ -336,17 +330,13 @@ export default function DrawGuessGame() {
           }
           setPhase('menu');
           router.back();
-        }}>
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={st.title}>你画我猜</Text>
-        <View style={st.topAct}>
-          <TouchableOpacity style={st.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-            <Text style={st.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={st.rstBtn} onPress={restart}><Text style={st.rstText}>↻</Text></TouchableOpacity>
-        </View>
-      </View>
+        }}
+        rightContent={
+          <View style={st.topAct}>
+            <TouchableOpacity style={st.rstBtn} onPress={restart}><Text style={st.rstText}>↻</Text></TouchableOpacity>
+          </View>
+        }
+      />
 
       {/* 状态栏 */}
       <View style={st.info}>
@@ -428,64 +418,45 @@ export default function DrawGuessGame() {
         onSecondaryPress={() => router.back()}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.hOverlay}><View style={st.hCard}>
-          <ScrollView style={{ maxHeight: height * 0.6 }}>
-            <Text style={st.hTitle}>你画我猜 · 玩法介绍</Text>
-            <Text style={st.hText}>
-              一人画画，一人猜词。共 10 轮，每轮画一个词。{'\n\n'}
-              本地双人：画家设词后画，猜词者看图猜。猜对 +10 分。{'\n'}
-              联机对战：匹配后自动分配角色，画板实时同步。{'\n\n'}
-              工具栏：选颜色 → 在画布上画 → 撤销/清空。
-            </Text>
-          </ScrollView>
-          <TouchableOpacity style={st.hClose} onPress={() => setShowHelp(false)}><Text style={st.hCloseT}>知道了</Text></TouchableOpacity>
-        </View></View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: { flexDirection:'row', justifyContent:'space-between', alignItems:'center', paddingHorizontal:16, marginTop:10 },
-  backText: { fontSize:16, color:'#42a5f5', fontWeight:'600' },
-  title: { fontSize:20, fontWeight:'bold', color:'#333' },
+  container: sharedStyles.container,
   topAct: { flexDirection:'row', alignItems:'center', gap:8 },
-  rstBtn: { width:36, height:36, borderRadius:18, backgroundColor:'#42a5f5', justifyContent:'center', alignItems:'center' },
-  rstText: { color:'#fff', fontSize:20, fontWeight:'bold' },
-  helpBtn: { width:28, height:28, borderRadius:14, backgroundColor:'#ddd', justifyContent:'center', alignItems:'center' },
-  helpBtnText: { fontSize:16, fontWeight:'800', color:'#666' },
+  rstBtn: sharedStyles.refreshBtn,
+  rstText: sharedStyles.refreshBtnText,
 
   center: { flex:1, justifyContent:'center', alignItems:'center', gap:16 },
   logo: { fontSize:64 },
-  logoText: { fontSize:28, fontWeight:'bold', color:'#333' },
-  menuBtn: { backgroundColor:'#42a5f5', paddingHorizontal:32, paddingVertical:16, borderRadius:16, minWidth:200, alignItems:'center' },
-  menuBtnT: { fontSize:18, fontWeight:'600', color:'#fff' },
-  waitText: { fontSize:18, color:'#666', fontWeight:'600' },
+  logoText: { fontSize:28, fontWeight:'bold', color:'#fff' },
+  menuBtn: { backgroundColor:'#39e7ff', paddingHorizontal:32, paddingVertical:16, borderRadius:16, minWidth:200, alignItems:'center' },
+  menuBtnT: { fontSize:18, fontWeight:'600', color:'#050611' },
+  waitText: { fontSize:18, color:'#d7def6', fontWeight:'600' },
 
   info: { flexDirection:'row', justifyContent:'center', alignItems:'center', gap:12, paddingVertical:4 },
-  infoText: { fontSize:14, fontWeight:'600', color:'#555' },
-  roleBadge: { fontSize:13, fontWeight:'700', color:'#42a5f5', backgroundColor:'#e3f2fd', paddingHorizontal:8, paddingVertical:2, borderRadius:10 },
+  infoText: { fontSize:14, fontWeight:'600', color:'#d7def6' },
+  roleBadge: { fontSize:13, fontWeight:'700', color:'#39e7ff', backgroundColor:'rgba(57,231,255,0.12)', paddingHorizontal:8, paddingVertical:2, borderRadius:10 },
 
   wordBar: { alignItems:'center', paddingVertical:3 },
-  wordText: { fontSize:22, fontWeight:'bold', color:'#e53935' },
+  wordText: { fontSize:22, fontWeight:'bold', color:'#39e7ff' },
 
   toolbar: { flexDirection:'row', justifyContent:'center', alignItems:'center', gap:6, paddingVertical:5 },
   clrBtn: { width:26, height:26, borderRadius:13 },
-  toolBtn: { width:32, height:32, borderRadius:16, backgroundColor:'#eee', justifyContent:'center', alignItems:'center' },
-  toolBtnT: { fontSize:16 },
+  toolBtn: { width:32, height:32, borderRadius:16, backgroundColor:'rgba(255,255,255,0.1)', justifyContent:'center', alignItems:'center' },
+  toolBtnT: { fontSize:16, color:'#fff' },
 
-  canvas: { backgroundColor:'#fff', borderTopWidth:1, borderBottomWidth:1, borderColor:'#ddd', overflow:'hidden' },
+  canvas: { backgroundColor:'rgba(13, 15, 33, 0.92)', borderTopWidth:1, borderBottomWidth:1, borderColor:'rgba(139, 154, 190, 0.3)', overflow:'hidden' },
 
   bottom: { paddingHorizontal:12, paddingVertical:6 },
   guessRow: { flexDirection:'row', gap:8 },
-  input: { flex:1, backgroundColor:'#fff', borderRadius:12, paddingHorizontal:14, paddingVertical:10, fontSize:16, borderWidth:1, borderColor:'#e0d8c8' },
-  submitBtn: { backgroundColor:'#42a5f5', borderRadius:12, paddingHorizontal:20, justifyContent:'center' },
-  submitText: { color:'#fff', fontSize:16, fontWeight:'600' },
-  msg: { textAlign:'center', fontSize:15, fontWeight:'600', color:'#555', marginTop:4 },
+  input: { flex:1, backgroundColor:'rgba(13, 15, 33, 0.92)', borderRadius:12, paddingHorizontal:14, paddingVertical:10, fontSize:16, borderWidth:1, borderColor:'rgba(139, 154, 190, 0.5)', color:'#fff' },
+  submitBtn: { backgroundColor:'#39e7ff', borderRadius:12, paddingHorizontal:20, justifyContent:'center' },
+  submitText: { color:'#050611', fontSize:16, fontWeight:'600' },
+  msg: { textAlign:'center', fontSize:15, fontWeight:'600', color:'#d7def6', marginTop:4 },
   ok: { color:'#43a047' },
-  err: { color:'#e53935' },
+  err: { color:'#ff647a' },
 
   overlay: { ...StyleSheet.absoluteFill, backgroundColor:'rgba(0,0,0,0.5)', justifyContent:'center', alignItems:'center', zIndex:100 },
   ovCard: { backgroundColor:'#fff', borderRadius:24, padding:36, alignItems:'center', minWidth:260 },
@@ -496,11 +467,4 @@ const st = StyleSheet.create({
   ovBtnT: { color:'#fff', fontSize:16, fontWeight:'600' },
   ovBack: { paddingVertical:8 },
   ovBackT: { color:'#888', fontSize:14 },
-
-  hOverlay: { flex:1, backgroundColor:'rgba(0,0,0,0.5)', justifyContent:'center', alignItems:'center' },
-  hCard: { backgroundColor:'#fff', borderRadius:20, padding:24, marginHorizontal:24, maxHeight:height*0.7 },
-  hTitle: { fontSize:20, fontWeight:'bold', color:'#333', textAlign:'center', marginBottom:12 },
-  hText: { fontSize:15, color:'#555', lineHeight:24 },
-  hClose: { marginTop:16, backgroundColor:'#42a5f5', borderRadius:20, paddingVertical:12, alignItems:'center' },
-  hCloseT: { color:'#fff', fontSize:16, fontWeight:'600' },
 });

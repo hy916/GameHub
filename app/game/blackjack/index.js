@@ -6,8 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -16,6 +14,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useOnline } from "../../../contexts/OnlineContext";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
@@ -139,7 +139,6 @@ export default function Blackjack() {
   const [gameState, setGameState] = useState("betting"); // betting | playing | dealerTurn | over
   const [message, setMessage] = useState("请下注");
   const [showOverlay, setShowOverlay] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [onlineState, setOnlineState] = useState(() => createOnlineState());
   const MIN_BTN = width >= 768 ? 64 : 48;
 
@@ -656,14 +655,8 @@ export default function Blackjack() {
 
   if (gameMode === MODE.SELECT) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
-            <Text style={styles.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>21点</Text>
-          <View style={{ width: 64 }} />
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="21点" onBack={handleBack} />
         <View style={styles.modeWrap}>
           <Text style={styles.modeTitle}>选择模式</Text>
           <TouchableOpacity
@@ -703,16 +696,10 @@ export default function Blackjack() {
 
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={cancelMatch}>
-            <Text style={styles.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={styles.title}>21点</Text>
-          <View style={{ width: 64 }} />
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="21点" onBack={cancelMatch} />
         <View style={styles.waitingContainer}>
-          <ActivityIndicator size="large" color="#42a5f5" />
+          <ActivityIndicator size="large" color="#39e7ff" />
           <Text style={styles.waitingText}>正在匹配牌友...</Text>
           <TouchableOpacity style={styles.cancelBtn} onPress={cancelMatch}>
             <Text style={styles.cancelBtnText}>取消匹配</Text>
@@ -723,32 +710,25 @@ export default function Blackjack() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>21点{isOnline ? " · 联机" : ""}</Text>
-        <TouchableOpacity
-          style={styles.helpBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowHelp(true);
-          }}
-        >
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.restartBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            if (isOnline) sendOnlineAction("new_round");
-            else resetLocal();
-          }}
-        >
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title={`21点${isOnline ? " · 联机" : ""}`}
+        onBack={handleBack}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity
+              style={styles.restartBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (isOnline) sendOnlineAction("new_round");
+                else resetLocal();
+              }}
+            >
+              <Text style={styles.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={styles.chipRow}>
         <Text style={styles.chipText}>💰 {display.chips}</Text>
@@ -1023,77 +1003,40 @@ export default function Blackjack() {
         />
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                选择筹码下注后发牌。目标是让手牌点数接近21点，超过则爆牌。A=1或11，JQK=10。可选择要牌或停牌，庄家不到17点必须继续要牌。
-                {"\n\n"}
-                联机对战：两名玩家各自下注、轮流操作，共用同一位庄家。双方都停牌或爆牌后统一结算。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={[styles.helpCloseBtn, { minHeight: MIN_BTN }]}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  container: sharedStyles.container,
+  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   chipRow: { alignItems: "center", paddingVertical: 6 },
   chipText: { fontSize: 22, fontWeight: "700", color: "#e53935" },
-  onlineRole: { marginTop: 2, color: "#555", fontSize: 13, fontWeight: "600" },
+  onlineRole: { marginTop: 2, color: "#d7def6", fontSize: 13, fontWeight: "600" },
   betRow: { flexDirection: "row", gap: 8, marginTop: 8 },
   betBtn: {
     width: 44,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#e8dcc8",
+    backgroundColor: "rgba(255,255,255,0.1)",
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.3)",
   },
-  betBtnActive: { backgroundColor: "#42a5f5" },
-  betBtnText: { fontSize: 14, fontWeight: "700", color: "#555" },
-  betBtnTextActive: { color: "#fff" },
+  betBtnActive: { backgroundColor: "#39e7ff" },
+  betBtnText: { fontSize: 14, fontWeight: "700", color: "#d7def6" },
+  betBtnTextActive: { color: "#050611" },
   gameArea: {
     marginHorizontal: 16,
-    backgroundColor: "#2e7d32",
+    backgroundColor: "rgba(13, 18, 43, 0.94)",
     borderRadius: 20,
     paddingVertical: 12,
     paddingHorizontal: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: "rgba(74, 91, 152, 0.5)",
   },
   handSection: {
     alignItems: "center",
@@ -1130,8 +1073,8 @@ const styles = StyleSheet.create({
     borderColor: "#ddd",
   },
   cardSmall: { width: 34, height: 48 },
-  cardEmpty: { backgroundColor: "#f0f0f0", borderStyle: "dashed" },
-  cardEmptyText: { fontSize: 14, color: "#ccc" },
+  cardEmpty: { backgroundColor: "rgba(255,255,255,0.05)", borderStyle: "dashed" },
+  cardEmptyText: { fontSize: 14, color: "rgba(255,255,255,0.2)" },
   cardText: { fontSize: 16, fontWeight: "700" },
   divider: {
     height: 1,
@@ -1209,93 +1152,35 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: "#888", fontSize: 14 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   modeWrap: { padding: 24, gap: 16 },
   modeTitle: {
     fontSize: 26,
     fontWeight: "800",
-    color: "#333",
+    color: "#fff",
     marginBottom: 4,
     textAlign: "center",
   },
-  modeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    borderRadius: 16,
-    padding: 18,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  modeEmoji: { fontSize: 34 },
-  modeName: { fontSize: 18, fontWeight: "800", color: "#333" },
-  modeDesc: { fontSize: 14, color: "#666", marginTop: 4 },
+  modeCard: sharedStyles.modeCard,
+  modeEmoji: sharedStyles.modeEmoji,
+  modeName: sharedStyles.modeName,
+  modeDesc: sharedStyles.modeDesc,
   lanGuide: {
     marginTop: 8,
     padding: 16,
     borderRadius: 14,
-    backgroundColor: "#fff6df",
+    backgroundColor: "rgba(13, 18, 43, 0.94)",
+    borderWidth: 1,
+    borderColor: "rgba(74, 91, 152, 0.4)",
   },
   lanGuideTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#8d5b14",
+    color: "#39e7ff",
     marginBottom: 6,
   },
-  lanGuideText: { fontSize: 13, color: "#6c5129", lineHeight: 21 },
-  waitingContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 14,
-  },
-  waitingText: { fontSize: 17, fontWeight: "700", color: "#333" },
-  cancelBtn: {
-    marginTop: 8,
-    backgroundColor: "#42a5f5",
-    paddingVertical: 12,
-    paddingHorizontal: 26,
-    borderRadius: 22,
-  },
-  cancelBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  lanGuideText: { fontSize: 13, color: "#d7def6", lineHeight: 21 },
+  waitingContainer: sharedStyles.waitingContainer,
+  waitingText: sharedStyles.waitingText,
+  cancelBtn: sharedStyles.cancelBtn,
+  cancelBtnText: sharedStyles.cancelBtnText,
 });

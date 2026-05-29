@@ -5,8 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
   Image,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -16,6 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPopstarMaxLevel, savePopstarMaxLevel } from '@/utils/storage';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width: SW, height: SH } = Dimensions.get('window');
 const GAP = 2;
@@ -192,7 +192,6 @@ export default function PopStarGame() {
   const [refreshN, setRefreshN] = useState(2);
   const [rainbowN, setRainbowN] = useState(1);
   const [tool, setTool] = useState(null);
-  const [showHelp, setShowHelp] = useState(false);
   const [bonus, setBonus] = useState(0);
   const [finalRemaining, setFinalRemaining] = useState(0);
 
@@ -477,25 +476,20 @@ export default function PopStarGame() {
   const progress = Math.min(score / level.target, 1);
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
       {/* 顶部栏 */}
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <View style={st.topMid}>
-          <Text style={st.title}>消灭星星</Text>
-          <Text style={st.lvText}>{level.label} · {level.desc}</Text>
-        </View>
-        <View style={st.topAct}>
-          <TouchableOpacity style={st.helpBtn} onPress={() => setShowHelp(true)}>
-            <Text style={st.helpBtnT}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={st.rstBtn} onPress={restart}>
-            <Text style={st.rstBtnT}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <GameHeader
+        title="消灭星星"
+        onBack={() => router.back()}
+        rightContent={
+          <View style={st.topAct}>
+            <TouchableOpacity style={st.rstBtn} onPress={restart}>
+              <Text style={st.rstBtnT}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
+      <Text style={st.lvText}>{level.label} · {level.desc}</Text>
 
       {/* 目标分数进度条 */}
       <View style={st.progressWrap}>
@@ -635,72 +629,17 @@ export default function PopStarGame() {
         />
       )}
 
-      {/* 帮助弹窗 */}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.hOverlay}>
-          <View style={st.hCard}>
-            <ScrollView style={{ maxHeight: SH * 0.6 }}>
-              <Text style={st.hTitle}>消灭星星 · 玩法介绍</Text>
-              <Text style={st.hText}>
-                {'【基本规则】\n'}
-                棋盘从 8×10 到 12×10，越往后行数越多，布满 4~6 种颜色星星。{'\n'}
-                点击 2 个及以上横竖相邻、同色相连的星星即可消除。{'\n'}
-                消除后上方星星下落补空；整列空了，左右列自动靠拢。{'\n'}
-                每关有目标分数，达到即通关；无可消除时结算。{'\n\n'}
-                {'【计分规则】\n'}
-                单次得分 = 消除数量² × 5{'\n'}
-                例：消 2 个=20 分；消 5 个=125 分；消 10 个=500 分{'\n\n'}
-                {'终局奖励（无可消除后）：\n'}
-                剩 {'>'}10 个：奖励 0{'\n'}
-                剩 ≤10 个：奖励 = 2000 − 剩余数×5{'\n'}
-                剩 0 个：奖励 2000 分（满分奖励）{'\n\n'}
-                {'【高分技巧】\n'}
-                1. 优先消大色块：分是平方增长{'\n'}
-                2. 从下往上消：底部先消，上层下落更易连成大片{'\n'}
-                3. 控残星、冲奖励：后期少消小孤块，力争剩≤10个拿满奖励{'\n\n'}
-                {'【道具】\n'}
-                🔨 锤子：消除单个任意星星{'\n'}
-                🔀 刷新：重排全场星星{'\n'}
-                🌈 彩虹星：将场上某颜色全部替换为另一颜色{'\n\n'}
-                {'共 5 关，通关后可解锁下一关。关卡越往后棋盘越大。'}
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={st.hClose} onPress={() => setShowHelp(false)}>
-              <Text style={st.hCloseT}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 // ---- 样式 ----
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1a1a2e' },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  backText: { fontSize: 16, color: '#4D96FF', fontWeight: '600' },
-  topMid: { alignItems: 'center' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#FFD93D' },
-  lvText: { fontSize: 12, color: '#aaa', marginTop: 2 },
+  container: sharedStyles.container,
+  lvText: { fontSize: 12, color: '#d7def6', marginTop: 2, textAlign: 'center' },
   topAct: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rstBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#4D96FF',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  rstBtnT: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
-  helpBtn: {
-    width: 28, height: 28, borderRadius: 14,
-    backgroundColor: '#333', justifyContent: 'center', alignItems: 'center',
-  },
-  helpBtnT: { fontSize: 16, fontWeight: '800', color: '#aaa' },
+  rstBtn: sharedStyles.refreshBtn,
+  rstBtnT: sharedStyles.refreshBtnText,
 
   progressWrap: {
     flexDirection: 'row',
@@ -736,7 +675,7 @@ const st = StyleSheet.create({
   },
   hintText: {
     fontSize: 13,
-    color: '#888',
+    color: '#d7def6',
     textAlign: 'center',
   },
 
@@ -816,36 +755,4 @@ const st = StyleSheet.create({
   lvBtnLocked: { backgroundColor: '#333' },
   lvBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   lvIndicator: { fontSize: 14, color: '#aaa', fontWeight: '600' },
-
-  hOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hCard: {
-    backgroundColor: '#1a1a2e',
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: SH * 0.7,
-    borderWidth: 1,
-    borderColor: '#333',
-  },
-  hTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FFD93D',
-    textAlign: 'center',
-    marginBottom: 14,
-  },
-  hText: { fontSize: 14, color: '#ccc', lineHeight: 22 },
-  hClose: {
-    marginTop: 16,
-    backgroundColor: '#4D96FF',
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  hCloseT: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

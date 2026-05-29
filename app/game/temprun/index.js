@@ -13,10 +13,15 @@
  * 真正的 Three.js 游戏逻辑已经拆到 game/createTempleRunGame.js。
  */
 import { GLView } from "expo-gl";
-import React, { useEffect, useRef, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { PanResponder, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
 import { createTempleRunGame } from "./createTempleRunGame";
 
 export default function App() {
@@ -97,35 +102,49 @@ export default function App() {
     });
   };
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   return (
-    <View style={styles.container} {...panResponder.panHandlers}>
-      <GLView style={styles.game} onContextCreate={onContextCreate} />
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="神庙逃亡" onBack={handleBack} />
+      <View style={styles.gameWrap} {...panResponder.panHandlers}>
+        <GLView style={styles.game} onContextCreate={onContextCreate} />
 
-      {/* HUD 不需要响应点击，所以 pointerEvents 设置为 none。 */}
-      <View style={styles.hud} pointerEvents="none">
-        <Text style={styles.score}>Score: {score}</Text>
-        <Text style={styles.tip}>左滑右滑换道 / 上滑跳跃 / 下滑滑铲</Text>
+        {/* HUD 不需要响应点击，所以 pointerEvents 设置为 none。 */}
+        <View style={styles.hud} pointerEvents="none">
+          <Text style={styles.score}>Score: {score}</Text>
+          <Text style={styles.tip}>左滑右滑换道 / 上滑跳跃 / 下滑滑铲</Text>
+        </View>
+
+        {gameOver && (
+          <GameResultOverlay
+            result="lose"
+            title="Game Over"
+            stats={[{ label: "Score", value: score }]}
+            primaryLabel="重新开始"
+            onPrimaryPress={resetGame}
+            secondaryLabel="返回首页"
+            onSecondaryPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+          />
+        )}
       </View>
-
-      {gameOver && (
-        <GameResultOverlay
-          result="lose"
-          title="Game Over"
-          stats={[{ label: "Score", value: score }]}
-          primaryLabel="重新开始"
-          onPrimaryPress={resetGame}
-        />
-      )}
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000" },
+  container: sharedStyles.container,
+  gameWrap: { flex: 1 },
   game: { flex: 1 },
   hud: {
     position: "absolute",
-    top: 60,
+    top: 10,
     left: 20,
   },
   score: {

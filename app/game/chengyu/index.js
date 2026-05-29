@@ -12,12 +12,14 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { IDIOMS } from '../../../constants/chengyu/idioms';
 import { IDIOM_STORIES } from '../../../constants/chengyu/idiomStories';
 import { AnimatedCard, AnimatedSlotCard, FloatingScore } from '../../../components/chengyu/AnimatedCard';
 import { LottieBurst } from '../../../components/chengyu/LottieBurst';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 import { haptic, playSound, preloadGameSounds, startBgm, stopBgm, unloadGameSounds } from '../../../utils/chengyu/feedback';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
@@ -96,14 +98,16 @@ function getUnlockedByStars(usedIdioms, stars) {
 }
 
 export default function App() {
-  const { difficulty: launchDifficulty } = useLocalSearchParams();
+  const { difficulty: launchDifficulty, mode: launchMode } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(launchDifficulty)
     ? launchDifficulty[0]
     : launchDifficulty;
   const requestedLevel = Number.isInteger(Number(requestedDifficulty))
     ? Math.max(0, Math.min(3, Number(requestedDifficulty)))
     : null;
-  const [page, setPage] = useState('home');
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialPage = requestedMode === 'story' ? 'story' : 'home';
+  const [page, setPage] = useState(initialPage);
   const [save, setSave] = useState(defaultSave);
   const [game, setGame] = useState(null);
   const [modal, setModal] = useState(null);
@@ -150,10 +154,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (launchHandledRef.current || requestedLevel === null) return;
-    launchHandledRef.current = true;
-    startGame(requestedLevel, false);
-  }, [requestedLevel, startGame]);
+    if (launchHandledRef.current) return;
+    if (requestedMode === 'daily') {
+      launchHandledRef.current = true;
+      startGame(0, true);
+    } else if (requestedMode === 'story') {
+      launchHandledRef.current = true;
+    } else if (requestedLevel !== null) {
+      launchHandledRef.current = true;
+      startGame(requestedLevel, false);
+    }
+  }, [requestedLevel, requestedMode, startGame]);
 
   const showToast = useCallback((chengyu, def) => {
     setToast({ chengyu, def });
@@ -236,20 +247,23 @@ export default function App() {
   }, [game]);
 
   if (page === 'story') {
-    return <StoryCollection save={save} filterDiff={filterDiff} setFilterDiff={setFilterDiff} setPage={setPage} setStoryWord={setStoryWord} storyWord={storyWord} />;
+    return <StoryCollection save={save} filterDiff={filterDiff} setFilterDiff={setFilterDiff} setPage={setPage} fromDetail={requestedMode !== null} setStoryWord={setStoryWord} storyWord={storyWord} />;
   }
 
   return (
     <SafeAreaView style={styles.safe}>
       {page === 'home' ? (
-        <Home save={save} startGame={startGame} setPage={setPage} />
+        <>
+          <GameHeader title="成语消消乐" onBack={() => router.back()} />
+          <Home save={save} startGame={startGame} setPage={setPage} />
+        </>
       ) : (
         <GameScreen game={game} pressCard={pressCard} useHint={useHint} setPage={setPage} setModal={setModal} />
       )}
       {!!toast && <View style={styles.toast}><Text style={styles.toastTitle}>{toast.chengyu}</Text><Text style={styles.toastText}>{toast.def}</Text></View>}
       {scorePopups.map(p => <FloatingScore key={p.id} {...p} onDone={(id) => setScorePopups(prev => prev.filter(i => i.id !== id))} />)}
       <LottieBurst key={burst?.id} type={burst?.type} visible={!!burst} onFinish={() => setBurst(null)} />
-      <GameModal modal={modal} game={game} onClose={() => setModal(null)} replay={() => startGame(game?.level || 0, !!game?.isDaily)} home={() => { setModal(null); setPage('home'); }} next={() => startGame(Math.min((game?.level || 0) + 1, 3), false)} setStoryWord={setStoryWord} />
+      <GameModal modal={modal} game={game} onClose={() => setModal(null)} replay={() => startGame(game?.level || 0, !!game?.isDaily)} home={() => { setModal(null); router.back(); }} next={() => startGame(Math.min((game?.level || 0) + 1, 3), false)} setStoryWord={setStoryWord} />
     </SafeAreaView>
   );
 }
@@ -280,11 +294,17 @@ function GameScreen({ game, pressCard, useHint, setPage, setModal }) {
   if (!game) return null;
   const progress = `${game.clearedPairs} / ${game.totalPairs}`;
   return <View style={styles.game}>
-    <View style={styles.header}>
-      <Pressable style={styles.headerBtn} onPress={() => Alert.alert('确认离开？', '当前进度将不会保存', [{ text: '继续游戏' }, { text: '返回主页', onPress: () => setPage('home') }])}><Text style={styles.headerIcon}>‹</Text></Pressable>
-      <View><Text style={styles.headerTitle}>{game.isDaily ? '每日挑战' : game.cfg.name}</Text><Text style={styles.headerScore}>得分 {game.score} · {progress}</Text></View>
-      <Pressable style={styles.headerBtn} onPress={useHint}><Text style={styles.headerIcon}>💡</Text><Text style={styles.badge}>{game.hints}</Text></Pressable>
-    </View>
+    <GameHeader
+      title={game.isDaily ? '每日挑战' : game.cfg.name}
+      onBack={() => Alert.alert('确认离开？', '当前进度将不会保存', [{ text: '继续游戏' }, { text: '返回', onPress: () => router.back() }])}
+      rightContent={
+        <Pressable style={styles.headerBtn} onPress={useHint}>
+          <Text style={styles.headerIcon}>💡</Text>
+          <Text style={styles.badge}>{game.hints}</Text>
+        </Pressable>
+      }
+    />
+    <Text style={styles.headerScore}>得分 {game.score} · {progress}</Text>
     <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${(game.clearedPairs / game.totalPairs) * 100}%` }]} /></View>
     <View style={styles.cardArea}>
       {game.cards.map(card => !card.removed && (
@@ -321,7 +341,7 @@ function GameModal({ modal, game, onClose, replay, home, next, setStoryWord }) {
           ? { label: '下一关', onPress: next }
           : !win && { label: '继续看', onPress: onClose },
         { label: '重玩', onPress: replay, variant: 'secondary' },
-        { label: '主页', onPress: home, variant: 'ghost' },
+        { label: '返回', onPress: home, variant: 'ghost' },
       ].filter(Boolean)}
     >
       <LottieBurst type={win ? 'success' : 'combo'} visible={win} size={180} />
@@ -338,14 +358,14 @@ function GameModal({ modal, game, onClose, replay, home, next, setStoryWord }) {
   );
 }
 
-function StoryCollection({ save, filterDiff, setFilterDiff, setPage, setStoryWord, storyWord }) {
+function StoryCollection({ save, filterDiff, setFilterDiff, setPage, fromDetail, setStoryWord, storyWord }) {
   const diffOf = i => (i < 150 ? 1 : i < 250 ? 2 : i < 330 ? 3 : 4);
   const list = useMemo(() => IDIOMS.map((item, idx) => ({ ...item, diff: diffOf(idx) }))
     .filter(i => filterDiff === 'all' || i.diff === filterDiff)
     .sort((a, b) => (save.unlockedStories.includes(a.w) ? 0 : 1) - (save.unlockedStories.includes(b.w) ? 0 : 1)), [filterDiff, save.unlockedStories]);
   const detail = storyWord ? IDIOM_STORIES[storyWord] : null;
   return <SafeAreaView style={styles.safe}>
-    <View style={styles.storyHeader}><Pressable onPress={() => setPage('home')}><Text style={styles.headerIcon}>‹</Text></Pressable><Text style={styles.headerTitle}>典故图鉴</Text><Text style={styles.headerScore}>{save.unlockedStories.length}/{IDIOMS.length}</Text></View>
+    <View style={styles.storyHeader}><Pressable onPress={() => fromDetail ? router.back() : setPage('home')}><Text style={styles.headerIcon}>‹</Text></Pressable><Text style={styles.headerTitle}>典故图鉴</Text><Text style={styles.headerScore}>{save.unlockedStories.length}/{IDIOMS.length}</Text></View>
     <View style={styles.filterBar}>{['all', 1, 2, 3, 4].map(f => <Pressable key={String(f)} onPress={() => setFilterDiff(f)} style={[styles.filterBtn, filterDiff === f && styles.filterActive]}><Text style={styles.filterText}>{f === 'all' ? '全部' : ['简单', '中等', '困难', '地狱'][f - 1]}</Text></Pressable>)}</View>
     <FlatList data={list} numColumns={3} contentContainerStyle={styles.storyGrid} keyExtractor={i => i.w} renderItem={({ item }) => {
       const unlocked = save.unlockedStories.includes(item.w);
@@ -357,12 +377,12 @@ function StoryCollection({ save, filterDiff, setFilterDiff, setPage, setStoryWor
 
 const colors = { bg1: '#1a1a2e', bg2: '#16213e', gold: '#D4A853', gold2: '#FFD700', text: '#F5E6D0', red: '#C94043', green: '#2D5F2D' };
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg1 },
-  home: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: colors.bg1 },
+  safe: sharedStyles.container,
+  home: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#050611' },
   title: { fontSize: 48, fontWeight: '900', color: colors.gold2, letterSpacing: 6 }, subtitle: { color: 'rgba(245,230,208,0.6)', letterSpacing: 4, marginTop: 8, marginBottom: 34 }, divider: { height: 1, width: 200, backgroundColor: colors.gold, opacity: 0.6, marginBottom: 28 },
   levelGrid: { width: 320, flexDirection: 'row', flexWrap: 'wrap', gap: 14 }, levelBtn: { width: 153, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(212,168,83,0.35)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }, locked: { opacity: 0.35 }, levelTag: { position: 'absolute', right: 8, top: 7, color: '#ff9999', fontSize: 10 }, easyTag: { color: '#90ee90' }, levelNum: { color: colors.gold, fontSize: 28, fontWeight: '900' }, levelName: { color: colors.text, fontSize: 13, marginTop: 4 }, levelStars: { fontSize: 18, marginTop: 6, color: colors.gold2 },
   dailyBtn: { width: 320, marginTop: 18, borderRadius: 14, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(201,64,67,0.18)', borderWidth: 1, borderColor: 'rgba(201,64,67,0.5)' }, dailyIcon: { fontSize: 28 }, dailyTitle: { color: colors.gold, fontSize: 16, fontWeight: '700' }, dailySub: { color: 'rgba(245,230,208,0.55)', fontSize: 12 }, storyBtn: { width: 320, marginTop: 12, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,168,83,0.25)', alignItems: 'center' }, storyBtnText: { color: colors.text }, best: { marginTop: 16, color: 'rgba(245,230,208,0.45)' },
-  game: { flex: 1 }, header: { height: 58, paddingHorizontal: 14, backgroundColor: 'rgba(0,0,0,0.3)', borderBottomWidth: 1, borderBottomColor: 'rgba(212,168,83,0.2)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, headerBtn: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }, headerIcon: { color: colors.text, fontSize: 28 }, headerTitle: { color: colors.gold, fontWeight: '700', fontSize: 16, textAlign: 'center' }, headerScore: { color: 'rgba(245,230,208,0.6)', fontSize: 12, textAlign: 'center', marginTop: 2 }, badge: { position: 'absolute', right: -3, top: -4, color: 'white', backgroundColor: colors.red, width: 16, height: 16, borderRadius: 8, textAlign: 'center', fontSize: 10 },
+  game: { flex: 1 }, headerBtn: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }, headerIcon: { color: '#F5E6D0', fontSize: 28 }, headerScore: { color: 'rgba(245,230,208,0.6)', fontSize: 12, textAlign: 'center', paddingVertical: 4 }, badge: { position: 'absolute', right: -3, top: -4, color: 'white', backgroundColor: '#C94043', width: 16, height: 16, borderRadius: 8, textAlign: 'center', fontSize: 10 },
   progressTrack: { height: 4, backgroundColor: 'rgba(255,255,255,0.1)' }, progressFill: { height: 4, backgroundColor: colors.gold2 }, cardArea: { flex: 1, overflow: 'hidden' }, card: { position: 'absolute', width: CARD_W, height: CARD_H, borderRadius: 10 }, hintCard: { shadowColor: colors.gold2, shadowOpacity: 1, shadowRadius: 12, elevation: 10 }, cardInner: { flex: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0d9b8', borderWidth: 2, borderColor: 'rgba(212,168,83,0.65)' }, frontBorder: { borderLeftWidth: 5, borderLeftColor: 'rgba(201,64,67,0.7)' }, backBorder: { borderRightWidth: 5, borderRightColor: 'rgba(45,95,45,0.7)' }, cardText: { color: '#3d1f00', fontSize: SCREEN_W < 380 ? 17 : 20, fontWeight: '900' }, cardDot: { position: 'absolute', bottom: 7, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.gold },
   slotArea: { padding: 12, backgroundColor: 'rgba(0,0,0,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(212,168,83,0.2)' }, slotLabel: { textAlign: 'center', color: 'rgba(245,230,208,0.45)', fontSize: 11, marginBottom: 8 }, slots: { flexDirection: 'row', gap: 8, justifyContent: 'center' }, slot: { width: CARD_W, height: CARD_H, borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(212,168,83,0.25)', alignItems: 'center', justifyContent: 'center' }, slotFull: { borderStyle: 'solid', borderColor: 'rgba(212,168,83,0.55)' }, slotCard: { color: '#3d1f00', backgroundColor: '#f0d9b8', overflow: 'hidden', width: '100%', height: '100%', borderRadius: 8, textAlign: 'center', textAlignVertical: 'center', fontSize: 18, fontWeight: '900' }, frontText: { borderLeftWidth: 4, borderLeftColor: colors.red }, backText: { borderRightWidth: 4, borderRightColor: colors.green },
   toast: { position: 'absolute', top: 78, left: 40, right: 40, padding: 12, borderRadius: 12, backgroundColor: 'rgba(26,26,46,0.96)', borderWidth: 1, borderColor: 'rgba(212,168,83,0.55)', alignItems: 'center' }, toastTitle: { color: colors.gold2, fontWeight: '900', fontSize: 16 }, toastText: { color: 'rgba(245,230,208,0.72)', fontSize: 12, textAlign: 'center', marginTop: 4 },

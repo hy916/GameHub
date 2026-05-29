@@ -3,8 +3,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,6 +11,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -165,7 +165,6 @@ export default function Game() {
   const [won, setWon] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [hintsLeft, setHintsLeft] = useState(0);
-  const [showHelp, setShowHelp] = useState(false);
 
   const timerRef = useRef(null);
   const launchHandledRef = useRef(false);
@@ -297,14 +296,8 @@ export default function Game() {
 
   if (!difficulty) {
     return (
-      <SafeAreaView style={st.container} edges={["top"]}>
-        <View style={st.topBar}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={st.backText}>← 返回</Text>
-          </TouchableOpacity>
-          <Text style={st.title}>迷宫闯关</Text>
-          <View style={{ width: 36 }} />
-        </View>
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader title="迷宫闯关" onBack={() => router.back()} />
         <View style={st.diffContainer}>
           <Text style={st.diffTitle}>选择难度</Text>
           {Object.entries(DIFFICULTY).map(([key, val]) => (
@@ -329,47 +322,37 @@ export default function Game() {
   // ── Game View ──────────────────────────────────────────────
 
   return (
-    <SafeAreaView style={st.container} edges={["top"]}>
-      {/* Top bar */}
-      <View style={st.topBar}>
-        <TouchableOpacity onPress={goBack}>
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={st.title}>迷宫 · {DIFFICULTY[difficulty].label}</Text>
-        <View style={st.topActions}>
-          <TouchableOpacity
-            style={[st.hintBtn, (hintsLeft <= 0 || showHint) && st.hintBtnOff]}
-            onPress={handleHint}
-          >
-            <Text style={st.hintText}>💡{hintsLeft}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={st.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={st.helpBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={st.restartBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              initGame(difficulty);
-            }}
-          >
-            <Text style={st.restartText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title={`迷宫 · ${DIFFICULTY[difficulty].label}`}
+        onBack={goBack}
+        rightContent={
+          <View style={st.topActions}>
+            <TouchableOpacity
+              style={[st.hintBtn, (hintsLeft <= 0 || showHint) && st.hintBtnOff]}
+              onPress={handleHint}
+            >
+              <Text style={st.hintBtnText}>💡{hintsLeft}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={st.restartBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                initGame(difficulty);
+              }}
+            >
+              <Text style={st.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       {/* Info bar */}
       <View style={st.infoRow}>
         <Text style={st.infoText}>⏱ {formatTime(time)}</Text>
         <Text style={st.infoText}>👣 {steps}步</Text>
         {showHint && (
-          <Text style={[st.infoText, { color: "#e65100" }]}>💡 提示中</Text>
+          <Text style={[st.infoText, { color: "#facc15" }]}>💡 提示中</Text>
         )}
       </View>
 
@@ -559,38 +542,6 @@ export default function Game() {
         onSecondaryPress={goBack}
       />
 
-      {/* Help modal */}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.helpOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.helpTitle}>玩法介绍</Text>
-              <Text style={st.helpText}>
-                迷宫采用
-                DFS（深度优先搜索）算法随机生成，每次迷宫唯一且必定可解。
-                {"\n\n"}
-                操控方式：滑动屏幕或点击方向键控制红点移动，黑线为墙壁不可穿越。
-                {"\n\n"}
-                从左上角起点出发，到达右下角终点即为胜利。
-                {"\n\n"}
-                💡 提示功能使用 A*
-                寻路算法计算最短路径，高亮路线持续到下一步移动。
-                {"\n\n"}
-                难度选择：
-                {"\n"} · 简单： 9×9 迷宫， 5次提示
-                {"\n"} · 中等：15×15 迷宫， 3次提示
-                {"\n"} · 困难：21×21 迷宫， 1次提示
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={st.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={st.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -598,53 +549,27 @@ export default function Game() {
 // ─── Styles ───────────────────────────────────────────────────────
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
+  container: sharedStyles.container,
 
-  // Top bar
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
   topActions: {
     flexDirection: "row",
     gap: 6,
     alignItems: "center",
   },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
 
   // Hint & action buttons
   hintBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: "#fff3e0",
+    backgroundColor: "rgba(234, 179, 8, 0.15)",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#ffcc80",
+    borderColor: "rgba(234, 179, 8, 0.4)",
   },
   hintBtnOff: { opacity: 0.45 },
-  hintText: { fontSize: 14, fontWeight: "700", color: "#e65100" },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  hintBtnText: { fontSize: 14, fontWeight: "700", color: "#facc15" },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
 
   // Info bar
   infoRow: {
@@ -653,14 +578,14 @@ const st = StyleSheet.create({
     gap: 16,
     paddingVertical: 6,
   },
-  infoText: { fontSize: 15, fontWeight: "600", color: "#555" },
+  infoText: sharedStyles.infoText,
 
   // Board
   boardWrap: { alignItems: "center", marginTop: 4 },
   board: {
     position: "relative",
-    borderColor: "#4e342e",
-    backgroundColor: "#faf8f0",
+    borderColor: "#8b9abe",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
   },
 
   // Cells
@@ -671,13 +596,13 @@ const st = StyleSheet.create({
     overflow: "hidden",
   },
   hintCell: {
-    backgroundColor: "rgba(255, 183, 77, 0.35)",
+    backgroundColor: "rgba(250, 204, 21, 0.25)",
   },
   exitCell: {
-    backgroundColor: "#c8e6c9",
+    backgroundColor: "rgba(34, 197, 94, 0.18)",
   },
   playerCell: {
-    backgroundColor: "#e3f2fd",
+    backgroundColor: "rgba(57, 231, 255, 0.12)",
   },
 
   // Wall lines
@@ -685,13 +610,13 @@ const st = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    backgroundColor: "#4e342e",
+    backgroundColor: "#8b9abe",
   },
   wallV: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    backgroundColor: "#4e342e",
+    backgroundColor: "#8b9abe",
   },
 
   // Player & exit markers
@@ -714,14 +639,14 @@ const st = StyleSheet.create({
     marginBottom: 4,
   },
   dirBtn: {
-    backgroundColor: "#e8e0cc",
+    backgroundColor: COLORS.card,
     borderRadius: 8,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: COLORS.border,
   },
-  dirText: { color: "#333" },
+  dirText: { color: "#fff" },
 
   // Difficulty selection
   diffContainer: {
@@ -734,95 +659,25 @@ const st = StyleSheet.create({
   diffTitle: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#333",
+    color: "#fff",
     marginBottom: 24,
   },
   diffBtn: {
     width: "100%",
-    backgroundColor: "#fff",
+    backgroundColor: COLORS.cardAlt,
     borderRadius: 16,
     paddingVertical: 20,
     paddingHorizontal: 24,
     borderWidth: 2,
-    borderColor: "#ddd",
+    borderColor: COLORS.border,
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   diffLabel: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#333",
+    color: "#fff",
     marginBottom: 4,
   },
-  diffDesc: { fontSize: 14, color: "#888" },
+  diffDesc: { fontSize: 14, color: "#d7def6" },
 
-  // Win overlay
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-  },
-  overlaySubtitle: { fontSize: 16, color: "#666", marginBottom: 16 },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
-
-  // Help modal
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-    width: isTablet ? 500 : undefined,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

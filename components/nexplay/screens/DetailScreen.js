@@ -22,6 +22,7 @@ import {
   gameDescriptions,
   gameLibrary,
   getGameImage,
+  levelOptionConfig,
   neon,
   playOptionConfig,
 } from "../constants";
@@ -38,17 +39,22 @@ function DetailScreen({
   const currentGame = game ?? gameLibrary[0];
   const playConfig = playOptionConfig[currentGame.id];
   const difficultyConfig = difficultyOptionConfig[currentGame.id];
+  const levelConfig = levelOptionConfig[currentGame.id];
   const [selectedMode, setSelectedMode] = useState(
     playConfig?.options[0]?.[0] ?? "solo",
   );
   const [selectedDifficulty, setSelectedDifficulty] = useState(
     difficultyConfig?.options[0]?.[0] ?? "normal",
   );
+  const [selectedLevel, setSelectedLevel] = useState(
+    levelConfig?.options[0]?.[0] ?? 0,
+  );
 
   useEffect(() => {
     setSelectedMode(playConfig?.options[0]?.[0] ?? "solo");
     setSelectedDifficulty(difficultyConfig?.options[0]?.[0] ?? "normal");
-  }, [currentGame.id, difficultyConfig, playConfig]);
+    setSelectedLevel(levelConfig?.options[0]?.[0] ?? 0);
+  }, [currentGame.id, difficultyConfig, playConfig, levelConfig]);
 
   const visibleDifficulty =
     difficultyConfig &&
@@ -58,6 +64,7 @@ function DetailScreen({
     onPlayGame(currentGame, {
       mode: selectedMode,
       difficulty: visibleDifficulty ? selectedDifficulty : undefined,
+      ...(levelConfig ? { level: selectedLevel } : {}),
     });
   };
 
@@ -183,6 +190,36 @@ function DetailScreen({
                       {title}
                     </Text>
                     <Text style={styles.difficultySub}>{sub}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        )}
+        {levelConfig && (
+          <>
+            <Text style={styles.chooseTitle}>{levelConfig.title}</Text>
+            <View style={styles.levelGrid}>
+              {levelConfig.options.map(([key, title, sub]) => {
+                const selected = selectedLevel === key;
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    style={[
+                      styles.levelCard,
+                      selected && styles.optionSelected,
+                    ]}
+                    onPress={() => setSelectedLevel(key)}
+                  >
+                    <Text
+                      style={[
+                        styles.levelTitle,
+                        selected && styles.optionTitleSelected,
+                      ]}
+                    >
+                      {title}
+                    </Text>
+                    <Text style={styles.levelSub}>{sub}</Text>
                   </TouchableOpacity>
                 );
               })}

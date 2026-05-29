@@ -2,17 +2,16 @@ import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOnline } from '../../../contexts/OnlineContext';
+import GameHeader from '../../../components/game/GameHeader';
 import {
   GameOverlay,
-  HelpModal,
   ModeSelect,
   OnlineWaiting,
   OthelloBoard,
   StatusPanel,
-  TopBar,
 } from './components';
 import { BLACK, DRAW, MODE, WHITE } from './constants';
 import {
@@ -44,7 +43,6 @@ export default function OthelloGame() {
       : MODE.LOCAL;
   const [mode, setMode] = useState(initialMode);
   const [game, setGame] = useState(createNewGame);
-  const [showHelp, setShowHelp] = useState(false);
 
   const {
     status: onlineStatus,
@@ -284,45 +282,30 @@ export default function OthelloGame() {
 
   if (mode === MODE.SELECT) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <TopBar
-          onBack={goBack}
-          onHelp={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowHelp(true);
-          }}
-          onRestart={restart}
-        />
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="黑白棋" onBack={goBack} />
         <ModeSelect onSelect={selectMode} />
-        <HelpModal visible={showHelp} onClose={() => setShowHelp(false)} />
       </SafeAreaView>
     );
   }
 
   if (mode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <TopBar
-          onBack={cancelOnlineMode}
-          onHelp={() => setShowHelp(true)}
-          onRestart={restart}
-        />
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <GameHeader title="黑白棋" onBack={cancelOnlineMode} />
         <OnlineWaiting onCancel={cancelOnlineMode} />
-        <HelpModal visible={showHelp} onClose={() => setShowHelp(false)} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <TopBar
-        onBack={goBack}
-        onHelp={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowHelp(true);
-        }}
-        onRestart={handleRestart}
-      />
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="黑白棋" onBack={goBack} />
+      <View style={styles.actionRow}>
+        <TouchableOpacity style={styles.restartBtn} onPress={handleRestart}>
+          <Text style={styles.restartText}>↻</Text>
+        </TouchableOpacity>
+      </View>
 
       <StatusPanel
         winner={game.winner}
@@ -360,7 +343,6 @@ export default function OthelloGame() {
         onBack={goBack}
         restartLabel={restartLabel}
       />
-      <HelpModal visible={showHelp} onClose={() => setShowHelp(false)} />
     </SafeAreaView>
   );
 }

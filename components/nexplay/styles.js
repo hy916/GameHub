@@ -22,6 +22,15 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: "hidden",
   },
+  tabScreenHostHidden: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0,
+    overflow: "hidden",
+  },
   tabPane: {
     ...StyleSheet.absoluteFillObject,
   },
@@ -857,6 +866,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
     marginTop: 5,
+  },
+  levelGrid: {
+    gap: 8,
+  },
+  levelCard: {
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: "rgba(13, 19, 40, 0.96)",
+    borderWidth: 1,
+    borderColor: neon.stroke,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    justifyContent: "center",
+  },
+  levelTitle: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  levelSub: {
+    color: neon.muted,
+    fontSize: 11,
+    marginTop: 3,
   },
   centerScreen: {
     flex: 1,

@@ -6,9 +6,7 @@ import {
   Dimensions,
   Image,
   ImageBackground,
-  Modal,
   PanResponder,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -23,6 +21,8 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
@@ -281,7 +281,6 @@ export default function SpaceShooterGame() {
   const [gameStarted, setGameStarted] = useState(false);
   const [bestScore, setBestScore] = useState(0);
   const [powerTimers, setPowerTimers] = useState(ZERO_POWER_TIMERS);
-  const [showHelp, setShowHelp] = useState(false);
   const [spaceDrift, setSpaceDrift] = useState(0);
 
   const arenaRef = useRef(arena);
@@ -731,6 +730,11 @@ export default function SpaceShooterGame() {
     gameLoopRef.current = requestAnimationFrame(gameLoopFn);
   }, [gameLoopFn, overlayOpacity, stopTimers]);
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   const restartGame = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     startGame();
@@ -778,35 +782,15 @@ export default function SpaceShooterGame() {
   const spreadActive = powerTimers.spread > 0;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>太空射击</Text>
-        <View style={styles.topActions}>
-          <TouchableOpacity
-            style={styles.helpBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={styles.helpBtnText}>?</Text>
-          </TouchableOpacity>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="太空射击" onBack={handleBack} />
+
+      <View style={styles.infoRow}>
+        <View style={styles.infoActions}>
           <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
             <Text style={styles.restartText}>↻</Text>
           </TouchableOpacity>
         </View>
-      </View>
-
-      <View style={styles.infoRow}>
         <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>得分 {score}</Animated.Text>
         <Text style={styles.livesText}>生命 {lives}/3</Text>
         {spreadActive && (
@@ -934,87 +918,19 @@ export default function SpaceShooterGame() {
         </Animated.View>
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={styles.helpScroll}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>
-                拖拽飞船左右移动，自动发射子弹攻击敌机。击毁敌机可得分，红色敌机需要多次射击才能摧毁。收集S道具获得散弹攻击，收集盾牌道具获得临时护盾。被敌机撞到损失一条命，三条命耗尽游戏结束。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity style={styles.helpCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#07101f',
-  },
-  topBar: {
+  container: sharedStyles.container,
+  infoActions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginTop: 10,
-    minHeight: 40,
-  },
-  backBtn: {
-    minWidth: 58,
-    paddingVertical: 6,
-    paddingRight: 12,
-  },
-  backText: {
-    fontSize: 16,
-    color: '#75d7ff',
-    fontWeight: '700',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#f4fbff',
-  },
-  topActions: {
-    minWidth: 78,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
     gap: 8,
+    marginRight: 8,
   },
-  helpBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#1b3558',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#305b91',
-  },
-  helpBtnText: {
-    color: '#d8f3ff',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  restartBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#ff6f61',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  restartText: {
-    color: '#fff',
-    fontSize: 19,
-    fontWeight: '900',
-  },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   infoRow: {
     minHeight: 42,
     flexDirection: 'row',
@@ -1465,45 +1381,5 @@ const styles = StyleSheet.create({
     color: '#637083',
     fontSize: 14,
     fontWeight: '700',
-  },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.56)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  helpCard: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 22,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpScroll: {
-    maxHeight: height * 0.6,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#162033',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  helpText: {
-    fontSize: 15,
-    color: '#4d5a68',
-    lineHeight: 24,
-  },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: '#2f8fd3',
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  helpCloseText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '800',
   },
 });

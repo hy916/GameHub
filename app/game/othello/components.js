@@ -15,25 +15,6 @@ import {
 import { isValidMove } from './gameLogic';
 import { styles } from './styles';
 
-export function TopBar({ onBack, onHelp, onRestart }) {
-  return (
-    <View style={styles.topBar}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Text style={styles.backText}>← 返回</Text>
-      </TouchableOpacity>
-      <Text style={styles.title}>黑白棋</Text>
-      <View style={styles.topActions}>
-        <TouchableOpacity style={styles.helpBtn} onPress={onHelp}>
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={onRestart}>
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
 export function ModeSelect({ onSelect }) {
   return (
     <ScrollView style={styles.modeContainer} contentContainerStyle={styles.modeContent}>

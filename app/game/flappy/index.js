@@ -5,8 +5,6 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,6 +20,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -54,7 +54,6 @@ export default function FlappyGame() {
   const [bestScore, setBestScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
 
   const birdYRef = useRef(birdY);
   birdYRef.current = birdY;
@@ -249,6 +248,11 @@ export default function FlappyGame() {
     };
   }, [gameStarted, gameOver, endGame, scoreScale]);
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   const restartGame = useCallback(() => {
     if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
     if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
@@ -285,39 +289,8 @@ export default function FlappyGame() {
   }));
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
-          {score}
-        </Animated.Text>
-        <TouchableOpacity
-          style={s.helpBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowHelp(true);
-          }}
-        >
-          <Text style={s.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.restartBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            restartGame();
-          }}
-        >
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="Flappy Bird" onBack={handleBack} />
 
       <TouchableOpacity
         style={styles.gameArea}
@@ -420,7 +393,19 @@ export default function FlappyGame() {
             <Text style={styles.startHintText}>点击屏幕开始</Text>
           </View>
         )}
+        <Animated.Text style={[styles.scoreHud, scoreAnimStyle]} pointerEvents="none">
+          {score}
+        </Animated.Text>
+        <View style={styles.bestScoreHud} pointerEvents="none">
+          {bestScore > 0 && <Text style={styles.bestHudText}>最高 {bestScore}</Text>}
+        </View>
       </TouchableOpacity>
+
+      <View style={styles.gameActions}>
+        <TouchableOpacity style={styles.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+          <Text style={styles.gameActionText}>↻ 重新开始</Text>
+        </TouchableOpacity>
+      </View>
 
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
@@ -444,91 +429,58 @@ export default function FlappyGame() {
           />
         </Animated.View>
       )}
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>
-                点击屏幕让小鸟飞起，避开上下管道。每安全穿过一根管道得一分。碰到管道、天花板或地面游戏结束。保持节奏，挑战你的最高分！
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={s.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
-const s = StyleSheet.create({
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-});
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  scoreText: { fontSize: 28, fontWeight: "bold", color: "#ff4578" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  container: sharedStyles.container,
   gameArea: { flex: 1, overflow: "hidden" },
+  scoreHud: {
+    position: "absolute",
+    top: 20,
+    alignSelf: "center",
+    fontSize: 36,
+    fontWeight: "bold",
+    color: "#fff",
+    zIndex: 20,
+    textShadowColor: "rgba(0,0,0,0.6)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  bestScoreHud: {
+    position: "absolute",
+    top: 62,
+    alignSelf: "center",
+    zIndex: 20,
+  },
+  bestHudText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#d7def6",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  gameActions: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    paddingBottom: 12,
+  },
+  gameActionBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
+  },
+  gameActionText: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    fontWeight: "600",
+  },
   // Sky
   sky: {
     ...StyleSheet.absoluteFill,
@@ -684,52 +636,4 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   startHintText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 100,
-  },
-  overlayCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-  },
-  overlayScore: {
-    fontSize: 18,
-    color: "#ff4578",
-    fontWeight: "600",
-    marginBottom: 8,
-  },
-  bestScoreText: {
-    fontSize: 14,
-    color: "#42a5f5",
-    fontWeight: "600",
-    marginBottom: 16,
-  },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
-  },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
 });

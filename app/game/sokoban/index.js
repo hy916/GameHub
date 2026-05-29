@@ -13,6 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from '../../../components/game/GameHeader';
+import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
@@ -370,7 +372,6 @@ export default function Game() {
   const [elapsed, setElapsed] = useState(0);
   const [won, setWon] = useState(false);
   const [deadlocked, setDeadlocked] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [showLevels, setShowLevels] = useState(false);
 
   const undoStack = useRef([]);
@@ -499,38 +500,27 @@ export default function Game() {
   }, []);
 
   return (
-    <SafeAreaView style={st.container} edges={['top']}>
-      <View style={st.header}>
-        <TouchableOpacity onPress={goBack} style={st.headerBtn}>
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={st.titleWrap}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowLevels(true);
-          }}
-        >
-          <Text style={st.title}>{level.name}</Text>
-          <Text style={st.titleArrow}>▾</Text>
-        </TouchableOpacity>
-
-        <View style={st.headerRight}>
-          <TouchableOpacity
-            style={st.headerSmallBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowHelp(true);
-            }}
-          >
-            <Text style={st.headerSmallBtnText}>?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={st.headerSmallBtn} onPress={resetLevel}>
-            <Text style={st.headerSmallBtnText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title={level.name}
+        onBack={goBack}
+        rightContent={
+          <View style={st.headerRight}>
+            <TouchableOpacity
+              style={st.headerSmallBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowLevels(true);
+              }}
+            >
+              <Text style={st.headerSmallBtnText}>☰</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={st.headerSmallBtn} onPress={resetLevel}>
+              <Text style={st.headerSmallBtnText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={st.statsRow}>
         <View style={st.stat}>
@@ -655,38 +645,6 @@ export default function Game() {
         </View>
       </Modal>
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.modalOverlay}>
-          <View style={st.modalCard}>
-            <ScrollView style={st.modalScroll} showsVerticalScrollIndicator={false}>
-              <Text style={st.helpTitle}>📦 推箱子玩法</Text>
-              <HelpSection
-                title="目标"
-                text={`把所有箱子推到目标点。当前关卡共有 ${level.boxCount} 个箱子，进度达到 ${level.boxCount}/${level.boxCount} 即可通关。`}
-              />
-              <HelpSection
-                title="移动规则"
-                text={'玩家只能上下左右移动一格。遇到墙壁不能移动，遇到箱子时，只有箱子后方是空地或目标点才可以推动。'}
-              />
-              <HelpSection
-                title="推箱规则"
-                text={'一次只能推动一个箱子，不能连环推，也不能把箱子推进墙壁或另一个箱子里。'}
-              />
-              <HelpSection
-                title="死局处理"
-                text={'箱子被推入非目标墙角时通常无法再归位。游戏会提示可能死局，你可以撤销一步或重置本关。'}
-              />
-              <HelpSection
-                title="图例"
-                text={'🧑 玩家  ·  📦 箱子  ·  🎯 目标点  ·  ✅ 已归位箱子  ·  棕色方块是墙壁'}
-              />
-            </ScrollView>
-            <TouchableOpacity style={st.modalCloseBtn} onPress={() => setShowHelp(false)}>
-              <Text style={st.modalCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -739,53 +697,18 @@ function getTileInfo(tile) {
     case TILE.BOX_ON_TARGET:
       return { backgroundColor: '#4caf50', label: '✅' };
     default:
-      return { backgroundColor: '#f5f0e1', label: null };
+      return { backgroundColor: 'rgba(17, 18, 42, 0.5)', label: null };
   }
-}
-
-function HelpSection({ title, text }) {
-  return (
-    <View style={st.helpSection}>
-      <Text style={st.helpSubtitle}>{title}</Text>
-      <Text style={st.helpText}>{text}</Text>
-    </View>
-  );
 }
 
 const BTN_SIZE = Math.min(62, (width - 80) / 3);
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  headerBtn: { paddingVertical: 4, paddingRight: 8 },
-  backText: { fontSize: 15, color: '#42a5f5', fontWeight: '600' },
-  titleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    flex: 1,
-    justifyContent: 'center',
-  },
-  title: { fontSize: 17, fontWeight: '800', color: '#333' },
-  titleArrow: { fontSize: 14, color: '#999', marginLeft: 4 },
+  container: sharedStyles.container,
+  title: { fontSize: 17, fontWeight: '800', color: COLORS.text },
   headerRight: { flexDirection: 'row', gap: 8 },
-  headerSmallBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#e8e0cc',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerSmallBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
+  headerSmallBtn: sharedStyles.smallBtn,
+  headerSmallBtnText: sharedStyles.smallBtnText,
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -795,42 +718,42 @@ const st = StyleSheet.create({
     paddingHorizontal: 12,
   },
   stat: { alignItems: 'center' },
-  statLabel: { fontSize: 11, color: '#999', fontWeight: '500' },
-  statValue: { fontSize: 18, fontWeight: '800', color: '#333' },
+  statLabel: { fontSize: 11, color: '#8b9abe', fontWeight: '500' },
+  statValue: { fontSize: 18, fontWeight: '800', color: '#fff' },
   undoBtn: {
-    backgroundColor: '#fff3e0',
+    backgroundColor: 'rgba(249, 115, 22, 0.12)',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ff9800',
+    borderColor: 'rgba(249, 115, 22, 0.5)',
     marginLeft: 4,
   },
   undoBtnDisabled: {
-    backgroundColor: '#f5f5f5',
-    borderColor: '#ddd',
+    backgroundColor: 'rgba(139, 154, 190, 0.1)',
+    borderColor: 'rgba(139, 154, 190, 0.3)',
   },
-  undoBtnText: { fontSize: 13, fontWeight: '700', color: '#ff9800' },
-  undoBtnTextOff: { color: '#ccc' },
+  undoBtnText: { fontSize: 13, fontWeight: '700', color: '#f97316' },
+  undoBtnTextOff: { color: 'rgba(139, 154, 190, 0.4)' },
   deadlockBanner: {
     marginHorizontal: 16,
     marginTop: 4,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: '#fff3cd',
+    backgroundColor: 'rgba(234, 179, 8, 0.15)',
     borderWidth: 1,
-    borderColor: '#f0c36d',
+    borderColor: 'rgba(234, 179, 8, 0.4)',
   },
-  deadlockText: { color: '#8a6d3b', fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  deadlockText: { color: '#facc15', fontSize: 13, textAlign: 'center', fontWeight: '600' },
   boardWrap: { alignItems: 'center', marginTop: 8, flex: 1, justifyContent: 'center' },
   board: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     borderWidth: 3,
-    borderColor: '#5d4037',
+    borderColor: '#3e2723',
     borderRadius: 6,
-    backgroundColor: '#d7ccc8',
+    backgroundColor: 'rgba(10, 12, 30, 0.92)',
   },
   cell: { justifyContent: 'center', alignItems: 'center' },
   cellEmoji: {},
@@ -841,84 +764,19 @@ const st = StyleSheet.create({
     width: BTN_SIZE,
     height: BTN_SIZE,
     borderRadius: 14,
-    backgroundColor: '#e8e0cc',
+    backgroundColor: COLORS.card,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#bdb09e',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 3,
+    borderColor: COLORS.border,
   },
-  dpadText: { fontSize: 26, color: '#333' },
-  winOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 100,
-  },
-  winCard: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    padding: 32,
-    alignItems: 'center',
-    minWidth: 280,
-    maxWidth: width - 48,
-  },
-  winEmoji: { fontSize: 56, marginBottom: 8 },
-  winTitle: { fontSize: 24, fontWeight: '800', color: '#333', marginBottom: 8 },
-  winSubtitle: { fontSize: 14, color: '#666', marginBottom: 20 },
-  winBtns: { flexDirection: 'row', gap: 12 },
-  winBtn: {
-    backgroundColor: '#4caf50',
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    borderRadius: 24,
-  },
-  winBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  winBtnOutline: {
-    borderWidth: 2,
-    borderColor: '#4caf50',
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    borderRadius: 24,
-  },
-  winBtnOutlineText: { color: '#4caf50', fontSize: 16, fontWeight: '800' },
-  winBackBtn: { marginTop: 16, paddingVertical: 8 },
-  winBackText: { color: '#999', fontSize: 14 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-    width: isTablet ? 480 : undefined,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
+  dpadText: { fontSize: 26, color: '#fff' },
+  modalOverlay: sharedStyles.helpModalOverlay,
+  modalCard: sharedStyles.helpModalCard,
+  modalTitle: sharedStyles.helpModalTitle,
   modalScroll: { maxHeight: height * 0.45 },
-  modalCloseBtn: {
-    marginTop: 16,
-    backgroundColor: '#42a5f5',
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  modalCloseText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  modalCloseBtn: sharedStyles.helpModalCloseBtn,
+  modalCloseText: sharedStyles.helpModalCloseText,
   levelItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -927,39 +785,24 @@ const st = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 4,
   },
-  levelItemActive: { backgroundColor: '#e3f2fd' },
+  levelItemActive: { backgroundColor: 'rgba(57, 231, 255, 0.12)' },
   levelItemNum: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#999',
+    color: '#8b9abe',
     width: 28,
   },
   levelItemCopy: { flex: 1 },
-  levelItemName: { fontSize: 15, color: '#666' },
-  levelItemNameActive: { color: '#1976d2', fontWeight: '700' },
-  levelItemMeta: { fontSize: 12, color: '#aaa', marginTop: 2 },
+  levelItemName: { fontSize: 15, color: '#d7def6' },
+  levelItemNameActive: { color: '#39e7ff', fontWeight: '700' },
+  levelItemMeta: { fontSize: 12, color: '#8b9abe', marginTop: 2 },
   levelItemMark: {
     fontSize: 12,
-    color: '#1976d2',
+    color: '#39e7ff',
     fontWeight: '700',
-    backgroundColor: '#bbdefb',
+    backgroundColor: 'rgba(57, 231, 255, 0.15)',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
   },
-  helpTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  helpSection: { marginBottom: 16 },
-  helpSubtitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#42a5f5',
-    marginBottom: 6,
-  },
-  helpText: { fontSize: 14, color: '#555', lineHeight: 22 },
 });

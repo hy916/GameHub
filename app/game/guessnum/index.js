@@ -4,7 +4,6 @@ import * as Haptics from 'expo-haptics';
 import {
   Alert,
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get('window');
 
@@ -47,7 +48,6 @@ export default function GuessNumber() {
   const [input, setInput] = useState('');
   const [guesses, setGuesses] = useState([]);
   const [gameOver, setGameOver] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const MIN_BTN = width >= 768 ? 64 : 48;
 
   const submitGuess = useCallback(() => {
@@ -95,19 +95,18 @@ export default function GuessNumber() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>猜数字</Text>
-        <TouchableOpacity style={styles.helpBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowHelp(true); }}>
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); reset(); }}>
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader
+        title="猜数字"
+        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+        rightContent={
+          <View style={styles.topActions}>
+            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); reset(); }}>
+              <Text style={styles.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={styles.rules}>
         <Text style={styles.rulesTitle}>游戏规则</Text>
@@ -196,74 +195,52 @@ export default function GuessNumber() {
         }}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={styles.helpOverlay}>
-          <View style={styles.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={styles.helpTitle}>玩法介绍</Text>
-              <Text style={styles.helpText}>系统生成4位不重复数字。每次猜测后会提示：A表示数字正确且位置正确，B表示数字正确但位置错误。猜中4A即可获胜。</Text>
-            </ScrollView>
-            <TouchableOpacity style={[styles.helpCloseBtn, { minHeight: MIN_BTN }]} onPress={() => setShowHelp(false)}>
-              <Text style={styles.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf6e3' },
-  topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 16, marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: '#42a5f5', fontWeight: '600' },
-  title: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  restartBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: '#42a5f5', justifyContent: 'center', alignItems: 'center',
-  },
-  restartText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
+  container: sharedStyles.container,
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   rules: {
     paddingHorizontal: 16, paddingVertical: 8,
-    backgroundColor: '#fff', marginHorizontal: 16, borderRadius: 12,
-    marginVertical: 8, borderWidth: 1, borderColor: '#e0d8c8',
+    backgroundColor: 'rgba(13, 15, 33, 0.92)', marginHorizontal: 16, borderRadius: 12,
+    marginVertical: 8, borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
   },
-  rulesTitle: { fontSize: 14, fontWeight: '700', color: '#555', marginBottom: 4 },
-  rulesText: { fontSize: 12, color: '#888', lineHeight: 18 },
+  rulesTitle: { fontSize: 14, fontWeight: '700', color: '#d7def6', marginBottom: 4 },
+  rulesText: { fontSize: 12, color: '#d7def6', lineHeight: 18 },
   inputRow: {
     flexDirection: 'row', paddingHorizontal: 16, gap: 8, paddingVertical: 8,
   },
   inputWrap: { flex: 1 },
   input: {
-    backgroundColor: '#fff', borderRadius: 12,
+    backgroundColor: 'rgba(13, 15, 33, 0.92)', borderRadius: 12,
     paddingHorizontal: 16, paddingVertical: 12, fontSize: 22,
-    borderWidth: 1, borderColor: '#e0d8c8',
-    textAlign: 'center', letterSpacing: 8, fontWeight: '700',
+    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
+    textAlign: 'center', letterSpacing: 8, fontWeight: '700', color: '#fff',
   },
-  inputHint: { fontSize: 11, color: '#aaa', textAlign: 'center', marginTop: 4 },
+  inputHint: { fontSize: 11, color: '#d7def6', textAlign: 'center', marginTop: 4 },
   submitBtn: {
-    backgroundColor: '#42a5f5', borderRadius: 12,
+    backgroundColor: '#39e7ff', borderRadius: 12,
     paddingHorizontal: 24, justifyContent: 'center',
   },
-  btnDisabled: { backgroundColor: '#ccc' },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  btnDisabled: { backgroundColor: 'rgba(255,255,255,0.1)' },
+  submitText: { color: '#050611', fontSize: 16, fontWeight: '600' },
   guessHeader: {
     flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8,
-    borderBottomWidth: 2, borderBottomColor: '#e0d8c8', marginHorizontal: 16,
+    borderBottomWidth: 2, borderBottomColor: 'rgba(139, 154, 190, 0.3)', marginHorizontal: 16,
   },
-  headerCol: { fontSize: 13, fontWeight: '700', color: '#888', textAlign: 'center' },
+  headerCol: { fontSize: 13, fontWeight: '700', color: '#d7def6', textAlign: 'center' },
   guessList: { flex: 1, paddingHorizontal: 16 },
   guessItem: {
     flexDirection: 'row', paddingVertical: 10,
-    borderBottomWidth: 1, borderBottomColor: '#eee',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(139, 154, 190, 0.15)',
   },
-  guessCol: { fontSize: 16, fontWeight: '600', color: '#333', textAlign: 'center' },
+  guessCol: { fontSize: 16, fontWeight: '600', color: '#fff', textAlign: 'center' },
   empty: {
-    textAlign: 'center', color: '#ccc', fontSize: 14, marginTop: 40,
+    textAlign: 'center', color: 'rgba(255,255,255,0.2)', fontSize: 14, marginTop: 40,
   },
   overlay: {
     ...StyleSheet.absoluteFill,
@@ -288,12 +265,4 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: '#888', fontSize: 14 },
-  helpBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' },
-  helpBtnText: { fontSize: 16, fontWeight: '800', color: '#666' },
-  helpOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  helpCard: { backgroundColor: '#fff', borderRadius: 20, padding: 24, marginHorizontal: 24, maxHeight: height * 0.7 },
-  helpTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 12 },
-  helpText: { fontSize: 15, color: '#555', lineHeight: 24 },
-  helpCloseBtn: { marginTop: 16, backgroundColor: '#42a5f5', borderRadius: 20, paddingVertical: 12, alignItems: 'center' },
-  helpCloseText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

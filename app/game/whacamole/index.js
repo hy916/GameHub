@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +19,8 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -93,7 +94,6 @@ export default function WhackAMoleGame() {
   const [lives, setLives] = useState(MAX_LIVES);
   const [gameOver, setGameOver] = useState(false);
   const [bestScore, setBestScore] = useState(0);
-  const [showHelp, setShowHelp] = useState(false);
 
   const molesRef = useRef(moles);
   molesRef.current = moles;
@@ -334,6 +334,11 @@ export default function WhackAMoleGame() {
     [endGame, scoreScale],
   );
 
+  const handleBack = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  }, []);
+
   const restartGame = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
@@ -534,43 +539,8 @@ export default function WhackAMoleGame() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={styles.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>打地鼠</Text>
-        <View style={styles.topRight}>
-          {screen !== "game" && (
-            <TouchableOpacity
-              style={s.helpBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowHelp(true);
-              }}
-            >
-              <Text style={s.helpBtnText}>?</Text>
-            </TouchableOpacity>
-          )}
-          {screen === "game" && (
-            <TouchableOpacity
-              style={styles.restartBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                restartGame();
-              }}
-            >
-              <Text style={styles.restartText}>↻</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title="打地鼠" onBack={handleBack} />
 
       {screen === "select" ? (
         renderSelectScreen()
@@ -583,6 +553,14 @@ export default function WhackAMoleGame() {
           </View>
           <View style={styles.bottomPanel}>{renderBottomPanel()}</View>
         </>
+      )}
+
+      {screen !== "select" && screen === "game" && (
+        <View style={styles.gameActions}>
+          <TouchableOpacity style={styles.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
+            <Text style={styles.gameActionText}>↻ 重新开始</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
       {gameOver && (
@@ -608,100 +586,12 @@ export default function WhackAMoleGame() {
         </Animated.View>
       )}
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={s.helpOverlay}>
-          <View style={s.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={s.helpTitle}>玩法介绍</Text>
-              <Text style={s.helpText}>
-                选择玩法和难度后即可开始游戏。{"\n\n"}⏱
-                倒计时：60秒内尽可能多地击中地鼠。打空或地鼠逃走均扣 1
-                分，速度随得分加快。
-                {"\n\n"}
-                ❤️
-                三条命：打空或地鼠逃走均扣一条命，三条命用完游戏结束。击中地鼠得
-                10 分。
-                {"\n\n"}
-                地鼠不会连续两次出现在同一个洞里。难度越高，地鼠出现和隐藏速度越快。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={s.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={s.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
-const s = StyleSheet.create({
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-    minWidth: 280,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  helpText: { fontSize: 14, color: "#555", lineHeight: 22 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-});
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fdf6e3" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backBtn: { paddingVertical: 4, paddingRight: 12 },
-  backText: { fontSize: 16, color: "#42a5f5", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#333" },
-  topRight: { flexDirection: "row", alignItems: "center", gap: 8 },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#42a5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  container: sharedStyles.container,
   gameArea: {
     flex: 1,
     justifyContent: "center",
@@ -746,9 +636,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 10,
   },
   bottomPanel: {
-    backgroundColor: "#f5efe0",
+    backgroundColor: "rgba(13,15,33,0.92)",
     borderTopWidth: 1,
-    borderTopColor: "#e8dcc8",
+    borderTopColor: "rgba(139,154,190,0.3)",
     paddingHorizontal: 24,
     paddingBottom: 16,
   },
@@ -760,36 +650,49 @@ const styles = StyleSheet.create({
   bottomTitle: {
     fontSize: 22,
     fontWeight: "bold",
-    color: "#333",
+    color: "#fff",
     marginBottom: 4,
   },
-  bottomDesc: { fontSize: 14, color: "#888", marginBottom: 4 },
+  bottomDesc: { fontSize: 14, color: "#d7def6", marginBottom: 4 },
   menuHint: {
     fontSize: 13,
-    color: "#42a5f5",
+    color: "#39e7ff",
     fontWeight: "600",
     marginBottom: 12,
   },
   actionBtn: {
-    backgroundColor: "#ff4578",
+    backgroundColor: "#ff647a",
     paddingHorizontal: 40,
     paddingVertical: 14,
     borderRadius: 24,
-    shadowColor: "#ff4578",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
   },
   actionBtnText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
-
+  gameActions: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    paddingVertical: 12,
+  },
+  gameActionBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(139,154,190,0.6)",
+    backgroundColor: "rgba(13,15,33,0.92)",
+  },
+  gameActionText: {
+    color: "#d7def6",
+    fontSize: 14,
+    fontWeight: "600",
+  },
   // ---- Select screen ----
   selectScroll: { flex: 1 },
   selectContent: { padding: 20, paddingBottom: 40 },
   selectSectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#333",
+    color: "#fff",
     textAlign: "center",
     marginBottom: 14,
     marginTop: 4,
@@ -797,10 +700,12 @@ const styles = StyleSheet.create({
   modeToggleRow: {
     flexDirection: "row",
     marginBottom: 28,
-    backgroundColor: "#eee",
+    backgroundColor: "rgba(13,15,33,0.92)",
     borderRadius: 14,
     padding: 4,
     marginHorizontal: 20,
+    borderWidth: 1,
+    borderColor: "rgba(139,154,190,0.3)",
   },
   modeToggleBtn: {
     flex: 1,
@@ -809,36 +714,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modeToggleBtnActive: {
-    backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: "rgba(17,18,42,0.94)",
+    borderWidth: 1,
+    borderColor: "rgba(139,154,190,0.5)",
   },
   modeToggleText: { fontSize: 15, fontWeight: "600", color: "#888" },
-  modeToggleTextActive: { color: "#333" },
+  modeToggleTextActive: { color: "#fff" },
   selectCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: "rgba(13,15,33,0.92)",
     borderRadius: 16,
     padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#e0d8c8",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: "rgba(139,154,190,0.5)",
   },
   selectCardActive: {
-    borderColor: "#42a5f5",
-    backgroundColor: "#e3f2fd",
+    borderColor: "#39e7ff",
+    backgroundColor: "rgba(17,18,42,0.94)",
   },
-  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#333" },
-  selectCardDesc: { fontSize: 13, color: "#888", marginTop: 4 },
+  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#fff" },
+  selectCardDesc: { fontSize: 13, color: "#d7def6", marginTop: 4 },
   diffBadge: {
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -846,19 +743,14 @@ const styles = StyleSheet.create({
   },
   diffBadgeText: { fontSize: 12, fontWeight: "700" },
   startGameBtn: {
-    backgroundColor: "#ff4578",
+    backgroundColor: "#39e7ff",
     marginHorizontal: 20,
     paddingVertical: 16,
     borderRadius: 24,
     alignItems: "center",
     marginTop: 20,
-    shadowColor: "#ff4578",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
   },
-  startGameBtnText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
+  startGameBtnText: { color: "#050611", fontSize: 18, fontWeight: "bold" },
 
   // ---- Game status ----
   gameStatus: {
@@ -869,12 +761,14 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 8,
   },
-  scoreText: { fontSize: 20, fontWeight: "bold", color: "#ff4578" },
+  scoreText: { fontSize: 20, fontWeight: "bold", color: "#ff647a" },
   timerWrap: {
-    backgroundColor: "#333",
+    backgroundColor: "rgba(13,15,33,0.92)",
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: "rgba(139,154,190,0.3)",
   },
   timerText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
   livesWrap: { flexDirection: "row", gap: 4 },

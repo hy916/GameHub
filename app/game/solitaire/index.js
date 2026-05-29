@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +13,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import GameHeader from "../../../components/game/GameHeader";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
@@ -107,7 +108,6 @@ export default function SolitaireGame() {
   const [game, setGame] = useState(initGame);
   const [selected, setSelected] = useState(null); // { source: 'waste'|'tableau'|'foundation', pileIdx, cardIdx }
   const [winner, setWinner] = useState(null);
-  const [showHelp, setShowHelp] = useState(false);
   const soundRef = useRef(null);
 
   useEffect(() => {
@@ -345,30 +345,21 @@ export default function SolitaireGame() {
     game.waste.length > 0 ? [game.waste[game.waste.length - 1]] : [];
 
   return (
-    <SafeAreaView style={st.container} edges={["top"]}>
-      <View style={st.topBar}>
-        <TouchableOpacity
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        >
-          <Text style={st.backText}>← 返回</Text>
-        </TouchableOpacity>
-        <Text style={st.title}>纸牌接龙</Text>
-        <TouchableOpacity
-          style={st.helpBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowHelp(true);
-          }}
-        >
-          <Text style={st.helpBtnText}>?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={st.restartBtn} onPress={restart}>
-          <Text style={st.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={st.container} edges={["bottom"]}>
+      <GameHeader
+        title="纸牌接龙"
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
+        rightContent={
+          <View style={st.topActions}>
+            <TouchableOpacity style={st.restartBtn} onPress={restart}>
+              <Text style={st.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={st.mainScroll}
@@ -562,48 +553,15 @@ export default function SolitaireGame() {
         }}
       />
 
-      <Modal visible={showHelp} transparent animationType="fade">
-        <View style={st.helpOverlay}>
-          <View style={st.helpCard}>
-            <ScrollView style={{ maxHeight: height * 0.6 }}>
-              <Text style={st.helpTitle}>玩法介绍</Text>
-              <Text style={st.helpText}>
-                将全部52张牌按花色从A到K排列到右上角的收集区即可获胜。下方7列中牌面需红黑交替、从大到小排列。点击牌库翻牌到废牌堆，可将废牌或列中的牌移动到其他列或收集区。当牌库翻完时，点击空牌库位可将废牌重新放回牌库继续游戏。
-              </Text>
-            </ScrollView>
-            <TouchableOpacity
-              style={st.helpCloseBtn}
-              onPress={() => setShowHelp(false)}
-            >
-              <Text style={st.helpCloseText}>知道了</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#1b5e20" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 10,
-  },
-  backText: { fontSize: 16, color: "#a5d6a7", fontWeight: "600" },
-  title: { fontSize: 20, fontWeight: "bold", color: "#fff" },
-  restartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restartText: { color: "#fff", fontSize: 20, fontWeight: "bold" },
+  container: sharedStyles.container,
+  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  restartBtn: sharedStyles.refreshBtn,
+  restartText: sharedStyles.refreshBtnText,
   mainScroll: { padding: 8, paddingBottom: 40 },
   topRow: {
     flexDirection: "row",
@@ -693,42 +651,4 @@ const st = StyleSheet.create({
   overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: "#888", fontSize: 14 },
-  helpBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#ddd",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpBtnText: { fontSize: 16, fontWeight: "800", color: "#666" },
-  helpOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  helpCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 24,
-    marginHorizontal: 24,
-    maxHeight: height * 0.7,
-  },
-  helpTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  helpText: { fontSize: 15, color: "#555", lineHeight: 24 },
-  helpCloseBtn: {
-    marginTop: 16,
-    backgroundColor: "#42a5f5",
-    borderRadius: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  helpCloseText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });
