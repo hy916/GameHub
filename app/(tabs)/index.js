@@ -139,7 +139,8 @@ export default function NexplayPrototype() {
       return;
     }
     refreshGameLists().catch(() => {});
-  }, [entered, refreshGameLists, screen]);
+    refreshProfile().catch(() => {});
+  }, [entered, refreshGameLists, refreshProfile, screen]);
 
   const toggleFavorite = useCallback(
     async (gameId) => {

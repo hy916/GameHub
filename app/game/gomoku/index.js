@@ -735,7 +735,10 @@ export default function GomokuGame() {
         try {
           playPlaceSound();
         } catch {}
-        // 检测平局：棋盘下满且无胜负
+        if (data.win) {
+          setWinner(opponentColor);
+          return;
+        }
         if (newCount >= BOARD_SIZE * BOARD_SIZE) {
           setWinner("draw");
         }
@@ -744,7 +747,6 @@ export default function GomokuGame() {
         restartGame();
       },
       onGameOver: (data) => {
-        // 服务器发来的是 "black"/"white" 字符串，转为数字常量
         setWinner(data.winner === "black" ? BLACK : WHITE);
       },
       onPhrase: (data) => {

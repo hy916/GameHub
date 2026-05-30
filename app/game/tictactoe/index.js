@@ -342,6 +342,9 @@ export default function TicTacToeGame() {
           setWinLine(wl);
         } else if (isBoardFull(curBoard)) {
           setWinner("draw");
+        } else if (data.win) {
+          // Opponent claims game over — receiver loses
+          setWinner(myColor === "white" ? "O" : "X");
         } else {
           setTurn(turnRef.current === "X" ? "O" : "X");
         }

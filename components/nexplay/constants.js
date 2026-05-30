@@ -665,7 +665,6 @@ const playOptionConfig = {
   gomoku: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏轮流落子"],
       ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -673,7 +672,6 @@ const playOptionConfig = {
   tictactoe: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏轮流落子"],
       ["ai", uiIcons.feature.robot, "人机对战", "与 AI 对弈"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -681,7 +679,6 @@ const playOptionConfig = {
   chinesechess: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
       ["ai", uiIcons.feature.robot, "人机对战", "挑战象棋 AI"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -689,7 +686,6 @@ const playOptionConfig = {
   go: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏轮流围地"],
       ["ai", uiIcons.feature.robot, "人机对战", "与围棋 AI 对局"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -697,7 +693,6 @@ const playOptionConfig = {
   othello: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏翻转棋子"],
       ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -705,7 +700,6 @@ const playOptionConfig = {
   animalchess: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
       ["ai", uiIcons.feature.robot, "人机对战", "挑战斗兽棋 AI"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -713,7 +707,6 @@ const playOptionConfig = {
   chess: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏轮流对弈"],
       ["ai", uiIcons.feature.robot, "人机对战", "挑战国际象棋 AI"],
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
@@ -728,7 +721,6 @@ const playOptionConfig = {
   drawguess: {
     title: "选择玩法",
     options: [
-      ["local", uiIcons.feature.local, "本地双人", "同屏画图猜词"],
       ["online", uiIcons.feature.online, "局域网对战", "同WiFi画图猜词"],
     ],
   },

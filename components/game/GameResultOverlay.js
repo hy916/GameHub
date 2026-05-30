@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { profileArt } from "../nexplay/constants";
 
 const resultArt = {
   win: require("../../assets/images/nexplay/ui-icons/victory.png"),
@@ -169,12 +170,12 @@ function GameResultOverlay({
         {reward ? (
           <View style={styles.rewardRow}>
             <View style={styles.rewardItem}>
-              <Text style={styles.rewardIcon}>🪙</Text>
+              <Image source={profileArt.coin} style={styles.rewardIcon} />
               <Text style={styles.rewardValue}>+{reward.coins}</Text>
               <Text style={styles.rewardLabel}>金币</Text>
             </View>
             <View style={styles.rewardItem}>
-              <Text style={styles.rewardIcon}>⭐</Text>
+              <Image source={profileArt.exp} style={styles.rewardIcon} />
               <Text style={styles.rewardValue}>+{reward.exp}</Text>
               <Text style={styles.rewardLabel}>经验</Text>
             </View>
@@ -356,7 +357,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rewardIcon: {
-    fontSize: 22,
+    width: 26,
+    height: 26,
+    resizeMode: "contain",
   },
   rewardValue: {
     color: "#ffe27a",

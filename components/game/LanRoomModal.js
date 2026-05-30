@@ -94,6 +94,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     status,
     isHost,
     localIp,
+    peerNickname,
     discoveredRooms,
     startDiscovery,
     refreshDiscovery,
@@ -169,8 +170,15 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     setScanning(true);
   };
 
+  const scannedRef = useRef(false);
+
+  useEffect(() => {
+    if (scanning) scannedRef.current = false;
+  }, [scanning]);
+
   const handleScan = ({ data }) => {
-    if (!data) return;
+    if (!data || scannedRef.current) return;
+    scannedRef.current = true;
     setScanning(false);
     const ip = data.trim();
     const parts = ip.split(".");
@@ -328,8 +336,19 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
                     </Text>
                   </View>
 
-                  <ActivityIndicator size="small" color="#39e7ff" />
-                  <Text style={styles.waitingForPlayer}>等待玩家加入...</Text>
+                  {peerNickname ? (
+                    <View style={styles.joinedBox}>
+                      <Ionicons name="checkmark-circle" size={22} color="#4caf50" />
+                      <Text style={styles.joinedText}>
+                        {peerNickname} 已加入房间
+                      </Text>
+                    </View>
+                  ) : (
+                    <>
+                      <ActivityIndicator size="small" color="#39e7ff" />
+                      <Text style={styles.waitingForPlayer}>等待玩家加入...</Text>
+                    </>
+                  )}
 
                   <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
                     <Text style={styles.cancelBtnText}>关闭房间</Text>
@@ -595,6 +614,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#d7def6",
     fontWeight: "600",
+  },
+  joinedBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: "rgba(76, 175, 80, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(76, 175, 80, 0.3)",
+  },
+  joinedText: {
+    color: "#4caf50",
+    fontSize: 15,
+    fontWeight: "700",
   },
   waitingWrap: {
     alignItems: "center",

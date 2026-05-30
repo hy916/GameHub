@@ -262,7 +262,7 @@ export default function GoGame() {
     }
     // 局域网模式：通知对手 pass
     if (gameModeRef.current === MODE.ONLINE) {
-      sendMsg({ type: 'move', pass: true });
+      sendMsg({ type: 'move', pass: true, win: pc >= 2 });
     }
   }, [passCount, winner, capturedWhite, capturedBlack, isMyOnlineTurn, sendMsg]);
 
@@ -339,6 +339,12 @@ export default function GoGame() {
     setGameMode(MODE.ONLINE);
     joinGame('go', {
       onMove: (data) => {
+        // 对手获胜
+        if (data.win) {
+          setWinner(myColorRef.current === 'black' ? WHITE : BLACK);
+          return;
+        }
+
         const nb = cloneBoard(boardRef.current);
         const opp = myColorRef.current === 'black' ? WHITE : BLACK;
 

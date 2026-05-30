@@ -553,7 +553,9 @@ export default function ChineseChessGame() {
         setSelected(null);
         setMoves([]);
         if (data.win) {
-          setWinner(turnRef.current === RED ? BLACK : RED);
+          // Opponent (sender) just won — receiver loses
+          setWinner(myColorRef.current === 'white' ? BLACK : RED);
+          return;
         }
       },
       onGameStart: () => {

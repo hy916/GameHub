@@ -144,6 +144,7 @@ export default function OthelloGame() {
     const next = advanceTurn(move.board, getOpponent(player));
     setGame({
       ...next,
+      winner: data.win ? player : next.winner,
       lastMove: {
         row: data.row,
         col: data.col,
@@ -171,6 +172,7 @@ export default function OthelloGame() {
         row,
         col,
         player: result.game.lastMove.player,
+        win: !!result.game.winner,
       });
     }
   }, [applyMoveToState, canPlace, sendMsg]);

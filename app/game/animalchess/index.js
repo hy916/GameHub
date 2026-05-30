@@ -436,8 +436,12 @@ export default function AnimalChessGame() {
         setBoard(nb);
         setSelected(null);
         setMoves([]);
-        if (data.win) setWinner(turnRef.current === RED ? BLUE : RED);
-        else setTurn(turnRef.current === RED ? BLUE : RED);
+        if (data.win) {
+          // Opponent (sender) just won — receiver loses
+          setWinner(myColorRef.current === "black" ? BLUE : RED);
+          return;
+        }
+        setTurn(turnRef.current === RED ? BLUE : RED);
       },
       onGameStart: () => restart(),
       onGameOver: (data) => setWinner(data.winner === "black" ? RED : BLUE),

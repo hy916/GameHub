@@ -35,6 +35,7 @@ export function LanProvider({ children }) {
   const [restartSent, setRestartSent] = useState(false);
   const [discoveredRooms, setDiscoveredRooms] = useState([]);
   const [discoveryActive, setDiscoveryActive] = useState(false);
+  const [peerNickname, setPeerNickname] = useState("");
 
   const serverRef = useRef(null);
   const clientSocketRef = useRef(null);
@@ -164,6 +165,7 @@ export function LanProvider({ children }) {
     setRestartOffered(false);
     setRestartSent(false);
     setDiscoveredRooms([]);
+    setPeerNickname("");
     gameTypeRef.current = null;
     hostReadyRef.current = false;
     clientReadyRef.current = false;
@@ -226,6 +228,11 @@ export function LanProvider({ children }) {
           clientReadyRef.current = true;
           tryStartGame();
         }
+        break;
+      }
+
+      case "peer_info": {
+        if (msg.nickname) setPeerNickname(msg.nickname);
         break;
       }
 
@@ -338,7 +345,16 @@ export function LanProvider({ children }) {
       socket.on("close", () => {
         clientSocketRef.current = null;
         setOpponentLeft(true);
+        setPeerNickname("");
       });
+
+      (async () => {
+        try {
+          const profile = await getPlayerProfile();
+          const name = profile?.nickname || "玩家";
+          socket.write(JSON.stringify({ type: "peer_info", nickname: name }) + "\n");
+        } catch {}
+      })();
 
       if (statusRef.current === "matching") {
         tryStartGame();
@@ -372,6 +388,14 @@ export function LanProvider({ children }) {
     client.on("close", () => { setStatus("idle"); disconnect(); });
 
     clientSocketRef.current = client;
+
+    (async () => {
+      try {
+        const profile = await getPlayerProfile();
+        const name = profile?.nickname || "玩家";
+        client.write(JSON.stringify({ type: "peer_info", nickname: name }) + "\n");
+      } catch {}
+    })();
   }, [disconnect, handleClientData]);
 
   const joinGame = useCallback((gameType, callbacks) => {
@@ -476,6 +500,7 @@ export function LanProvider({ children }) {
         leaveGame,
         offerRestart,
         acceptRestart,
+        peerNickname,
         sendPhrase,
         sendMsg,
       }}

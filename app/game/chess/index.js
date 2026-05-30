@@ -372,6 +372,7 @@ export default function ChessGame() {
         ...move,
         side: sideToOnlineColor(side),
         winner: applied.winner === 'draw' ? 'draw' : applied.winner ? sideToOnlineColor(applied.winner) : null,
+        win: !!applied.winner && applied.winner !== 'draw',
         check: applied.check,
       });
     }
@@ -479,6 +480,10 @@ export default function ChessGame() {
           toCol: data.toCol,
         }, { side });
         if (!ok) return;
+        if (data.win) {
+          setWinner(myColorRef.current === 'black' ? BLACK : WHITE);
+          return;
+        }
         if (data.winner) setWinner(data.winner === 'draw' ? 'draw' : onlineColorToSide(data.winner));
         if (typeof data.check === 'boolean') setInCheck(data.check);
       },

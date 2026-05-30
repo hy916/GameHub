@@ -100,7 +100,6 @@ function createOnlineState(
 ) {
   return {
     deck: [],
-    dealerHand: [],
     hands: { black: [], white: [] },
     chips,
     bets,
@@ -209,47 +208,55 @@ export default function Blackjack() {
     [sendMsg],
   );
 
+  // LAN mode: compare players directly, no dealer
   const finishOnlineRound = useCallback((state) => {
-    let deckCopy = [...state.deck];
-    let dealer = state.dealerHand.map((card) => ({ ...card, faceUp: true }));
-
-    while (handValue(dealer) < 17) {
-      dealer = [...dealer, deckCopy.pop()];
-    }
-
-    const dealerVal = handValue(dealer);
+    const blackVal = handValue(state.hands.black);
+    const whiteVal = handValue(state.hands.white);
+    const pot = state.bets.black + state.bets.white;
     const result = {};
     const chipsNext = { ...state.chips };
 
-    for (const player of PLAYERS) {
-      const playerVal = handValue(state.hands[player]);
-      const wager = state.bets[player];
-      let title = "";
-      let payout = 0;
+    let blackTitle, whiteTitle;
 
-      if (playerVal > 21) {
-        title = "爆牌输了";
-      } else if (dealerVal > 21) {
-        title = "庄家爆牌，你赢了";
-        payout = 2;
-      } else if (playerVal > dealerVal) {
-        title = "你赢了";
-        payout = 2;
-      } else if (playerVal === dealerVal) {
-        title = "平局";
-        payout = 1;
-      } else {
-        title = "你输了";
-      }
-
-      chipsNext[player] += Math.floor(wager * payout);
-      result[player] = { title, playerVal, dealerVal, payout };
+    if (blackVal > 21 && whiteVal > 21) {
+      // Both bust → tie, return bets
+      blackTitle = "双方都爆牌，平局";
+      whiteTitle = "双方都爆牌，平局";
+      chipsNext.black += state.bets.black;
+      chipsNext.white += state.bets.white;
+    } else if (blackVal > 21) {
+      // Black bust, white wins
+      blackTitle = "爆牌，你输了";
+      whiteTitle = "对手爆牌，你赢了";
+      chipsNext.white += pot;
+    } else if (whiteVal > 21) {
+      // White bust, black wins
+      whiteTitle = "爆牌，你输了";
+      blackTitle = "对手爆牌，你赢了";
+      chipsNext.black += pot;
+    } else if (blackVal > whiteVal) {
+      // Black higher, black wins
+      blackTitle = "你赢了";
+      whiteTitle = "你输了";
+      chipsNext.black += pot;
+    } else if (whiteVal > blackVal) {
+      // White higher, white wins
+      whiteTitle = "你赢了";
+      blackTitle = "你输了";
+      chipsNext.white += pot;
+    } else {
+      // Same value → tie, return bets
+      blackTitle = "平局";
+      whiteTitle = "平局";
+      chipsNext.black += state.bets.black;
+      chipsNext.white += state.bets.white;
     }
+
+    result.black = { title: blackTitle, playerVal: blackVal, opponentVal: whiteVal };
+    result.white = { title: whiteTitle, playerVal: whiteVal, opponentVal: blackVal };
 
     return {
       ...state,
-      deck: deckCopy,
-      dealerHand: dealer,
       chips: chipsNext,
       round: "over",
       turn: null,
@@ -281,10 +288,6 @@ export default function Blackjack() {
       const next = {
         ...state,
         deck: deckCopy,
-        dealerHand: [
-          { ...deckCopy.pop(), faceUp: true },
-          { ...deckCopy.pop(), faceUp: false },
-        ],
         hands: {
           black: [deckCopy.pop(), deckCopy.pop()],
           white: [deckCopy.pop(), deckCopy.pop()],
@@ -653,8 +656,8 @@ export default function Blackjack() {
       bet: onlineState.bets[myOnlineColor],
       playerHand: mine,
       opponentHand: opponent,
-      dealerHand: onlineState.dealerHand,
-      dealerValue: publicDealerValue(onlineState.dealerHand, onlineRound),
+      dealerHand: [],
+      dealerValue: "-",
       playerValue: mine.length ? handValue(mine) : "-",
       opponentValue: opponent.length ? handValue(opponent) : "-",
       message:
@@ -771,55 +774,54 @@ export default function Blackjack() {
       </View>
 
       <View style={styles.gameArea}>
-        <View style={styles.handSection}>
-          <Text style={styles.handLabel}>庄家</Text>
-          <View style={styles.handValue}>
-            <Text style={styles.handValueText}>{display.dealerValue}</Text>
+        {!isOnline && (
+          <View style={styles.handSection}>
+            <Text style={styles.handLabel}>庄家</Text>
+            <View style={styles.handValue}>
+              <Text style={styles.handValueText}>{display.dealerValue}</Text>
+            </View>
+            <View style={styles.cardsRow}>
+              {display.dealerHand.map((card, i) => (
+                <View key={i} style={[styles.card, styles.cardSmall]}>
+                  <Text style={[styles.cardText, { color: cardColor(card) }]}>
+                    {cardLabel(card)}
+                  </Text>
+                </View>
+              ))}
+              {display.dealerHand.length === 0 && (
+                <View style={[styles.card, styles.cardSmall, styles.cardEmpty]}>
+                  <Text style={styles.cardEmptyText}>🂠</Text>
+                </View>
+              )}
+            </View>
           </View>
-          <View style={styles.cardsRow}>
-            {display.dealerHand.map((card, i) => (
-              <View key={i} style={[styles.card, styles.cardSmall]}>
-                <Text style={[styles.cardText, { color: cardColor(card) }]}>
-                  {cardLabel(card)}
-                </Text>
-              </View>
-            ))}
-            {display.dealerHand.length === 0 && (
-              <View style={[styles.card, styles.cardSmall, styles.cardEmpty]}>
-                <Text style={styles.cardEmptyText}>🂠</Text>
-              </View>
-            )}
-          </View>
-        </View>
+        )}
 
         {isOnline && (
-          <>
-            <View style={styles.divider} />
-            <View style={styles.handSection}>
-              <Text style={styles.handLabel}>对手</Text>
-              <View style={styles.handValue}>
-                <Text style={styles.handValueText}>
-                  {display.opponentValue}
-                </Text>
-              </View>
-              <View style={styles.cardsRow}>
-                {display.opponentHand.map((card, i) => (
-                  <View key={i} style={[styles.card, styles.cardSmall]}>
-                    <Text style={[styles.cardText, { color: cardColor(card) }]}>
-                      {cardLabel(card)}
-                    </Text>
-                  </View>
-                ))}
-                {display.opponentHand.length === 0 && (
-                  <View
-                    style={[styles.card, styles.cardSmall, styles.cardEmpty]}
-                  >
-                    <Text style={styles.cardEmptyText}>🂠</Text>
-                  </View>
-                )}
-              </View>
+          <View style={styles.handSection}>
+            <Text style={styles.handLabel}>对手</Text>
+            <View style={styles.handValue}>
+              <Text style={styles.handValueText}>
+                {display.opponentValue}
+              </Text>
             </View>
-          </>
+            <View style={styles.cardsRow}>
+              {display.opponentHand.map((card, i) => (
+                <View key={i} style={[styles.card, styles.cardSmall]}>
+                  <Text style={[styles.cardText, { color: cardColor(card) }]}>
+                    {cardLabel(card)}
+                  </Text>
+                </View>
+              ))}
+              {display.opponentHand.length === 0 && (
+                <View
+                  style={[styles.card, styles.cardSmall, styles.cardEmpty]}
+                >
+                  <Text style={styles.cardEmptyText}>🂠</Text>
+                </View>
+              )}
+            </View>
+          </View>
         )}
 
         <View style={styles.divider} />
@@ -984,7 +986,7 @@ export default function Blackjack() {
           reward={{ coins: myOnlineResult.title.includes("赢") ? 10 : 5, exp: myOnlineResult.title.includes("赢") ? 10 : 5 }}
           stats={[
             { label: "你", value: myOnlineResult.playerVal },
-            { label: "庄家", value: myOnlineResult.dealerVal },
+            { label: "对手", value: myOnlineResult.opponentVal },
             { label: "筹码", value: onlineState.chips[myOnlineColor] },
           ]}
           message={
