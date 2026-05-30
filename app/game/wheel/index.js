@@ -412,6 +412,7 @@ export default function LuckyWheel() {
         <GameResultOverlay
           result="win"
           title="恭喜获得"
+          reward={{ coins: 10, exp: 10 }}
           subtitle={result}
           primaryLabel="再来一次"
           onPrimaryPress={() => {

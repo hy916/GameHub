@@ -99,6 +99,7 @@ export function GameOverlay({ state, score, onRestart, onBack }) {
       <GameResultOverlay
         result={isWin ? 'win' : 'lose'}
         title={isWin ? '恭喜过关！' : '游戏结束'}
+        reward={{ coins: isWin ? 10 : 5, exp: isWin ? 10 : 5 }}
         stats={[{ label: '最终得分', value: score }]}
         primaryLabel="重新开始"
         onPrimaryPress={onRestart}

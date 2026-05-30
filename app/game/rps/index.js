@@ -32,56 +32,12 @@ const CHOICES = [
   { key: 'paper', label: '🖐', name: '布', beats: 'rock' },
 ];
 
-const MODE = { SELECT: 'select', LOCAL: 'local', ONLINE: 'online' };
+const MODE = { LOCAL: 'local', ONLINE: 'online' };
 
 function getResult(player, opponent) {
   if (player.key === opponent.key) return 'draw';
   if (player.beats === opponent.key) return 'win';
   return 'lose';
-}
-
-function ModeSelect({ onSelect }) {
-  return (
-    <ScrollView
-      style={st.modeContainer}
-      contentContainerStyle={{ paddingBottom: 40 }}
-    >
-      <Text style={st.modeTitle}>选择模式</Text>
-
-      <TouchableOpacity
-        style={[st.modeCard, { backgroundColor: '#FFF8ED' }]}
-        onPress={() => onSelect(MODE.LOCAL)}
-        activeOpacity={0.7}
-      >
-        <Text style={st.modeEmoji}>🤖</Text>
-        <View>
-          <Text style={st.modeName}>人机对战</Text>
-          <Text style={st.modeDesc}>与 AI 机器人对决</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[st.modeCard, { backgroundColor: '#F3F0FF' }]}
-        onPress={() => onSelect(MODE.ONLINE)}
-        activeOpacity={0.7}
-      >
-        <Text style={st.modeEmoji}>🌐</Text>
-        <View>
-          <Text style={st.modeName}>局域网对战</Text>
-          <Text style={st.modeDesc}>在线匹配其他玩家</Text>
-        </View>
-      </TouchableOpacity>
-
-      <View style={st.lanGuide}>
-        <Text style={st.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
-        <Text style={st.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{"\n"}
-          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
-          3. 连接成功后自动匹配开始对战
-        </Text>
-      </View>
-    </ScrollView>
-  );
 }
 
 function OnlineWaiting({ onCancel }) {
@@ -337,29 +293,14 @@ export default function RockPaperScissors() {
     }
   }, [opponentLeft, leaveGame]);
 
-  // Mode selection
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={st.container} edges={["bottom"]}>
-        <GameHeader title="剪刀石头布" onBack={handleBack} />
-        <ModeSelect
-          onSelect={(mode) => {
-            if (mode === MODE.ONLINE) {
-              setShowLanModal(true);
-            } else {
-              resetAll();
-              setGameMode(mode);
-            }
-          }}
-        />
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      resetAll();
+    }
+  }, [gameMode, resetAll]);
 
   // Online waiting
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
@@ -508,6 +449,12 @@ export default function RockPaperScissors() {
         />
       )}
 
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
+      />
+
     </SafeAreaView>
   );
 }
@@ -570,20 +517,6 @@ const st = StyleSheet.create({
   },
   historyEmoji: { fontSize: 16 },
   historyResult: { fontSize: 14, fontWeight: '700' },
-  // 模式选择
-  modeContainer: sharedStyles.modeContainer,
-  modeTitle: { fontSize: 24, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 30 },
-  modeCard: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: { fontSize: 18, fontWeight: '700', color: '#263128' },
-  modeDesc: { fontSize: 13, color: '#6c6c60', marginTop: 4 },
-  lanGuide: {
-    marginTop: 28, backgroundColor: 'rgba(13, 15, 33, 0.92)', borderRadius: 16, padding: 16,
-    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
-  },
-  lanGuideTitle: { fontSize: 15, fontWeight: '700', color: '#d7def6', marginBottom: 10 },
-  lanGuideText: { fontSize: 13, color: '#d7def6', lineHeight: 22 },
-
   // 等待匹配
   waitingContainer: sharedStyles.waitingContainer,
   waitingText: sharedStyles.waitingText,

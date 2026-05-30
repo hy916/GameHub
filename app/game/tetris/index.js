@@ -637,6 +637,7 @@ export default function TetrisGame() {
           <GameResultOverlay
             result="lose"
             title="游戏结束"
+            reward={{ coins: 5, exp: 5 }}
             stats={[{ label: '最终得分', value: score }]}
             primaryLabel="再来一局"
             onPrimaryPress={() => {

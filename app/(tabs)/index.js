@@ -1,13 +1,10 @@
 import { useNavigation } from "@react-navigation/native";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BackHandler, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { BackHandler, useWindowDimensions, View } from "react-native";
 
 import NotifyModal from "../../components/nexplay/NotifyModal";
 import TabBar from "../../components/nexplay/TabBar";
-import LanRoomModal from "../../components/game/LanRoomModal";
-import { useLan } from "../../contexts/LanContext";
 import {
   gameLibrary,
   getGamesByIds,
@@ -39,10 +36,8 @@ import {
 export default function NexplayPrototype() {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
-  const { status: lanStatus, isHost, disconnect } = useLan();
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(null);
   const [screen, setScreen] = useState("home");
-  const [showGlobalLan, setShowGlobalLan] = useState(false);
   const [selectedGame, setSelectedGame] = useState(gameLibrary[0]);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [profile, setProfile] = useState(null);
@@ -118,6 +113,16 @@ export default function NexplayPrototype() {
   }, [canHandleInternalBack, handleInternalBack, navigation]);
 
   useEffect(() => {
+    if (entered === null) {
+      getPlayerProfile().then((p) => {
+        if (p?.nickname && p.nickname !== "玩家") {
+          setEntered(true);
+        } else {
+          setEntered(false);
+        }
+      }).catch(() => setEntered(false));
+      return;
+    }
     if (entered) {
       refreshProfile().catch(() => {});
       refreshGameLists().catch(() => {});
@@ -173,6 +178,7 @@ export default function NexplayPrototype() {
     setScreen("detail");
   };
 
+  if (entered === null) return null;
   if (!entered) {
     return (
       <View style={styles.desktopStage}>
@@ -288,6 +294,7 @@ export default function NexplayPrototype() {
                   profile={profile}
                   setScreen={setScreen}
                   onProfileChange={setProfile}
+                  onLogout={() => setEntered(false)}
                 />
               )}
               {screen === "pro" && <ProScreen setScreen={setScreen} />}
@@ -295,71 +302,6 @@ export default function NexplayPrototype() {
           )}
         </View>
         {showTab && <TabBar tab={activeTab} setScreen={setScreen} />}
-        {showTab && (
-          <TouchableOpacity
-            style={{
-              position: "absolute",
-              top: 50,
-              right: 16,
-              zIndex: 50,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-              borderRadius: 20,
-              backgroundColor:
-                lanStatus === "connected"
-                  ? "rgba(57, 231, 255, 0.18)"
-                  : "rgba(139, 154, 190, 0.15)",
-              borderWidth: 1,
-              borderColor:
-                lanStatus === "connected"
-                  ? "rgba(57, 231, 255, 0.5)"
-                  : "rgba(139, 154, 190, 0.3)",
-            }}
-            onPress={() => {
-              if (lanStatus === "connected" || lanStatus === "playing") {
-                disconnect();
-              } else {
-                setShowGlobalLan(true);
-              }
-            }}
-          >
-            <View
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor:
-                  lanStatus === "connected" || lanStatus === "playing"
-                    ? "#39e7ff"
-                    : "#66708e",
-              }}
-            />
-            <Text
-              style={{
-                color:
-                  lanStatus === "connected" || lanStatus === "playing"
-                    ? "#39e7ff"
-                    : "#93a1c7",
-                fontSize: 13,
-                fontWeight: "700",
-              }}
-            >
-              {lanStatus === "connected" || lanStatus === "playing"
-                ? isHost
-                  ? "关闭"
-                  : "离开"
-                : "局域网"}
-            </Text>
-          </TouchableOpacity>
-        )}
-        <LanRoomModal
-          visible={showGlobalLan}
-          onClose={() => setShowGlobalLan(false)}
-          onConnected={() => setShowGlobalLan(false)}
-        />
         <NotifyModal
           visible={noticeOpen}
           onClose={() => setNoticeOpen(false)}

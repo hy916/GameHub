@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;

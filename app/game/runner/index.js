@@ -1243,6 +1243,7 @@ export default function RunnerGame() {
           <GameResultOverlay
             result="lose"
             title="游戏结束"
+            reward={{ coins: 5, exp: 5 }}
             stats={[
               { label: "距离", value: `${Math.floor(score / 10)}m` },
               bestScore > 0 && {

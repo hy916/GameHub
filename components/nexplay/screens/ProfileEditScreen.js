@@ -8,7 +8,7 @@ import { AvatarWithFrame, Background, FieldLabel, PrimaryButton } from "../compo
 import { neon, profileArt } from "../constants";
 import styles from "../styles";
 
-function ProfileEditScreen({ profile, setScreen, onProfileChange }) {
+function ProfileEditScreen({ profile, setScreen, onProfileChange, onLogout }) {
   const [draft, setDraft] = useState(() => ({
     nickname: profile?.nickname || "玩家",
     avatarUri: profile?.avatarUri || null,
@@ -51,6 +51,19 @@ function ProfileEditScreen({ profile, setScreen, onProfileChange }) {
     });
     onProfileChange?.(nextProfile);
     setScreen("profile");
+  };
+
+  const handleLogout = () => {
+    Alert.alert("退出登录", "确定要退出登录吗？", [
+      { text: "取消", style: "cancel" },
+      {
+        text: "退出",
+        style: "destructive",
+        onPress: () => {
+          onLogout?.();
+        },
+      },
+    ]);
   };
 
   return (
@@ -139,6 +152,13 @@ function ProfileEditScreen({ profile, setScreen, onProfileChange }) {
         <PrimaryButton onPress={saveProfile} style={styles.saveProfileButton}>
           保存资料
         </PrimaryButton>
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogout}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.logoutButtonText}>退出登录</Text>
+        </TouchableOpacity>
       </ScrollView>
     </Background>
   );

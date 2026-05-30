@@ -135,10 +135,10 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     }
   }, [visible, startDiscovery, refreshDiscovery]);
 
-  const handleHost = () => {
+  const handleHost = async () => {
     setStep("hosting");
     setError("");
-    startHost(localIp);
+    await startHost();
   };
 
   const handleJoin = (ip) => {
@@ -218,7 +218,10 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
                         onPress={() => handleJoin(room.ip)}
                       >
                         <Ionicons name="game-controller" size={18} color="#39e7ff" />
-                        <Text style={styles.roomIp}>{room.ip}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.roomIp}>{room.nickname || "玩家"}</Text>
+                          <Text style={styles.roomIpSub}>{room.ip}</Text>
+                        </View>
                         <Text style={styles.roomHint}>加入</Text>
                       </TouchableOpacity>
                     ))}
@@ -279,45 +282,69 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
 
           {step === "hosting" && (
             <View style={styles.hostingWrap}>
-              <Ionicons name="home" size={40} color="#39e7ff" />
-              <Text style={styles.hostingTitle}>房间已创建</Text>
-              <Text style={styles.hostingDesc}>
-                等待对手加入你的房间
-              </Text>
-
-              <View style={styles.qrWrap}>
-                {localIp ? (
-                  <QRCode
-                    value={localIp}
-                    size={130}
-                    color="#050611"
-                    backgroundColor="#ffffff"
-                  />
-                ) : (
-                  <ActivityIndicator size="small" color="#39e7ff" />
-                )}
-              </View>
-
-              <View style={styles.ipBox}>
-                <Text style={styles.ipLabel}>你的 IP 地址</Text>
-                <View style={styles.ipRow}>
-                  <Text style={styles.ipText}>{localIp}</Text>
-                  <TouchableOpacity onPress={copyIp}>
-                    <Ionicons name="copy-outline" size={20} color="#39e7ff" />
+              {status === "idle" ? (
+                <>
+                  <Ionicons name="warning" size={40} color="#ff647a" />
+                  <Text style={[styles.hostingTitle, { color: "#ff647a" }]}>
+                    创建失败
+                  </Text>
+                  <Text style={styles.hostingDesc}>
+                    无法获取 IP 地址，请确认已连接 WiFi 后重试
+                  </Text>
+                  <TouchableOpacity style={styles.hostBtn} onPress={handleHost}>
+                    <Text style={styles.hostBtnText}>重试</Text>
                   </TouchableOpacity>
-                </View>
-                <Text style={styles.ipHint}>
-                  让对手扫描二维码或手动输入此 IP 加入
-                </Text>
-              </View>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
+                    <Text style={styles.cancelBtnText}>返回</Text>
+                  </TouchableOpacity>
+                </>
+              ) : localIp ? (
+                <>
+                  <Ionicons name="home" size={40} color="#39e7ff" />
+                  <Text style={styles.hostingTitle}>房间已创建</Text>
+                  <Text style={styles.hostingDesc}>
+                    等待对手加入你的房间
+                  </Text>
 
-              <ActivityIndicator size="small" color="#39e7ff" />
-              <Text style={styles.waitingForPlayer}>等待玩家加入...</Text>
+                  <View style={styles.qrWrap}>
+                    <QRCode
+                      value={localIp}
+                      size={130}
+                      color="#050611"
+                      backgroundColor="#ffffff"
+                    />
+                  </View>
 
+                  <View style={styles.ipBox}>
+                    <Text style={styles.ipLabel}>你的 IP 地址</Text>
+                    <View style={styles.ipRow}>
+                      <Text style={styles.ipText}>{localIp}</Text>
+                      <TouchableOpacity onPress={copyIp}>
+                        <Ionicons name="copy-outline" size={20} color="#39e7ff" />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.ipHint}>
+                      让对手扫描二维码或手动输入此 IP 加入
+                    </Text>
+                  </View>
+
+                  <ActivityIndicator size="small" color="#39e7ff" />
+                  <Text style={styles.waitingForPlayer}>等待玩家加入...</Text>
+
+                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
+                    <Text style={styles.cancelBtnText}>关闭房间</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <ActivityIndicator size="large" color="#39e7ff" />
+                  <Text style={styles.waitingText}>正在创建房间...</Text>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
+                    <Text style={styles.cancelBtnText}>取消</Text>
+                  </TouchableOpacity>
+                </>
+              )}
               {error ? <Text style={styles.error}>{error}</Text> : null}
-              <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                <Text style={styles.cancelBtnText}>关闭房间</Text>
-              </TouchableOpacity>
             </View>
           )}
 
@@ -423,10 +450,15 @@ const styles = StyleSheet.create({
     borderColor: "rgba(57, 231, 255, 0.2)",
   },
   roomIp: {
-    flex: 1,
     color: "#fff",
     fontSize: 15,
     fontWeight: "600",
+  },
+  roomIpSub: {
+    color: "#66708e",
+    fontSize: 12,
+    fontWeight: "400",
+    marginTop: 2,
   },
   roomHint: {
     color: "#39e7ff",

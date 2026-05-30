@@ -20,6 +20,7 @@ import { LottieBurst } from '../../../components/chengyu/LottieBurst';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 import { haptic, playSound, preloadGameSounds, startBgm, stopBgm, unloadGameSounds } from '../../../utils/chengyu/feedback';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
@@ -118,6 +119,7 @@ export default function App() {
   const [burst, setBurst] = useState(null);
   const toastTimer = useRef(null);
   const launchHandledRef = useRef(false);
+  const rewardGivenRef = useRef(false);
 
   useEffect(() => {
     AsyncStorage.getItem(SAVE_KEY).then(raw => {
@@ -132,7 +134,18 @@ export default function App() {
     AsyncStorage.setItem(SAVE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!modal || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isWin = modal.type === 'win';
+    const coins = isWin ? 10 : 5;
+    const exp = isWin ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [modal]);
+
   const startGame = useCallback((level = 0, isDaily = false) => {
+    rewardGivenRef.current = false;
     const built = buildCards({ level, isDaily });
     playSound('click');
     haptic.tap();
@@ -333,6 +346,7 @@ function GameModal({ modal, game, onClose, replay, home, next, setStoryWord }) {
     <GameResultOverlay
       result={win ? 'win' : 'lose'}
       title={win ? '通关成功' : '槽位已满'}
+      reward={{ coins: win ? 10 : 5, exp: win ? 10 : 5 }}
       subtitle={win ? starText(modal.stars) : undefined}
       stats={win ? [{ label: '得分', value: game.score }] : []}
       message={win ? undefined : '没有可匹配的成语，重来一局吧。'}

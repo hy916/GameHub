@@ -22,6 +22,7 @@ import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from '../../../utils/storage';
 import { useLan } from '../../../contexts/LanContext';
 import {
   countNextIdioms,
@@ -38,7 +39,7 @@ import {
 
 const { width, height } = Dimensions.get('window');
 
-const MODE = { SELECT: 'select', SOLO: 'solo', AI: 'ai', ONLINE: 'online' };
+const MODE = { SOLO: 'solo', AI: 'ai', ONLINE: 'online' };
 
 const DIFFICULTIES = [
   { key: 'easy', label: '简单', desc: '助手随机接龙' },
@@ -52,119 +53,6 @@ function getLastWord(chain) {
 
 function getLastChar(word) {
   return word ? word[word.length - 1] : '';
-}
-
-function DifficultyTabs({ value, onChange }) {
-  return (
-    <View style={st.difficultyTabs}>
-      {DIFFICULTIES.map((item) => {
-        const active = value === item.key;
-        return (
-          <TouchableOpacity
-            key={item.key}
-            style={[st.difficultyTab, active && st.difficultyTabActive]}
-            onPress={() => onChange(item.key)}
-            activeOpacity={0.78}
-          >
-            <Text style={[st.difficultyLabel, active && st.difficultyLabelActive]}>
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
-
-function ModeCard({ tone, title, desc, meta, onPress }) {
-  return (
-    <TouchableOpacity
-      style={[st.modeCard, tone && { borderColor: tone, backgroundColor: `${tone}12` }]}
-      onPress={onPress}
-      activeOpacity={0.78}
-    >
-      <View style={[st.modeStripe, tone && { backgroundColor: tone }]} />
-      <View style={st.modeTextWrap}>
-        <Text style={st.modeName}>{title}</Text>
-        <Text style={st.modeDesc}>{desc}</Text>
-        {meta ? <Text style={st.modeMeta}>{meta}</Text> : null}
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-function ModeSelect({ aiDifficulty, onDifficultyChange, onSelect, onShowLanModal, onlineStatus }) {
-  const difficulty = DIFFICULTIES.find((item) => item.key === aiDifficulty);
-
-  return (
-    <ScrollView
-      style={st.modeContainer}
-      contentContainerStyle={st.modeContent}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={st.modeTitle}>成语接龙</Text>
-      <Text style={st.modeSubtitle}>大词库 · 提示 · 查词 · 人机对战</Text>
-
-      <View style={st.libraryPanel}>
-        <View style={st.libraryMetric}>
-          <Text style={st.libraryNumber}>{IDIOM_DICT.length}</Text>
-          <Text style={st.libraryLabel}>四字成语</Text>
-        </View>
-        <View style={st.libraryDivider} />
-        <View style={st.libraryMetric}>
-          <Text style={st.libraryNumber}>3</Text>
-          <Text style={st.libraryLabel}>提示层级</Text>
-        </View>
-        <View style={st.libraryDivider} />
-        <View style={st.libraryMetric}>
-          <Text style={st.libraryNumber}>AI</Text>
-          <Text style={st.libraryLabel}>卡位策略</Text>
-        </View>
-      </View>
-
-      <Text style={st.sectionLabel}>选择模式</Text>
-      <ModeCard
-        title="自由练习"
-        desc="随机给出开局字，连续接出更多成语"
-        meta="适合背词和熟悉接龙"
-        tone="#2f80ed"
-        onPress={() => onSelect(MODE.SOLO)}
-      />
-      <ModeCard
-        title="人机挑战"
-        desc="你接一句，助手接一句，困难模式会主动卡你"
-        meta={difficulty?.desc}
-        tone="#00a884"
-        onPress={() => onSelect(MODE.AI)}
-      />
-
-      <Text style={st.sectionLabel}>人机难度</Text>
-      <DifficultyTabs value={aiDifficulty} onChange={onDifficultyChange} />
-
-      <ModeCard
-        title="局域网对战"
-        desc="在线匹配玩家，轮流接龙"
-        meta={onlineStatus === 'idle' ? '需要先连接局域网服务器' : '服务器已连接'}
-        tone="#8e44ad"
-        onPress={() => {
-          if (onlineStatus === 'idle') {
-            onShowLanModal();
-            return;
-          }
-          onSelect(MODE.ONLINE);
-        }}
-      />
-
-      <View style={st.lanGuide}>
-        <Text style={st.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
-        <Text style={st.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{"\n"}
-          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
-          3. 连接成功后自动匹配开始对战
-        </Text>
-      </View>
-    </ScrollView>
-  );
 }
 
 function OnlineWaiting({ onCancel }) {
@@ -663,32 +551,14 @@ export default function IdiomChain() {
     }
   }, [gameMode, opponentRestart, restartSent, acceptRestart, offerRestart, resetGame]);
 
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={st.container} edges={["bottom"]}>
-        <GameHeader title="成语接龙" onBack={handleBack} />
-        <ModeSelect
-          aiDifficulty={aiDifficulty}
-          onDifficultyChange={setAiDifficulty}
-          onSelect={(mode) => {
-            if (mode === MODE.ONLINE) {
-              enterOnline();
-            } else {
-              setGameMode(mode);
-              resetGame(mode);
-            }
-          }}
-          onShowLanModal={() => setShowLanModal(true)}
-          onlineStatus={onlineStatus}
-        />
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with SOLO mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.SOLO);
+      resetGame(MODE.SOLO);
+    }
+  }, [gameMode, resetGame]);
 
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
@@ -921,6 +791,12 @@ export default function IdiomChain() {
         onClose={() => setShowLookup(false)}
         onOpenDetail={setDetailWord}
       />
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
+      />
+
     </SafeAreaView>
   );
 }
@@ -931,81 +807,6 @@ const st = StyleSheet.create({
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
-
-  modeContainer: { flex: 1, paddingHorizontal: 22 },
-  modeContent: { paddingTop: 24, paddingBottom: 40 },
-  modeTitle: { fontSize: 32, fontWeight: '900', color: '#fff', textAlign: 'center' },
-  modeSubtitle: { marginTop: 8, fontSize: 14, color: '#d7def6', textAlign: 'center' },
-  libraryPanel: {
-    marginTop: 24,
-    marginBottom: 24,
-    minHeight: 94,
-    borderRadius: 8,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  libraryMetric: { flex: 1, alignItems: 'center' },
-  libraryNumber: { fontSize: 22, color: '#fff', fontWeight: '900' },
-  libraryLabel: { marginTop: 5, color: '#d7def6', fontSize: 12, fontWeight: '700' },
-  libraryDivider: { width: 1, height: 44, backgroundColor: 'rgba(139, 154, 190, 0.3)' },
-  sectionLabel: { marginTop: 8, marginBottom: 10, color: '#d7def6', fontSize: 15, fontWeight: '800' },
-  modeCard: {
-    position: 'relative',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-    borderRadius: 8,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
-    minHeight: 96,
-    paddingVertical: 16,
-    paddingLeft: 22,
-    paddingRight: 16,
-    marginBottom: 12,
-  },
-  modeStripe: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 5,
-    backgroundColor: '#2f80ed',
-  },
-  modeTextWrap: { gap: 4 },
-  modeName: { fontSize: 19, fontWeight: '900', color: '#fff' },
-  modeDesc: { fontSize: 14, color: '#d7def6', lineHeight: 20 },
-  modeMeta: { fontSize: 12, color: '#d7def6', fontWeight: '700' },
-  difficultyTabs: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  difficultyTab: {
-    flex: 1,
-    height: 42,
-    borderRadius: 8,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  difficultyTabActive: { backgroundColor: '#39e7ff', borderColor: '#39e7ff' },
-  difficultyLabel: { color: '#d7def6', fontWeight: '800', fontSize: 14 },
-  difficultyLabelActive: { color: '#050611' },
-  lanGuide: {
-    marginTop: 14,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
-    borderRadius: 8,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-  },
-  lanGuideTitle: { fontSize: 15, fontWeight: '800', color: '#39e7ff', marginBottom: 8 },
-  lanGuideText: { fontSize: 13, color: '#d7def6', lineHeight: 22 },
 
   statsRow: {
     flexDirection: 'row',

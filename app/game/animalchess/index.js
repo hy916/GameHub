@@ -20,6 +20,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { getAIMove } from "./animalchess-ai";
+import { addGameReward } from "../../../utils/storage";
 
 const { width } = Dimensions.get("window");
 const COLS = 7;
@@ -33,7 +34,7 @@ const BOARD_PX_H = CELL * ROWS;
 
 const RED = 1;
 const BLUE = 2;
-const MODE = { SELECT: "select", LOCAL: "local", AI: "ai", ONLINE: "online" };
+const MODE = { LOCAL: "local", AI: "ai", ONLINE: "online" };
 
 const RANK = { 鼠: 0, 猫: 1, 狗: 2, 狼: 3, 豹: 4, 虎: 5, 狮: 6, 象: 7 };
 
@@ -217,6 +218,7 @@ export default function AnimalChessGame() {
   const [selected, setSelected] = useState(null);
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
+  const rewardGivenRef = useRef(false);
 
   const {
     status: onlineStatus,
@@ -287,7 +289,22 @@ export default function AnimalChessGame() {
         ? turn === RED
         : true;
 
+  // 发放奖励
+  useEffect(() => {
+    if (!winner || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const lose =
+      (gameModeRef.current === MODE.AI && winner === BLUE) ||
+      (gameModeRef.current === MODE.ONLINE &&
+        myColorRef.current &&
+        winner !== (myColorRef.current === "black" ? RED : BLUE));
+    const coins = lose ? 5 : 10;
+    const exp = lose ? 5 : 10;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [winner]);
+
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     setBoard(initBoard());
     setTurn(RED);
     setSelected(null);
@@ -446,58 +463,14 @@ export default function AnimalChessGame() {
   const sideName = (s) => (s === RED ? "红方" : "蓝方");
   const isMove = (r, c) => moves.some(([mr, mc]) => mr === r && mc === c);
 
-  // 模式选择
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={ss.container} edges={["bottom"]}>
-        <GameHeader title="斗兽棋" onBack={handleBack} />
-        <View style={ss.modeWrap}>
-          <Text style={ss.modeTitle}>选择模式</Text>
-          <TouchableOpacity
-            style={[ss.modeBtn, { backgroundColor: "#FFF8ED" }]}
-            onPress={() => {
-              restart();
-              setGameMode(MODE.LOCAL);
-            }}
-          >
-            <Text style={ss.modeEmoji}>👥</Text>
-            <View>
-              <Text style={ss.modeName}>本地双人</Text>
-              <Text style={ss.modeDesc}>两位玩家同机对弈</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[ss.modeBtn, { backgroundColor: "#EEF4FF" }]}
-            onPress={() => {
-              restart();
-              setGameMode(MODE.AI);
-            }}
-          >
-            <Text style={ss.modeEmoji}>🤖</Text>
-            <View>
-              <Text style={ss.modeName}>人机对战</Text>
-              <Text style={ss.modeDesc}>与 AI 机器人对弈</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[ss.modeBtn, { backgroundColor: "#F3F0FF" }]}
-            onPress={() => setShowLanModal(true)}
-          >
-            <Text style={ss.modeEmoji}>🌐</Text>
-            <View>
-              <Text style={ss.modeName}>局域网对战</Text>
-              <Text style={ss.modeDesc}>在线匹配其他玩家</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      restart();
+    }
+  }, [gameMode, restart]);
 
   // 局域网等待
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
@@ -510,6 +483,12 @@ export default function AnimalChessGame() {
       </SafeAreaView>
     );
   }
+
+  const isLose =
+    (gameMode === MODE.AI && winner === BLUE) ||
+    (gameMode === MODE.ONLINE &&
+      myColor &&
+      winner !== (myColor === "black" ? RED : BLUE));
 
   return (
     <SafeAreaView style={ss.container} edges={["bottom"]}>
@@ -664,15 +643,8 @@ export default function AnimalChessGame() {
 
       <GameResultOverlay
         visible={!!winner}
-        result={
-          (gameMode === MODE.AI && winner === BLUE) ||
-          (gameMode === MODE.ONLINE &&
-            myColor &&
-            winner !== (myColor === "black" ? RED : BLUE))
-            ? "lose"
-            : "win"
-        }
-        title={winner ? `${sideName(winner)} 获胜！` : ""}
+        result={isLose ? "lose" : "win"}
+        reward={{ coins: isLose ? 5 : 10, exp: isLose ? 5 : 10 }}
         primaryLabel={
           gameMode === MODE.ONLINE
             ? oppRestart
@@ -685,6 +657,12 @@ export default function AnimalChessGame() {
         onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
         secondaryLabel="返回首页"
         onSecondaryPress={handleBack}
+      />
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
       />
 
     </SafeAreaView>
@@ -700,18 +678,6 @@ const ss = StyleSheet.create({
   status: { alignItems: "center", paddingVertical: 4 },
   winText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
   turnText: { fontSize: 16, fontWeight: "600", color: "#d7def6" },
-  modeWrap: sharedStyles.modeContainer,
-  modeTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#fff",
-    textAlign: "center",
-    marginBottom: 32,
-  },
-  modeBtn: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: { fontSize: 18, fontWeight: "700", color: "#263128" },
-  modeDesc: { fontSize: 13, color: "#6c6c60", marginTop: 4 },
   waitWrap: sharedStyles.waitingContainer,
   waitText: sharedStyles.waitingText,
   scrollV: { alignItems: "center", paddingBottom: 4 },

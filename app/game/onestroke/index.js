@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   StyleSheet,
@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -388,6 +389,7 @@ export default function Game() {
         visible={won}
         result="win"
         title="一笔画完成！"
+        reward={{ coins: 10, exp: 10 }}
         subtitle={level.name}
         primaryLabel={levelIdx < LEVELS.length - 1 ? "下一关" : "再来一局"}
         onPrimaryPress={levelIdx < LEVELS.length - 1 ? nextLevel : restart}

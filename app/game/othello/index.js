@@ -9,7 +9,6 @@ import GameHeader from '../../../components/game/GameHeader';
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import {
   GameOverlay,
-  ModeSelect,
   OnlineWaiting,
   OthelloBoard,
   StatusPanel,
@@ -282,19 +281,14 @@ export default function OthelloGame() {
     restartLocalGame();
   }, [acceptRestart, mode, offerRestart, restartLocalGame, restartOffered, restartSent]);
 
-  if (mode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader title="黑白棋" onBack={goBack} />
-        <ModeSelect onSelect={selectMode} />
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!mode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setMode(MODE.LOCAL);
+      setGame(createNewGame());
+    }
+  }, [mode]);
 
   if (mode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
@@ -350,6 +344,13 @@ export default function OthelloGame() {
         onBack={goBack}
         restartLabel={restartLabel}
       />
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
+      />
+
     </SafeAreaView>
   );
 }

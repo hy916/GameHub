@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
+import { addGameReward } from '../../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
 const isTablet = width >= 768;
@@ -353,6 +354,7 @@ export default function Game() {
         visible={won || (gameOver && !won)}
         result={won ? 'win' : 'lose'}
         title={won ? '全部配对成功！' : '时间到！'}
+        reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
         subtitle={
           won
             ? `${stars >= 1 ? '⭐' : '☆'}${stars >= 2 ? '⭐' : '☆'}${stars >= 3 ? '⭐' : '☆'}`

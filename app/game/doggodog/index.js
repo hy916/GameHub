@@ -15,6 +15,7 @@ import { DOGGODOG_SVG_ICONS } from "../../../components/doggodog/SvgIcons";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
 
@@ -408,6 +409,7 @@ function reducer(state, action) {
 
 export default function DogGoDogGame() {
   const [state, dispatch] = useReducer(reducer, undefined, () => makeInitialState(1));
+  const rewardGivenRef = useRef(false);
   const { width } = useWindowDimensions();
   const boardWidth = Math.min(width - 16, 420);
   const gap = boardWidth >= 330 ? 2 : 1;
@@ -421,6 +423,20 @@ export default function DogGoDogGame() {
     codeAudio.init();
     return () => codeAudio.dispose();
   }, []);
+
+  // 发放奖励
+  useEffect(() => {
+    if (state.status === "playing") {
+      rewardGivenRef.current = false;
+      return;
+    }
+    if (rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isWin = state.status === "won";
+    const coins = isWin ? 10 : 5;
+    const exp = isWin ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [state.status]);
 
   useEffect(() => {
     if (!state.hintPair) return undefined;
@@ -529,6 +545,7 @@ export default function DogGoDogGame() {
           visible={state.status !== "playing"}
           result={state.status === "won" ? "win" : "lose"}
           title={state.message || (state.status === "won" ? "恭喜过关！" : "游戏结束")}
+          reward={{ coins: state.status === "won" ? 10 : 5, exp: state.status === "won" ? 10 : 5 }}
           stats={[
             { label: "关卡", value: state.level },
             { label: "分数", value: state.score },

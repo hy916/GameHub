@@ -17,6 +17,7 @@ import { SlotBar } from "../../../components/codeandcode/SlotBar";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
 
@@ -27,6 +28,7 @@ export default function CodeAndCodeGame() {
     createInitialState
   );
   const previousStatus = useRef("playing");
+  const rewardGivenRef = useRef(false);
 
   useEffect(() => {
     codeAudio.init();
@@ -59,7 +61,18 @@ export default function CodeAndCodeGame() {
     }
   }, [state.status]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (state.status === "playing" || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isWin = state.status === "won";
+    const coins = isWin ? 10 : 5;
+    const exp = isWin ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [state.status]);
+
   const restartStatus = () => {
+    rewardGivenRef.current = false;
     previousStatus.current = "playing";
   };
 
@@ -218,6 +231,7 @@ function ResultModal({ status, score, moves, level, message, onReset, onNext }) 
       visible={visible}
       result={won ? "win" : "lose"}
       title={won ? "通关成功" : "游戏失败"}
+      reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
       subtitle={won ? "当前关卡所有卡牌已完成三消。" : message || "槽位已满。"}
       stats={[
         { label: "关卡", value: level },

@@ -597,6 +597,7 @@ export default function Game() {
         visible={won}
         result="win"
         title={isLastLevel ? '全部通关！' : '通关成功！'}
+        reward={{ coins: 10, exp: 10 }}
         stats={[
           { label: '步数', value: moves },
           { label: '推箱', value: pushes },

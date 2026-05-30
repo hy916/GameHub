@@ -1,12 +1,14 @@
 import TcpSocket from "react-native-tcp-socket";
 import UdpSocket from "react-native-udp";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import * as Network from "expo-network";
+
+import { getPlayerProfile } from "../utils/storage";
 
 const LanContext = createContext(null);
 
 const TCP_PORT = 3456;
 const UDP_PORT = 3457;
-const DISCOVERY_MSG = "GAMEHUB_ROOM";
 
 function getBroadcastIp(ip) {
   const parts = ip.split(".");
@@ -15,20 +17,12 @@ function getBroadcastIp(ip) {
   return parts.join(".");
 }
 
-function getLocalIp() {
-  return new Promise((resolve) => {
-    try {
-      const socket = TcpSocket.createConnection({ port: 80, host: "8.8.8.8" }, () => {
-        const addr = socket.address();
-        socket.destroy();
-        resolve(addr?.address || "");
-      });
-      socket.on("error", () => resolve(""));
-      setTimeout(() => resolve(""), 2000);
-    } catch {
-      resolve("");
-    }
-  });
+async function getLocalIp() {
+  try {
+    return await Network.getIpAddressAsync() || "";
+  } catch {
+    return "";
+  }
 }
 
 export function LanProvider({ children }) {
@@ -59,6 +53,8 @@ export function LanProvider({ children }) {
   const discoveredRef = useRef([]);
   const hostBuffRef = useRef("");
   const clientBuffRef = useRef("");
+  const hostReadyRef = useRef(false);
+  const clientReadyRef = useRef(false);
 
   const closeDiscoveryUdp = useCallback(() => {
     if (discoveryUdpRef.current) {
@@ -94,12 +90,15 @@ export function LanProvider({ children }) {
 
       udp.on("message", (msg, rinfo) => {
         const text = typeof msg === "string" ? msg : String(msg);
-        if (text === DISCOVERY_MSG && rinfo.address !== localIp) {
-          const exists = discoveredRef.current.find((r) => r.ip === rinfo.address);
-          if (!exists) {
-            discoveredRef.current = [...discoveredRef.current, { ip: rinfo.address, foundAt: Date.now() }];
-            setDiscoveredRooms([...discoveredRef.current]);
-          }
+        if (rinfo.address === localIp) return;
+        let parsed;
+        try { parsed = JSON.parse(text.trim()); } catch { return; }
+        if (parsed.type !== "discovery") return;
+        const nickname = parsed.nickname || "玩家";
+        const exists = discoveredRef.current.find((r) => r.ip === rinfo.address);
+        if (!exists) {
+          discoveredRef.current = [...discoveredRef.current, { ip: rinfo.address, nickname, foundAt: Date.now() }];
+          setDiscoveredRooms([...discoveredRef.current]);
         }
       });
 
@@ -125,10 +124,18 @@ export function LanProvider({ children }) {
 
       udp.bind(UDP_PORT + 1);
 
-      udp.on("listening", () => {
+      udp.on("listening", async () => {
         try { udp.setBroadcast(true); } catch {}
-        broadcastTimerRef.current = setInterval(() => {
-          try { udp.send(DISCOVERY_MSG, 0, DISCOVERY_MSG.length, UDP_PORT, broadcast); } catch {}
+        broadcastTimerRef.current = setInterval(async () => {
+          try {
+            let nickname = "玩家";
+            try {
+              const profile = await getPlayerProfile();
+              nickname = profile?.nickname || "玩家";
+            } catch {}
+            const msg = JSON.stringify({ type: "discovery", nickname }) + "\n";
+            udp.send(msg, 0, msg.length, UDP_PORT, broadcast);
+          } catch {}
         }, 1500);
       });
 
@@ -158,6 +165,8 @@ export function LanProvider({ children }) {
     setRestartSent(false);
     setDiscoveredRooms([]);
     gameTypeRef.current = null;
+    hostReadyRef.current = false;
+    clientReadyRef.current = false;
     hostBuffRef.current = "";
     clientBuffRef.current = "";
   }, [closeBroadcastUdp, closeDiscoveryUdp]);
@@ -181,6 +190,20 @@ export function LanProvider({ children }) {
     }
   }, []);
 
+  const tryStartGame = useCallback(() => {
+    if (!isHost) return;
+    if (!hostReadyRef.current || !clientReadyRef.current) return;
+    sendToClient({ type: "game_start", color: "white" });
+    setMyColor("black");
+    setStatus("playing");
+    setOpponentLeft(false);
+    setRestartOffered(false);
+    setRestartSent(false);
+    if (onGameStartRef.current) {
+      onGameStartRef.current({ color: "black" });
+    }
+  }, [isHost, sendToClient]);
+
   const processMessage = useCallback((msg) => {
     switch (msg.type) {
       case "game_start": {
@@ -198,19 +221,27 @@ export function LanProvider({ children }) {
         break;
       }
 
-      case "find_match": {
-        gameTypeRef.current = msg.game;
-        setStatus("matching");
+      case "join_request": {
         if (isHost) {
-          sendToClient({ type: "game_start", color: "white" });
-          setMyColor("black");
-          setStatus("playing");
-          setOpponentLeft(false);
-          setRestartOffered(false);
-          setRestartSent(false);
-          if (onGameStartRef.current) {
-            onGameStartRef.current({ color: "black" });
-          }
+          clientReadyRef.current = true;
+          tryStartGame();
+        }
+        break;
+      }
+
+      case "leave_game": {
+        setOpponentLeft(false);
+        setRestartOffered(false);
+        setRestartSent(false);
+        hostReadyRef.current = false;
+        clientReadyRef.current = false;
+        if (!isHost) {
+          setMyColor(null);
+          setStatus("connected");
+          onMoveRef.current = null;
+          onGameStartRef.current = null;
+          onGameOverRef.current = null;
+          onPhraseRef.current = null;
         }
         break;
       }
@@ -243,7 +274,7 @@ export function LanProvider({ children }) {
         }
         break;
     }
-  }, [isHost, sendToClient]);
+  }, [isHost, sendToClient, tryStartGame]);
 
   const handleHostData = useCallback((raw) => {
     const data = typeof raw === "string" ? raw : String(raw);
@@ -279,9 +310,21 @@ export function LanProvider({ children }) {
     }
   }, [processMessage]);
 
-  const startHost = useCallback((ip) => {
+  const startHost = useCallback(async () => {
     disconnect();
-    const hostIp = ip || localIp;
+    setStatus("connecting");
+
+    let hostIp = localIp;
+    if (!hostIp) {
+      hostIp = await getLocalIp();
+      if (hostIp) setLocalIp(hostIp);
+    }
+
+    if (!hostIp) {
+      setStatus("idle");
+      return;
+    }
+
     const server = TcpSocket.createServer((socket) => {
       clientSocketRef.current = socket;
 
@@ -298,31 +341,22 @@ export function LanProvider({ children }) {
       });
 
       if (statusRef.current === "matching") {
-        sendToClient({ type: "game_start", color: "white" });
-        setMyColor("black");
-        setStatus("playing");
-        setOpponentLeft(false);
-        setRestartOffered(false);
-        setRestartSent(false);
-        if (onGameStartRef.current) {
-          onGameStartRef.current({ color: "black" });
-        }
+        tryStartGame();
       }
     });
 
     server.on("error", () => {
       setStatus("idle");
       setIsHost(false);
+      serverRef.current = null;
     });
 
     server.listen({ port: TCP_PORT, host: "0.0.0.0" }, () => {
       serverRef.current = server;
       setIsHost(true);
+      setLocalIp(hostIp);
       setStatus("connected");
-      if (hostIp) {
-        setLocalIp(hostIp);
-        startBroadcast(hostIp);
-      }
+      startBroadcast(hostIp);
     });
   }, [disconnect, handleHostData, localIp, startBroadcast]);
 
@@ -342,6 +376,9 @@ export function LanProvider({ children }) {
 
   const joinGame = useCallback((gameType, callbacks) => {
     if (!clientSocketRef.current && !isHost) return false;
+
+    if (statusRef.current === "playing") return false;
+
     gameTypeRef.current = gameType;
     onMoveRef.current = callbacks.onMove || null;
     onGameStartRef.current = callbacks.onGameStart || null;
@@ -352,26 +389,22 @@ export function LanProvider({ children }) {
     setRestartSent(false);
 
     if (isHost) {
-      const client = clientSocketRef.current;
-      if (client) {
-        sendToClient({ type: "game_start", color: "white" });
-        setMyColor("black");
-        setStatus("playing");
-        if (onGameStartRef.current) {
-          onGameStartRef.current({ color: "black" });
-        }
-      } else {
-        setStatus("matching");
-      }
-    } else {
+      hostReadyRef.current = true;
+      setMyColor(null);
       setStatus("matching");
-      sendToHost({ type: "find_match", game: gameType });
+      tryStartGame();
+    } else {
+      setMyColor(null);
+      setStatus("matching");
+      sendToHost({ type: "join_request" });
     }
     return true;
-  }, [isHost, sendToClient, sendToHost]);
+  }, [isHost, sendToHost, tryStartGame]);
 
   const cancelMatch = useCallback(() => {
     sendToClient({ type: "cancel_match" });
+    hostReadyRef.current = false;
+    clientReadyRef.current = false;
     setStatus("connected");
     gameTypeRef.current = null;
   }, [sendToClient]);
@@ -393,13 +426,19 @@ export function LanProvider({ children }) {
   }, [sendMsg]);
 
   const leaveGame = useCallback(() => {
-    sendMsg({ type: "leave" });
+    sendMsg({ type: "leave_game" });
     setStatus("connected");
     setMyColor(null);
     setOpponentLeft(false);
     setRestartOffered(false);
     setRestartSent(false);
     gameTypeRef.current = null;
+    hostReadyRef.current = false;
+    clientReadyRef.current = false;
+    onMoveRef.current = null;
+    onGameStartRef.current = null;
+    onGameOverRef.current = null;
+    onPhraseRef.current = null;
   }, [sendMsg]);
 
   const offerRestart = useCallback(() => {

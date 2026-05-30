@@ -18,6 +18,7 @@ import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import { addGameReward } from '../../../utils/storage';
 import { getAIMove } from './chinesechess-ai';
 
 const { width, height } = Dimensions.get('window');
@@ -47,7 +48,7 @@ const ROOK = 'rook';
 const CANNON = 'cannon';
 const PAWN = 'pawn';
 
-const MODE = { SELECT: 'select', LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
+const MODE = { LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
 
 function initBoard() {
   const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -282,59 +283,6 @@ function boardHash(board) {
   return h;
 }
 
-function ModeSelect({ onSelect }) {
-  return (
-    <ScrollView style={s.modeContainer} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={s.modeTitle}>选择模式</Text>
-
-      <TouchableOpacity
-        style={[s.modeCard, { backgroundColor: '#FFF8ED' }]}
-        onPress={() => onSelect(MODE.LOCAL)}
-        activeOpacity={0.7}
-      >
-        <Text style={s.modeEmoji}>👥</Text>
-        <View>
-          <Text style={s.modeName}>本地双人</Text>
-          <Text style={s.modeDesc}>两位玩家同机对弈</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[s.modeCard, { backgroundColor: '#EEF4FF' }]}
-        onPress={() => onSelect(MODE.AI)}
-        activeOpacity={0.7}
-      >
-        <Text style={s.modeEmoji}>🤖</Text>
-        <View>
-          <Text style={s.modeName}>人机对战</Text>
-          <Text style={s.modeDesc}>与 AI 机器人对弈</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[s.modeCard, { backgroundColor: '#F3F0FF' }]}
-        onPress={() => onSelect(MODE.ONLINE)}
-        activeOpacity={0.7}
-      >
-        <Text style={s.modeEmoji}>🌐</Text>
-        <View>
-          <Text style={s.modeName}>局域网对战</Text>
-          <Text style={s.modeDesc}>在线匹配其他玩家</Text>
-        </View>
-      </TouchableOpacity>
-
-      <View style={s.lanGuide}>
-        <Text style={s.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
-        <Text style={s.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{"\n"}
-          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
-          3. 连接成功后自动匹配开始对战
-        </Text>
-      </View>
-    </ScrollView>
-  );
-}
-
 function OnlineWaiting({ onCancel }) {
   return (
     <View style={s.waitingContainer}>
@@ -443,6 +391,9 @@ export default function ChineseChessGame() {
   winnerRef.current = winner;
   const gameModeRef = useRef(gameMode);
   gameModeRef.current = gameMode;
+  const myColorRef = useRef(myColor);
+  myColorRef.current = myColor;
+  const rewardGivenRef = useRef(false);
 
   const isMyOnlineTurn =
     (myColor === 'white' && turn === RED) ||
@@ -552,7 +503,22 @@ export default function ChineseChessGame() {
     }
   }, [selected, moves, canMove, trackCheck, sendMsg]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!winner || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isLose =
+      (gameModeRef.current === MODE.AI && winner === BLACK) ||
+      (gameModeRef.current === MODE.ONLINE &&
+        myColorRef.current &&
+        winner !== (myColorRef.current === 'white' ? RED : BLACK));
+    const coins = winner === 'draw' ? 5 : isLose ? 5 : 10;
+    const exp = winner === 'draw' ? 5 : isLose ? 5 : 10;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [winner]);
+
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setBoard(initBoard());
     setTurn(RED);
@@ -645,24 +611,14 @@ export default function ChineseChessGame() {
     return '';
   };
 
-  // Mode select screen
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={s.container} edges={["bottom"]}>
-        <GameHeader title="中国象棋" onBack={handleBack} />
-        <ModeSelect onSelect={(m) => {
-          if (m === MODE.ONLINE) { setShowLanModal(true); return; }
-          setGameMode(m);
-          restart();
-        }} />
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      restart();
+    }
+  }, [gameMode, restart]);
 
   // Online waiting screen
   if (gameMode === MODE.ONLINE && onlineStatus === 'matching') {
@@ -800,6 +756,26 @@ export default function ChineseChessGame() {
               : 'win'
         }
         title={winner === 'draw' ? '和棋' : winner ? `${sideName(winner)} 获胜！` : ''}
+        reward={{
+          coins:
+            winner === 'draw'
+              ? 5
+              : (gameMode === MODE.AI && winner === BLACK) ||
+                  (gameMode === MODE.ONLINE &&
+                    myColor &&
+                    winner !== (myColor === 'white' ? RED : BLACK))
+                ? 5
+                : 10,
+          exp:
+            winner === 'draw'
+              ? 5
+              : (gameMode === MODE.AI && winner === BLACK) ||
+                  (gameMode === MODE.ONLINE &&
+                    myColor &&
+                    winner !== (myColor === 'white' ? RED : BLACK))
+                ? 5
+                : 10,
+        }}
         message={gameMode === MODE.ONLINE && restartSent && !opponentRestart ? '等待对手同意...' : undefined}
         primaryLabel={
           gameMode === MODE.ONLINE
@@ -819,6 +795,12 @@ export default function ChineseChessGame() {
         }
         secondaryLabel="返回首页"
         onSecondaryPress={handleBack}
+      />
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
       />
 
     </SafeAreaView>
@@ -892,17 +874,6 @@ const s = StyleSheet.create({
     position: 'absolute', borderWidth: 3, borderColor: '#ffa726',
     zIndex: 1,
   },
-  modeContainer: sharedStyles.modeContainer,
-  modeTitle: { fontSize: 22, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 20 },
-  modeCard: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: { fontSize: 18, fontWeight: '600', color: '#263128', marginBottom: 4 },
-  modeDesc: { fontSize: 14, color: '#6c6c60' },
-  lanGuide: {
-    marginTop: 20, backgroundColor: 'rgba(13, 15, 33, 0.92)', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)',
-  },
-  lanGuideTitle: { fontSize: 15, fontWeight: '600', color: '#d7def6', marginBottom: 8 },
-  lanGuideText: { fontSize: 13, color: '#d7def6', lineHeight: 22 },
   waitingContainer: sharedStyles.waitingContainer,
   waitingText: sharedStyles.waitingText,
   cancelBtn: sharedStyles.cancelBtn,

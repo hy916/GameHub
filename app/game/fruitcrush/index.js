@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from '../../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
 const ROWS = 8;
@@ -77,6 +78,7 @@ function Overlay({ score, maxChain, onRestart, onBack }) {
     <GameResultOverlay
       result="lose"
       title="游戏结束"
+      reward={{ coins: 5, exp: 5 }}
       stats={[
         { label: '得分', value: score },
         { label: '最长消除链', value: maxChain },
@@ -103,6 +105,7 @@ export default function FruitCrushGame() {
   const [maxChain, setMaxChain] = useState(0);
   const [animating, setAnimating] = useState(false);
   const [gameOver, setGameOver] = useState(false);
+  const rewardGivenRef = useRef(false);
   const soundRef = useRef(null);
 
   useEffect(() => {
@@ -189,7 +192,15 @@ export default function FruitCrushGame() {
     }, 100);
   }, [board, selected, animating, gameOver, score, targetScore, playSound, processBoard]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!gameOver || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    addGameReward({ coins: 5, exp: 5 }).catch(() => {});
+  }, [gameOver]);
+
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     setBoard(createBoard());
     setSelected(null);
     setScore(0);

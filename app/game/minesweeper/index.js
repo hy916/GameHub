@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
+import { addGameReward } from '../../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
 const MODES = [
@@ -296,6 +297,7 @@ export default function MineSweeper() {
         visible={gameOver}
         result={won ? 'win' : 'lose'}
         title={won ? '扫雷成功！' : '踩到雷了！'}
+        reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
         stats={won ? [{ label: '用时', value: formatTime(timer) }] : []}
         primaryLabel="再来一局"
         onPrimaryPress={() => {

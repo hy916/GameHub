@@ -17,6 +17,7 @@ import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import { addGameReward } from '../../../utils/storage';
 import { getAIMove } from './go-ai';
 
 const { width } = Dimensions.get('window');
@@ -31,7 +32,7 @@ const EMPTY = 0;
 const BLACK = 1;
 const WHITE = 2;
 
-const MODE = { SELECT: 'select', LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
+const MODE = { LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
 const DIRS = [[0,1],[0,-1],[1,0],[-1,0]];
 
 // 19×19 标准星位
@@ -404,30 +405,14 @@ export default function GoGame() {
 
   // ---- Render ----
 
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={ss.container} edges={["bottom"]}>
-        <GameHeader title="围棋 19×19" onBack={handleBack} />
-        <View style={ss.modeContainer}>
-          <Text style={ss.modeTitle}>选择模式</Text>
-          <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#FFF8ED' }]} onPress={() => { restart(); setGameMode(MODE.LOCAL); }}>
-            <Text style={ss.modeEmoji}>👥</Text><View><Text style={ss.modeName}>本地双人</Text><Text style={ss.modeDesc}>两位玩家同机对弈</Text></View>
-          </TouchableOpacity>
-          <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#EEF4FF' }]} onPress={() => { restart(); setGameMode(MODE.AI); }}>
-            <Text style={ss.modeEmoji}>🤖</Text><View><Text style={ss.modeName}>人机对战</Text><Text style={ss.modeDesc}>与 AI 机器人对弈</Text></View>
-          </TouchableOpacity>
-          <TouchableOpacity style={[ss.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={() => setShowLanModal(true)}>
-            <Text style={ss.modeEmoji}>🌐</Text><View><Text style={ss.modeName}>局域网对战</Text><Text style={ss.modeDesc}>在线匹配其他玩家</Text></View>
-          </TouchableOpacity>
-        </View>
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      restart();
+    }
+  }, [gameMode, restart]);
 
   // Online connecting
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
@@ -538,10 +523,36 @@ export default function GoGame() {
               : 'win'
         }
         title={winner === 'draw' ? '平局！' : winner === BLACK ? '黑棋获胜！' : '白棋获胜！'}
+        reward={{
+          coins:
+            winner === 'draw'
+              ? 5
+              : (gameMode === MODE.AI && winner === WHITE) ||
+                  (gameMode === MODE.ONLINE &&
+                    myColor &&
+                    winner !== (myColor === 'black' ? BLACK : WHITE))
+                ? 5
+                : 10,
+          exp:
+            winner === 'draw'
+              ? 5
+              : (gameMode === MODE.AI && winner === WHITE) ||
+                  (gameMode === MODE.ONLINE &&
+                    myColor &&
+                    winner !== (myColor === 'black' ? BLACK : WHITE))
+                ? 5
+                : 10,
+        }}
         primaryLabel={gameMode === MODE.ONLINE ? (oppRestart ? '同意重新开始' : restartSent ? '已发送' : '重新开始') : '再来一局'}
         onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
         secondaryLabel="返回首页"
         onSecondaryPress={handleBack}
+      />
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
       />
 
     </SafeAreaView>
@@ -573,12 +584,6 @@ const ss = StyleSheet.create({
   actionBar: { alignItems: 'center', paddingVertical: 10 },
   passBtn: sharedStyles.cancelBtn,
   passText: sharedStyles.cancelBtnText,
-  modeContainer: sharedStyles.modeContainer,
-  modeTitle: { fontSize: 24, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 32 },
-  modeCard: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: { fontSize: 18, fontWeight: '700', color: '#263128' },
-  modeDesc: { fontSize: 13, color: '#6c6c60', marginTop: 4 },
   waitWrap: sharedStyles.waitingContainer,
   waitText: sharedStyles.waitingText,
 });

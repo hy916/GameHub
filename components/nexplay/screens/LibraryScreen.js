@@ -11,11 +11,16 @@ import {
 } from "react-native";
 
 import { Background } from "../components";
-import { art, gameLibrary, getGameImage, neon, uiIcons } from "../constants";
+import { art, gameLibrary, getGameImage, neon, playOptionConfig, uiIcons } from "../constants";
 import styles from "../styles";
+
+const lanGameIds = new Set(Object.keys(playOptionConfig).filter(
+  (id) => playOptionConfig[id]?.options?.some(([key]) => key === "online")
+));
 
 const tabs = [
   { label: "全部", icon: "apps" },
+  { label: "联机", icon: "wifi" },
   { label: "益智", icon: "brain" },
   { label: "棋类", icon: "chess-knight" },
   { label: "卡牌", icon: "cards-playing-spade-multiple" },
@@ -23,7 +28,7 @@ const tabs = [
   { label: "消除", icon: "star-box" },
   { label: "趣味", icon: "emoticon-happy" },
 ];
-//，，，
+
 function LibraryScreen({ openGameDetail }) {
   const [activeTab, setActiveTab] = useState("全部");
   const [query, setQuery] = useState("");
@@ -34,15 +39,16 @@ function LibraryScreen({ openGameDetail }) {
           ...counts,
           [game.tag]: (counts[game.tag] ?? 0) + 1,
         }),
-        { 全部: gameLibrary.length },
+        { 全部: gameLibrary.length, 联机: gameLibrary.filter((g) => lanGameIds.has(g.id)).length },
       ),
     [],
   );
   const visibleGames = useMemo(
-    () =>
-      activeTab === "全部"
-        ? gameLibrary
-        : gameLibrary.filter((game) => game.tag === activeTab),
+    () => {
+      if (activeTab === "全部") return gameLibrary;
+      if (activeTab === "联机") return gameLibrary.filter((game) => lanGameIds.has(game.id));
+      return gameLibrary.filter((game) => game.tag === activeTab);
+    },
     [activeTab],
   );
   const filteredGames = useMemo(() => {

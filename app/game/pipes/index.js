@@ -15,7 +15,7 @@ import GameHeader from '../../../components/game/GameHeader';
 import GameBoard from './GameBoard';
 import { generatePuzzle } from './mazeGenerator';
 import { findWaterFlow } from './pathFinder';
-import { getPipesMaxLevel, savePipesMaxLevel } from '@/utils/storage';
+import { addGameReward, getPipesMaxLevel, savePipesMaxLevel } from '@/utils/storage';
 import { LEVELS, COLORS } from './constants';
 import { sharedStyles } from '../../../constants/gameStyles';
 
@@ -175,6 +175,7 @@ export default function Game() {
         visible={won}
         result="win"
         title="水管连通！"
+        reward={{ coins: 10, exp: 10 }}
         stats={[
           { label: '关卡', value: LEVELS[levelIndex].label },
           { label: '步数', value: moves },

@@ -17,6 +17,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
@@ -40,7 +41,7 @@ const RANKS = [
   "Q",
   "K",
 ];
-const MODE = { SELECT: "select", LOCAL: "local", ONLINE: "online" };
+const MODE = { LOCAL: "local", ONLINE: "online" };
 const PLAYERS = ["black", "white"];
 
 function createDeck() {
@@ -141,6 +142,7 @@ export default function Blackjack() {
   const [message, setMessage] = useState("请下注");
   const [showOverlay, setShowOverlay] = useState(false);
   const [showLanModal, setShowLanModal] = useState(false);
+  const rewardGivenRef = useRef(false);
   const [onlineState, setOnlineState] = useState(() => createOnlineState());
   const MIN_BTN = width >= 768 ? 64 : 48;
 
@@ -380,6 +382,7 @@ export default function Blackjack() {
       }
 
       if (action === "new_round" && state.round === "over") {
+        rewardGivenRef.current = false;
         next = createOnlineState(state.chips, state.bets);
         broadcastOnlineState(next);
       }
@@ -416,6 +419,7 @@ export default function Blackjack() {
     setDeck(shuffle(createDeck()));
     setMessage("请下注");
     setShowOverlay(false);
+    rewardGivenRef.current = false;
   }, []);
 
   const startRound = useCallback(() => {
@@ -437,6 +441,7 @@ export default function Blackjack() {
     setGameState("playing");
     setMessage("请选择操作");
     setShowOverlay(false);
+    rewardGivenRef.current = false;
 
     const pVal = handValue(pHand);
     if (pVal === 21) {
@@ -606,6 +611,24 @@ export default function Blackjack() {
     }
   }, [leaveGame, opponentLeft]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (rewardGivenRef.current) return;
+    if (showOverlay && !isOnline) {
+      rewardGivenRef.current = true;
+      const res = message.includes("平") ? "draw" : message.includes("赢") ? "win" : "lose";
+      const coins = res === "win" ? 10 : 5;
+      const exp = res === "win" ? 10 : 5;
+      addGameReward({ coins, exp }).catch(() => {});
+    } else if (isOnline && onlineRound === "over" && myOnlineResult) {
+      rewardGivenRef.current = true;
+      const res = myOnlineResult.title.includes("平") ? "draw" : myOnlineResult.title.includes("赢") ? "win" : "lose";
+      const coins = res === "win" ? 10 : 5;
+      const exp = res === "win" ? 10 : 5;
+      addGameReward({ coins, exp }).catch(() => {});
+    }
+  }, [showOverlay, isOnline, onlineRound, myOnlineResult, message]);
+
   const display = useMemo(() => {
     if (!isOnline) {
       return {
@@ -655,52 +678,14 @@ export default function Blackjack() {
     playerHand,
   ]);
 
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader title="21点" onBack={handleBack} />
-        <View style={styles.modeWrap}>
-          <Text style={styles.modeTitle}>选择模式</Text>
-          <TouchableOpacity
-            style={[styles.modeCard, { backgroundColor: "#FFF8ED" }]}
-            onPress={() => {
-              resetLocal();
-              setGameMode(MODE.LOCAL);
-            }}
-          >
-            <Text style={styles.modeEmoji}>🃏</Text>
-            <View>
-              <Text style={styles.modeName}>单人闯关</Text>
-              <Text style={styles.modeDesc}>和庄家比拼点数</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.modeCard, { backgroundColor: "#F3F0FF" }]}
-            onPress={enterOnline}
-          >
-            <Text style={styles.modeEmoji}>🌐</Text>
-            <View>
-              <Text style={styles.modeName}>局域网对战</Text>
-              <Text style={styles.modeDesc}>两位玩家同桌挑战庄家</Text>
-            </View>
-          </TouchableOpacity>
-          <View style={styles.lanGuide}>
-            <Text style={styles.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
-            <Text style={styles.lanGuideText}>
-              1. 确保两台手机连接同一个 WiFi{"\n"}
-              2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
-              3. 连接成功后自动匹配开始对战
-            </Text>
-          </View>
-        </View>
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      resetLocal();
+    }
+  }, [gameMode, resetLocal]);
 
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
@@ -969,10 +954,12 @@ export default function Blackjack() {
         <GameResultOverlay
           result={message.includes("平") ? "draw" : message.includes("赢") ? "win" : "lose"}
           title={message === "爆牌了！你输了" ? "你爆牌了！" : message}
+          reward={{ coins: message.includes("赢") ? 10 : 5, exp: message.includes("赢") ? 10 : 5 }}
           stats={[{ label: "剩余筹码", value: chips }]}
           primaryLabel="再来一局"
           onPrimaryPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            rewardGivenRef.current = false;
             setShowOverlay(false);
             setGameState("betting");
             setPlayerHand([]);
@@ -994,6 +981,7 @@ export default function Blackjack() {
                 : "lose"
           }
           title={myOnlineResult.title}
+          reward={{ coins: myOnlineResult.title.includes("赢") ? 10 : 5, exp: myOnlineResult.title.includes("赢") ? 10 : 5 }}
           stats={[
             { label: "你", value: myOnlineResult.playerVal },
             { label: "庄家", value: myOnlineResult.dealerVal },
@@ -1010,6 +998,12 @@ export default function Blackjack() {
           onSecondaryPress={handleBack}
         />
       )}
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
+      />
 
     </SafeAreaView>
   );
@@ -1160,33 +1154,6 @@ const styles = StyleSheet.create({
   overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlayBackBtn: { paddingVertical: 8 },
   overlayBackText: { color: "#888", fontSize: 14 },
-  modeWrap: { padding: 24, gap: 16 },
-  modeTitle: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: "#fff",
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  modeCard: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: sharedStyles.modeName,
-  modeDesc: sharedStyles.modeDesc,
-  lanGuide: {
-    marginTop: 8,
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: "rgba(13, 18, 43, 0.94)",
-    borderWidth: 1,
-    borderColor: "rgba(74, 91, 152, 0.4)",
-  },
-  lanGuideTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#39e7ff",
-    marginBottom: 6,
-  },
-  lanGuideText: { fontSize: 13, color: "#d7def6", lineHeight: 21 },
   waitingContainer: sharedStyles.waitingContainer,
   waitingText: sharedStyles.waitingText,
   cancelBtn: sharedStyles.cancelBtn,

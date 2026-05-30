@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const { width } = Dimensions.get("window");
 const BOARD_SIZE = Math.min(width - 24, 420);
@@ -298,6 +299,7 @@ function GameScreen({ difficulty, onBack }) {
   );
   const [completed, setCompleted] = useState(false);
   const [gameOver, setGameOver] = useState(false);
+  const rewardGivenRef = useRef(false);
   const [mistakes, setMistakes] = useState(0);
   const [timer, setTimer] = useState(0);
   const historyRef = useRef([]);
@@ -315,6 +317,15 @@ function GameScreen({ difficulty, onBack }) {
     }, 1000);
 
     return () => clearInterval(timerRef.current);
+  }, [completed, gameOver]);
+
+  // 发放奖励
+  useEffect(() => {
+    if ((!completed && !gameOver) || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const coins = completed ? 10 : 5;
+    const exp = completed ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
   }, [completed, gameOver]);
 
   const pushHistory = useCallback((b, n, m) => {
@@ -502,6 +513,7 @@ function GameScreen({ difficulty, onBack }) {
   ]);
 
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     const p = generatePuzzle(diffCfg.givens);
@@ -803,7 +815,7 @@ function GameScreen({ difficulty, onBack }) {
       <GameResultOverlay
         visible={completed || gameOver}
         result={completed ? 'win' : 'lose'}
-        title={completed ? 'VICTORY' : 'DEFEAT'}
+        reward={{ coins: completed ? 10 : 5, exp: completed ? 10 : 5 }}
         subtitle={completed ? undefined : '本局已结束'}
         stats={
           completed

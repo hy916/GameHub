@@ -33,7 +33,6 @@ export const PLAYER_DISC = {
 };
 
 export const MODE = {
-  SELECT: 'select',
   LOCAL: 'local',
   AI: 'ai',
   ONLINE: 'online',

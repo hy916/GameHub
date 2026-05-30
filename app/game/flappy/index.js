@@ -22,6 +22,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -54,6 +55,7 @@ export default function FlappyGame() {
   const [bestScore, setBestScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
+  const rewardGivenRef = useRef(false);
 
   const birdYRef = useRef(birdY);
   birdYRef.current = birdY;
@@ -253,7 +255,15 @@ export default function FlappyGame() {
     router.back();
   }, []);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!gameOver || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    addGameReward({ coins: 5, exp: 5 }).catch(() => {});
+  }, [gameOver]);
+
   const restartGame = useCallback(() => {
+    rewardGivenRef.current = false;
     if (spawnTimerRef.current) clearInterval(spawnTimerRef.current);
     if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     setBirdY(height / 2);
@@ -412,6 +422,7 @@ export default function FlappyGame() {
           <GameResultOverlay
             result="lose"
             title="游戏结束"
+            reward={{ coins: 5, exp: 5 }}
             stats={[
               { label: "得分", value: score },
               bestScore > 0 && { label: "最高分", value: bestScore },

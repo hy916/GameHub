@@ -15,47 +15,6 @@ import {
 import { isValidMove } from './gameLogic';
 import { styles } from './styles';
 
-export function ModeSelect({ onSelect }) {
-  return (
-    <ScrollView style={styles.modeContainer} contentContainerStyle={styles.modeContent}>
-      <Text style={styles.modeTitle}>选择模式</Text>
-
-      <TouchableOpacity style={[styles.modeCard, styles.localCard]} onPress={() => onSelect(MODE.LOCAL)} activeOpacity={0.75}>
-        <Text style={styles.modeEmoji}>👥</Text>
-        <View style={styles.modeCopy}>
-          <Text style={styles.modeName}>本地双人</Text>
-          <Text style={styles.modeDesc}>两位玩家同机轮流对弈</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={[styles.modeCard, styles.aiCard]} onPress={() => onSelect(MODE.AI)} activeOpacity={0.75}>
-        <Text style={styles.modeEmoji}>🤖</Text>
-        <View style={styles.modeCopy}>
-          <Text style={styles.modeName}>AI 对战</Text>
-          <Text style={styles.modeDesc}>你执黑先手，AI 执白自动应棋</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={[styles.modeCard, styles.onlineCard]} onPress={() => onSelect(MODE.ONLINE)} activeOpacity={0.75}>
-        <Text style={styles.modeEmoji}>🌐</Text>
-        <View style={styles.modeCopy}>
-          <Text style={styles.modeName}>局域网对战</Text>
-          <Text style={styles.modeDesc}>匹配同一局域网内的玩家</Text>
-        </View>
-      </TouchableOpacity>
-
-      <View style={styles.lanGuide}>
-        <Text style={styles.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
-        <Text style={styles.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{"\n"}
-          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
-          3. 连接成功后自动匹配开始对战
-        </Text>
-      </View>
-    </ScrollView>
-  );
-}
-
 export function OnlineWaiting({ onCancel }) {
   return (
     <View style={styles.waitingContainer}>

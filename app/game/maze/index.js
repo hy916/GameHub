@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
@@ -163,6 +164,7 @@ export default function Game() {
   const [time, setTime] = useState(0);
   const [steps, setSteps] = useState(0);
   const [won, setWon] = useState(false);
+  const rewardGivenRef = useRef(false);
   const [showHint, setShowHint] = useState(false);
   const [hintsLeft, setHintsLeft] = useState(0);
 
@@ -175,7 +177,15 @@ export default function Game() {
   const TILE = size > 0 ? Math.floor((width - PAD * 2 - 4) / size) : 0;
   const wallThick = Math.max(1, Math.floor(TILE * 0.08));
 
+  // 发放奖励
+  useEffect(() => {
+    if (!won || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    addGameReward({ coins: 10, exp: 10 }).catch(() => {});
+  }, [won]);
+
   const initGame = useCallback((diff) => {
+    rewardGivenRef.current = false;
     const s = DIFFICULTY[diff].size;
     const newMaze = generateMaze(s);
     setMaze(newMaze);
@@ -529,6 +539,7 @@ export default function Game() {
         visible={won}
         result="win"
         title="成功逃出迷宫！"
+        reward={{ coins: 10, exp: 10 }}
         stats={[
           { label: "用时", value: formatTime(time) },
           { label: "步数", value: `${steps}步` },

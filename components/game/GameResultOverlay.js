@@ -88,11 +88,19 @@ function GameResultOverlay({
   cardStyle,
   imageStyle,
   onClose,
+  reward,
 }) {
   if (!visible) return null;
 
   const normalizedResult = normalizeResult(result);
   const config = resultConfig[normalizedResult];
+  const displayTitle =
+    title ??
+    (normalizedResult === "win"
+      ? "恭喜你，获得了胜利"
+      : normalizedResult === "draw"
+        ? "棋逢对手，不分伯仲"
+        : "不要气馁，再接再厉");
   const actionList = normalizeActions({
     actions,
     primaryLabel,
@@ -137,7 +145,7 @@ function GameResultOverlay({
           numberOfLines={1}
           adjustsFontSizeToFit
         >
-          {title ?? config.title}
+          {displayTitle}
         </Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {stats.length ? (
@@ -158,6 +166,20 @@ function GameResultOverlay({
         ) : null}
         {message ? <Text style={styles.message}>{message}</Text> : null}
         {children ? <View style={styles.extra}>{children}</View> : null}
+        {reward ? (
+          <View style={styles.rewardRow}>
+            <View style={styles.rewardItem}>
+              <Text style={styles.rewardIcon}>🪙</Text>
+              <Text style={styles.rewardValue}>+{reward.coins}</Text>
+              <Text style={styles.rewardLabel}>金币</Text>
+            </View>
+            <View style={styles.rewardItem}>
+              <Text style={styles.rewardIcon}>⭐</Text>
+              <Text style={styles.rewardValue}>+{reward.exp}</Text>
+              <Text style={styles.rewardLabel}>经验</Text>
+            </View>
+          </View>
+        ) : null}
         <View style={styles.actionStack}>
           {actionList.map((action, index) => (
             <TouchableOpacity
@@ -316,6 +338,35 @@ const styles = StyleSheet.create({
   extra: {
     width: "100%",
     marginTop: 14,
+  },
+  rewardRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 20,
+    marginTop: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+  },
+  rewardItem: {
+    alignItems: "center",
+    gap: 2,
+  },
+  rewardIcon: {
+    fontSize: 22,
+  },
+  rewardValue: {
+    color: "#ffe27a",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  rewardLabel: {
+    color: "#93a1c7",
+    fontSize: 11,
+    fontWeight: "600",
   },
   actionStack: {
     width: "100%",

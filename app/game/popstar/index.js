@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getPopstarMaxLevel, savePopstarMaxLevel } from '@/utils/storage';
+import { addGameReward, getPopstarMaxLevel, savePopstarMaxLevel } from '@/utils/storage';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
@@ -163,6 +163,7 @@ function ResultOverlay({ type, score, bonus, remaining, level, isLast, onNext, o
     <GameResultOverlay
       result={won ? 'win' : 'lose'}
       title={won ? (isLast ? '全部通关！' : '恭喜过关！') : '游戏结束'}
+      reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
       subtitle={won ? `${level.label} 完成` : undefined}
       stats={[
         { label: '得分', value: score },

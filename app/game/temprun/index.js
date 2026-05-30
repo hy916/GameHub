@@ -123,6 +123,7 @@ export default function App() {
           <GameResultOverlay
             result="lose"
             title="Game Over"
+            reward={{ coins: 5, exp: 5 }}
             stats={[{ label: "Score", value: score }]}
             primaryLabel="重新开始"
             onPrimaryPress={resetGame}

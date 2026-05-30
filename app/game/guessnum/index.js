@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   Alert,
@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from '../../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
 
@@ -48,6 +49,7 @@ export default function GuessNumber() {
   const [input, setInput] = useState('');
   const [guesses, setGuesses] = useState([]);
   const [gameOver, setGameOver] = useState(false);
+  const rewardGivenRef = useRef(false);
   const MIN_BTN = width >= 768 ? 64 : 48;
 
   const submitGuess = useCallback(() => {
@@ -79,7 +81,15 @@ export default function GuessNumber() {
     }
   }, [input, guesses, gameOver, secret]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!gameOver || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    addGameReward({ coins: 10, exp: 10 }).catch(() => {});
+  }, [gameOver]);
+
   const reset = useCallback(() => {
+    rewardGivenRef.current = false;
     setSecret(generateSecret());
     setInput('');
     setGuesses([]);
@@ -181,6 +191,7 @@ export default function GuessNumber() {
         visible={gameOver}
         result="win"
         title="恭喜猜中！"
+        reward={{ coins: 10, exp: 10 }}
         subtitle={`答案：${secret.join('')}`}
         message={`共 ${guesses.length} 次猜测 · ${rating(guesses.length)}`}
         primaryLabel="再来一局"

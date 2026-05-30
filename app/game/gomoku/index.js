@@ -26,6 +26,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 import { getAIMove } from "./gomoku-ai";
 
 const BOARD_SIZE = 15;
@@ -69,7 +70,7 @@ const EMPTY = 0;
 const BLACK = 1;
 const WHITE = 2;
 
-const MODE = { SELECT: "select", LOCAL: "local", AI: "ai", ONLINE: "online" };
+const MODE = { LOCAL: "local", AI: "ai", ONLINE: "online" };
 
 const DIRECTIONS = [
   [0, 1],
@@ -438,62 +439,6 @@ function PlayerCard({ name, score, side, active }) {
   );
 }
 
-function ModeSelect({ onSelect }) {
-  return (
-    <ScrollView
-      style={styles.modeContainer}
-      contentContainerStyle={{ paddingBottom: 40 }}
-    >
-      <Text style={styles.modeTitle}>选择模式</Text>
-
-      <TouchableOpacity
-        style={[styles.modeCard, { backgroundColor: "#FFF8ED" }]}
-        onPress={() => onSelect(MODE.LOCAL)}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.modeEmoji}>👥</Text>
-        <View>
-          <Text style={styles.modeName}>本地双人</Text>
-          <Text style={styles.modeDesc}>两位玩家同机对弈</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.modeCard, { backgroundColor: "#EEF4FF" }]}
-        onPress={() => onSelect(MODE.AI)}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.modeEmoji}>🤖</Text>
-        <View>
-          <Text style={styles.modeName}>人机对战</Text>
-          <Text style={styles.modeDesc}>与 AI 机器人对弈</Text>
-        </View>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.modeCard, { backgroundColor: "#F3F0FF" }]}
-        onPress={() => onSelect(MODE.ONLINE)}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.modeEmoji}>🌐</Text>
-        <View>
-          <Text style={styles.modeName}>局域网对战</Text>
-          <Text style={styles.modeDesc}>同 WiFi 两台手机对战</Text>
-        </View>
-      </TouchableOpacity>
-
-      <View style={styles.lanGuide}>
-        <Text style={styles.lanGuideTitle}>📡 两台手机同一 WiFi 对战</Text>
-        <Text style={styles.lanGuideText}>
-          1. 确保两台手机连接同一个 WiFi{"\n"}
-          2. 一人创建房间，另一人输入对方 IP 加入{"\n"}
-          3. 连接成功后自动匹配开始对战
-        </Text>
-      </View>
-    </ScrollView>
-  );
-}
-
 function OnlineWaiting({ onCancel }) {
   return (
     <View style={styles.waitingContainer}>
@@ -506,24 +451,19 @@ function OnlineWaiting({ onCancel }) {
   );
 }
 
-function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
-  const result = title.includes("平局")
-    ? "draw"
-    : subtitle?.includes("输了")
-      ? "lose"
-      : title.includes("获胜")
-        ? "win"
-        : "lose";
+function Overlay({ result, subtitle, onRestart, onRestartLabel, onBack }) {
+  const rewardCoins = result === "win" ? 10 : 5;
+  const rewardExp = result === "win" ? 10 : 5;
 
   return (
     <GameResultOverlay
       result={result}
-      title={title}
       subtitle={subtitle}
       primaryLabel={onRestartLabel || "再来一局"}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
       onSecondaryPress={onBack}
+      reward={{ coins: rewardCoins, exp: rewardExp }}
     />
   );
 }
@@ -560,6 +500,7 @@ export default function GomokuGame() {
 
   const historyRef = useRef([]);
   const launchHandledRef = useRef(false);
+  const rewardGivenRef = useRef(false);
   const soundRef = useRef(null);
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -581,7 +522,7 @@ export default function GomokuGame() {
 
   const canPlace = useMemo(() => {
     if (winner) return false;
-    if (gameMode === MODE.SELECT) return false;
+    if (!gameMode) return false;
     if (gameMode === MODE.ONLINE)
       return isMyOnlineTurn && onlineStatus === "playing";
     if (gameMode === MODE.AI) return currentPlayer === BLACK;
@@ -734,7 +675,23 @@ export default function GomokuGame() {
     setLastMove(null);
     setMoveCount(0);
     historyRef.current = [];
+    rewardGivenRef.current = false;
   }, []);
+
+  useEffect(() => {
+    if (winner && !rewardGivenRef.current) {
+      rewardGivenRef.current = true;
+      const isWin =
+        winner !== "draw" &&
+        (gameMode !== MODE.ONLINE ||
+          (myColor === "black" && winner === BLACK) ||
+          (myColor === "white" && winner === WHITE));
+      addGameReward({
+        coins: isWin ? 10 : 5,
+        exp: isWin ? 10 : 5,
+      }).catch(() => {});
+    }
+  }, [winner, gameMode, myColor]);
 
   // 局域网重新开始：发送/接受
   const handleOnlineRestart = useCallback(() => {
@@ -872,29 +829,14 @@ export default function GomokuGame() {
 
   // ==== 渲染 ====
 
-  // 模式选择
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader title="五子棋" onBack={handleBack} />
-        <ModeSelect
-          onSelect={(mode) => {
-            if (mode === MODE.ONLINE) {
-              setShowLanModal(true);
-            } else {
-              restartGame();
-              setGameMode(mode);
-            }
-          }}
-        />
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      restartGame();
+    }
+  }, [gameMode, restartGame]);
 
   // 局域网等待中
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
@@ -978,7 +920,11 @@ export default function GomokuGame() {
 
       {winner && (
         <Overlay
-          title={winner === "draw" ? "平局！" : `${colorLabel(winner)} 获胜！`}
+          result={winner === "draw" ? "draw" : gameMode === MODE.ONLINE
+            ? (myColor === "black" && winner === BLACK) || (myColor === "white" && winner === WHITE)
+              ? "win"
+              : "lose"
+            : "win"}
           subtitle={
             gameMode === MODE.ONLINE
               ? (myColor === "black" && winner === BLACK) ||
@@ -1002,6 +948,12 @@ export default function GomokuGame() {
           onBack={handleBack}
         />
       )}
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
+      />
+
     </SafeAreaView>
   );
 }
@@ -1100,41 +1052,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "500",
     marginTop: -8,
-  },
-
-  // 模式选择 & 等待 & 帮助 (shared)
-  modeContainer: sharedStyles.modeContainer,
-  modeTitle: { fontSize: 26, fontWeight: "800", color: "#fff", marginBottom: 24, textAlign: "center" },
-  modeCard: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: { fontSize: 18, fontWeight: "700", color: "#333" },
-  modeDesc: { fontSize: 13, color: "#888", marginTop: 4 },
-
-  // LAN 局域网说明
-  lanGuide: {
-    marginTop: 28,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-  },
-  lanGuideTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#333",
-    marginBottom: 10,
-  },
-  lanGuideText: {
-    fontSize: 13,
-    color: "#555",
-    lineHeight: 22,
-  },
-  lanNote: {
-    fontSize: 12,
-    color: "#999",
-    marginTop: 10,
-    lineHeight: 18,
   },
 
   // 等待匹配

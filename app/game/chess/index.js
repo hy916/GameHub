@@ -15,6 +15,7 @@ import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLan } from '../../../contexts/LanContext';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
+import { addGameReward } from '../../../utils/storage';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import LanRoomModal from "../../../components/game/LanRoomModal";
@@ -29,7 +30,7 @@ const BOARD_PX = CELL * SIZE;
 
 const WHITE = 'white';
 const BLACK = 'black';
-const MODE = { SELECT: 'select', LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
+const MODE = { LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
 
 // Piece unicode symbols
 const PIECE_SYM = {
@@ -282,6 +283,7 @@ export default function ChessGame() {
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
   const [inCheck, setInCheck] = useState(false);
+  const rewardGivenRef = useRef(false);
   const {
     status: onlineStatus,
     myColor,
@@ -406,7 +408,20 @@ export default function ChessGame() {
     }
   }, [canAct, selected, moves, commitMove]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!winner || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isLose =
+      (gameModeRef.current === MODE.AI && winner === BLACK) ||
+      (gameModeRef.current === MODE.ONLINE && mySide && winner !== mySide);
+    const coins = winner === 'draw' ? 5 : isLose ? 5 : 10;
+    const exp = winner === 'draw' ? 5 : isLose ? 5 : 10;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [winner]);
+
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setBoard(initBoard());
     setTurn(WHITE);
@@ -491,42 +506,14 @@ export default function ChessGame() {
   const isMove = (r, c) => moves.some(([mr, mc]) => mr === r && mc === c);
   const sideName = (s) => s === WHITE ? '白方' : '黑方';
 
-  if (gameMode === MODE.SELECT) {
-    return (
-      <SafeAreaView style={s.container} edges={["bottom"]}>
-        <GameHeader title="国际象棋" onBack={handleBack} />
-        <View style={s.modeWrap}>
-          <Text style={s.modeTitle}>选择模式</Text>
-          <TouchableOpacity style={[s.modeCard, { backgroundColor: '#FFF8ED' }]} onPress={() => { restart(); setGameMode(MODE.LOCAL); }}>
-            <Text style={s.modeEmoji}>👥</Text>
-            <View>
-              <Text style={s.modeName}>本地双人</Text>
-              <Text style={s.modeDesc}>两位玩家同机对弈</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity style={[s.modeCard, { backgroundColor: '#EEF4FF' }]} onPress={() => { restart(); setGameMode(MODE.AI); }}>
-            <Text style={s.modeEmoji}>🤖</Text>
-            <View>
-              <Text style={s.modeName}>人机对战</Text>
-              <Text style={s.modeDesc}>你执白方，AI 执黑方</Text>
-            </View>
-          </TouchableOpacity>
-          <TouchableOpacity style={[s.modeCard, { backgroundColor: '#F3F0FF' }]} onPress={() => setShowLanModal(true)}>
-            <Text style={s.modeEmoji}>🌐</Text>
-            <View>
-              <Text style={s.modeName}>局域网对战</Text>
-              <Text style={s.modeDesc}>在线匹配其他玩家</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with LOCAL mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!gameMode && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      setGameMode(MODE.LOCAL);
+      restart();
+    }
+  }, [gameMode, restart]);
 
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
@@ -637,11 +624,33 @@ export default function ChessGame() {
               : 'win'
         }
         title={winner === 'draw' ? '平局！' : winner ? `${sideName(winner)} 获胜！` : ''}
+        reward={{
+          coins:
+            winner === 'draw'
+              ? 5
+              : (gameMode === MODE.AI && winner === BLACK) ||
+                  (gameMode === MODE.ONLINE && mySide && winner !== mySide)
+                ? 5
+                : 10,
+          exp:
+            winner === 'draw'
+              ? 5
+              : (gameMode === MODE.AI && winner === BLACK) ||
+                  (gameMode === MODE.ONLINE && mySide && winner !== mySide)
+                ? 5
+                : 10,
+        }}
         subtitle={winner === 'draw' ? '逼和 (Stalemate)' : winner ? '将杀 (Checkmate)' : ''}
         primaryLabel={gameMode === MODE.ONLINE ? (oppRestart ? '同意重新开始' : restartSent ? '已发送' : '重新开始') : '再来一局'}
         onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
         secondaryLabel="返回首页"
         onSecondaryPress={handleBack}
+      />
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
       />
 
     </SafeAreaView>
@@ -680,12 +689,6 @@ const s = StyleSheet.create({
     fontSize: CELL * 0.6, textShadowColor: 'rgba(0,0,0,0.3)',
     textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2,
   },
-  modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 40 },
-  modeTitle: { fontSize: 26, fontWeight: '800', color: '#fff', marginBottom: 4, textAlign: 'center' },
-  modeCard: sharedStyles.modeCard,
-  modeEmoji: sharedStyles.modeEmoji,
-  modeName: { fontSize: 18, fontWeight: '800', color: '#263128' },
-  modeDesc: { fontSize: 14, color: '#6c6c60', marginTop: 4 },
   waitWrap: sharedStyles.waitingContainer,
   waitText: sharedStyles.waitingText,
 });

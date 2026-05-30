@@ -20,6 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const SOUND_POP = require("../../../assets/audio/pop.mp3");
 
@@ -201,6 +202,7 @@ export default function Game2048() {
   const [gameOver, setGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [keepPlaying, setKeepPlaying] = useState(false);
+  const rewardGivenRef = useRef(false);
 
   const boardRef = useRef(board);
   const scoreRef = useRef(score);
@@ -316,7 +318,19 @@ export default function Game2048() {
     [doMove],
   );
 
+  // 发放奖励
+  useEffect(() => {
+    if ((!gameOver && !won) || rewardGivenRef.current) return;
+    if (gameOver && won && keepPlaying) return;
+    rewardGivenRef.current = true;
+    const isWin = won && !keepPlaying;
+    const coins = isWin ? 10 : 5;
+    const exp = isWin ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [gameOver, won, keepPlaying]);
+
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     setBoard(initBoard());
     setScore(0);
     setGameOver(false);
@@ -380,6 +394,7 @@ export default function Game2048() {
         visible={gameOver || (won && !keepPlaying)}
         result={won && !keepPlaying ? "win" : "lose"}
         title={won && !keepPlaying ? "达成 2048！" : "游戏结束"}
+        reward={{ coins: won && !keepPlaying ? 10 : 5, exp: won && !keepPlaying ? 10 : 5 }}
         stats={[
           { label: "得分", value: score },
           { label: "最高", value: best },

@@ -16,6 +16,7 @@ import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from '../../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
 const CANVAS_W = width;
@@ -54,7 +55,7 @@ function renderStrokeDots(points, color) {
 export default function DrawGuessGame() {
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
-  const [phase, setPhase] = useState('menu'); // menu | local_draw | local_guess | online_wait | online_playing
+  const [phase, setPhase] = useState(null); // local_draw | local_guess | online_wait | online_playing
   const [role, setRole] = useState(null);
   const [word, setWord] = useState('');
   const [color, setColor] = useState('#222');
@@ -64,6 +65,7 @@ export default function DrawGuessGame() {
   const [msg, setMsg] = useState('');
   const [gameOver, setGameOver] = useState(false);
   const [showLanModal, setShowLanModal] = useState(false);
+  const rewardGivenRef = useRef(false);
 
   // 画笔数据：ref 持有全量（避免绘制中重渲染），state 用于触发最终渲染
   const strokesRef = useRef([]);
@@ -267,16 +269,27 @@ export default function DrawGuessGame() {
   useEffect(() => {
     if (phase === 'online_playing' && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); setPhase('menu'); } },
+        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
       ]);
     }
   }, [leaveGame, opponentLeft, phase]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!gameOver || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isWin = score >= 6;
+    const coins = isWin ? 10 : 5;
+    const exp = isWin ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [gameOver, score]);
+
   const restart = () => {
+    rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     strokesRef.current = []; curStrokeRef.current = []; setStrokesVersion(0);
     setScore(0); setRound(1); setGameOver(false); setGuess(''); setMsg('');
-    if (phase === 'local_draw' || phase === 'local_guess') startLocalDraw();
+    startLocalDraw();
   };
 
   // --- 渲染笔画（作为平面数组一次性渲染） ---
@@ -295,29 +308,18 @@ export default function DrawGuessGame() {
   }
 
   // --- 渲染 ---
-  if (phase === 'menu') {
-    return (
-      <SafeAreaView style={st.container} edges={["bottom"]}>
-        <GameHeader title="你画我猜" onBack={() => router.back()} />
-        <View style={st.center}>
-          <Text style={st.logo}>🎨</Text>
-          <Text style={st.logoText}>你画我猜</Text>
-          <TouchableOpacity style={st.menuBtn} onPress={startLocalDraw}><Text style={st.menuBtnT}>👥 本地双人</Text></TouchableOpacity>
-          <TouchableOpacity style={[st.menuBtn,{backgroundColor:'#8B7FCA'}]} onPress={enterOnline}><Text style={st.menuBtnT}>🌐 局域网对战</Text></TouchableOpacity>
-        </View>
-        <LanRoomModal
-          visible={showLanModal}
-          onClose={() => setShowLanModal(false)}
-          onConnected={() => enterOnline()}
-        />
-      </SafeAreaView>
-    );
-  }
+  // Auto-start with local mode when no params (detail page handles mode selection)
+  useEffect(() => {
+    if (!phase && !launchHandledRef.current) {
+      launchHandledRef.current = true;
+      startLocalDraw();
+    }
+  }, [phase]);
 
   if (phase === 'online_playing' && onlineStatus !== 'playing') {
     return (
       <SafeAreaView style={st.container} edges={["bottom"]}>
-        <GameHeader title="你画我猜" onBack={() => { leaveGame(); setPhase('menu'); }} />
+        <GameHeader title="你画我猜" onBack={() => { leaveGame(); router.back(); }} />
         <View style={st.center}><Text style={st.waitText}>正在匹配...</Text></View>
       </SafeAreaView>
     );
@@ -331,11 +333,10 @@ export default function DrawGuessGame() {
           if (phase === 'online_playing') {
             Alert.alert('退出对战', '确定要退出当前对局吗？', [
               { text: '取消', style: 'cancel' },
-              { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); setPhase('menu'); router.back(); } },
+              { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
             ]);
             return;
           }
-          setPhase('menu');
           router.back();
         }}
         rightContent={
@@ -415,6 +416,7 @@ export default function DrawGuessGame() {
         visible={gameOver}
         result={score >= 6 ? 'win' : 'lose'}
         title="游戏结束！"
+        reward={{ coins: score >= 6 ? 10 : 5, exp: score >= 6 ? 10 : 5 }}
         stats={[
           { label: '得分', value: score },
           { label: '轮数', value: '10' },
@@ -423,6 +425,12 @@ export default function DrawGuessGame() {
         onPrimaryPress={restart}
         secondaryLabel="返回首页"
         onSecondaryPress={() => router.back()}
+      />
+
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={() => setShowLanModal(false)}
+        onConnected={() => enterOnline()}
       />
 
     </SafeAreaView>
@@ -435,11 +443,6 @@ const st = StyleSheet.create({
   rstBtn: sharedStyles.refreshBtn,
   rstText: sharedStyles.refreshBtnText,
 
-  center: { flex:1, justifyContent:'center', alignItems:'center', gap:16 },
-  logo: { fontSize:64 },
-  logoText: { fontSize:28, fontWeight:'bold', color:'#fff' },
-  menuBtn: { backgroundColor:'#39e7ff', paddingHorizontal:32, paddingVertical:16, borderRadius:16, minWidth:200, alignItems:'center' },
-  menuBtnT: { fontSize:18, fontWeight:'600', color:'#050611' },
   waitText: { fontSize:18, color:'#d7def6', fontWeight:'600' },
 
   info: { flexDirection:'row', justifyContent:'center', alignItems:'center', gap:12, paddingVertical:4 },

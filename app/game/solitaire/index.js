@@ -544,6 +544,7 @@ export default function SolitaireGame() {
         visible={winner}
         result="win"
         title="你赢了！"
+        reward={{ coins: 10, exp: 10 }}
         primaryLabel="再来一局"
         onPrimaryPress={restart}
         secondaryLabel="返回首页"

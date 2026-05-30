@@ -21,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const SOUND_CLEAR = require("../../../assets/audio/clear.mp3");
 
@@ -92,6 +93,7 @@ export default function BreakoutGame() {
   const [gameOver, setGameOver] = useState(false);
   const [gameWon, setGameWon] = useState(false);
   const [running, setRunning] = useState(false);
+  const rewardGivenRef = useRef(false);
 
   const diffRef = useRef(difficulty);
   diffRef.current = difficulty;
@@ -331,7 +333,17 @@ export default function BreakoutGame() {
     router.back();
   }, []);
 
+  // 发放奖励
+  useEffect(() => {
+    if ((!gameOver && !gameWon) || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const coins = gameWon ? 10 : 5;
+    const exp = gameWon ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [gameOver, gameWon]);
+
   const restartGame = useCallback(() => {
+    rewardGivenRef.current = false;
     const curDiff = difficulty;
     if (!curDiff) return;
     setScore(0);
@@ -460,6 +472,7 @@ export default function BreakoutGame() {
           <GameResultOverlay
             result="lose"
             title="游戏结束"
+            reward={{ coins: 5, exp: 5 }}
             stats={[{ label: "最终得分", value: score }]}
             primaryLabel="再来一局"
             onPrimaryPress={() => {
@@ -480,6 +493,7 @@ export default function BreakoutGame() {
           <GameResultOverlay
             result="win"
             title={`第${level}关通过！`}
+            reward={{ coins: 10, exp: 10 }}
             stats={[{ label: "得分", value: score }]}
             primaryLabel="下一关"
             onPrimaryPress={() => {

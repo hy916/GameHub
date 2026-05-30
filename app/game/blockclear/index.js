@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
 const { width, height } = Dimensions.get('window');
 const GRID_SIZE = 10;
@@ -59,6 +60,7 @@ function Overlay({ score, onRestart, onBack }) {
     <GameResultOverlay
       result="lose"
       title="游戏结束"
+      reward={{ coins: 5, exp: 5 }}
       stats={[{ label: '最终得分', value: score }]}
       primaryLabel="再来一局"
       onPrimaryPress={() => {
@@ -80,6 +82,7 @@ export default function BlockClearGame() {
   const [dragState, setDragState] = useState(null);
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
+  const rewardGivenRef = useRef(false);
   const soundRef = useRef(null);
   const boardRef = useRef(null);
   const boardPosRef = useRef({ x: 0, y: 0, w: 0, h: 0 });
@@ -193,7 +196,15 @@ export default function BlockClearGame() {
     }, 100);
   }, [canPlace, clearRowsCols, pieces, playSound]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!gameOver || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    addGameReward({ coins: 5, exp: 5 }).catch(() => {});
+  }, [gameOver]);
+
   const restart = useCallback(() => {
+    rewardGivenRef.current = false;
     setGrid(createEmptyGrid());
     gridRef.current = createEmptyGrid();
     setPieces([randomPiece(), randomPiece(), randomPiece()]);

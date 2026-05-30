@@ -18,6 +18,8 @@ import {
 } from "../components";
 import { featuredGames, getGameImage, profileArt, uiIcons } from "../constants";
 import styles from "../styles";
+import LanRoomModal from "../../../components/game/LanRoomModal";
+import { useLan } from "../../../contexts/LanContext";
 
 function Header({ profile, onNotify }) {
   const level = getPlayerLevel(profile?.exp);
@@ -135,9 +137,9 @@ function HeroCarousel({ games, openGameDetail }) {
   );
 }
 
-function QuickActions({ onMode }) {
+function QuickActions({ onMode, onOpenLan }) {
   const actions = [
-    [uiIcons.vs, "随机开局", "match"],
+    [uiIcons.feature.local, "局域网", "lan"],
     [uiIcons.feature.friends, "好友房间", "room"],
     [uiIcons.feature.points, "段位匹配", "match"],
     [uiIcons.feature.local, "本地双人", "room"],
@@ -148,7 +150,7 @@ function QuickActions({ onMode }) {
         <TouchableOpacity
           key={label}
           style={styles.quickCard}
-          onPress={() => onMode(target)}
+          onPress={() => (target === "lan" ? onOpenLan?.() : onMode(target))}
         >
           <Gradient style={styles.quickIcon} radius={18}>
             <AssetIcon source={iconSource} size={34} />
@@ -200,12 +202,15 @@ function HomeScreen({
   recentGames,
   favoriteGames,
 }) {
+  const { status: lanStatus, isHost, disconnect } = useLan();
+  const [showLan, setShowLan] = useState(false);
+
   return (
     <Background tight>
       <Header profile={profile} onNotify={openNotify} />
       <View style={styles.homeContent}>
         <HeroCarousel games={featuredGames} openGameDetail={openGameDetail} />
-        <QuickActions onMode={setScreen} />
+        <QuickActions onMode={setScreen} onOpenLan={() => setShowLan(true)} />
         <SectionTitle
           title="最近玩过"
           action="更多"
@@ -231,6 +236,11 @@ function HomeScreen({
           openGameDetail={openGameDetail}
         />
       </View>
+      <LanRoomModal
+        visible={showLan}
+        onClose={() => setShowLan(false)}
+        onConnected={() => setShowLan(false)}
+      />
     </Background>
   );
 }

@@ -534,6 +534,7 @@ export default function SpiderSolitaireGame() {
         visible={winner}
         result="win"
         title="恭喜通关！"
+        reward={{ coins: 10, exp: 10 }}
         stats={[
           { label: "完成组数", value: TOTAL_SETS },
           { label: "得分", value: game.score },

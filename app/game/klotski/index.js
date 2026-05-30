@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
+import { addGameReward } from '../../../utils/storage';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 
 const SOUND_MOVE = require('../../../assets/audio/yinxiao.mp3');
@@ -191,6 +192,7 @@ export default function KlotskiGame() {
   const [moves, setMoves] = useState(0);
   const [time, setTime] = useState(0);
   const [won, setWon] = useState(false);
+  const rewardGivenRef = useRef(false);
   const [hintLoading, setHintLoading] = useState(false);
   const [hintResult, setHintResult] = useState(null);
   const [dragOffset, setDragOffset] = useState(null);
@@ -240,7 +242,15 @@ export default function KlotskiGame() {
     };
   }, [moves, won]);
 
+  // 发放奖励
+  useEffect(() => {
+    if (!won || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    addGameReward({ coins: 10, exp: 10 }).catch(() => {});
+  }, [won]);
+
   const selectLayout = useCallback((idx) => {
+    rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLayoutIdx(idx);
     setBlocks(LAYOUTS[idx].blocks.map(b => ({ ...b })));
@@ -255,6 +265,7 @@ export default function KlotskiGame() {
 
   const restart = useCallback(() => {
     if (layoutIdx === null) return;
+    rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setBlocks(LAYOUTS[layoutIdx].blocks.map(b => ({ ...b })));
     setMoves(0);
@@ -577,6 +588,7 @@ export default function KlotskiGame() {
         visible={won}
         result="win"
         title="曹操逃出华容道！"
+        reward={{ coins: 10, exp: 10 }}
         stats={[
           { label: '关卡', value: currentLayout.name },
           { label: '步数', value: moves },

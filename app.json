@@ -16,6 +16,7 @@
       "buildNumber": "5",
       "supportsTablet": true,
       "infoPlist": {
+        "NSLocalNetworkUsageDescription": "用于局域网内创建和加入游戏房间",
         "NSCameraUsageDescription": "用于扫描房间二维码快速加入局域网对战",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleIcons": {
@@ -32,6 +33,12 @@
       "package": "com.hy.gamehub",
       "versionCode": 5,
       "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "ACCESS_WIFI_STATE",
+        "CHANGE_WIFI_MULTICAST_STATE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#040714",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

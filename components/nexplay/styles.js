@@ -28,7 +28,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    opacity: 0,
     overflow: "hidden",
   },
   tabPane: {
@@ -111,6 +110,23 @@ const styles = StyleSheet.create({
   guestText: {
     color: "#fff",
     fontWeight: "700",
+  },
+  authNicknameInput: {
+    width: "100%",
+    height: 50,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    color: "#fff",
+    fontSize: 16,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  authNicknameInputError: {
+    borderColor: "#ff647a",
+    borderWidth: 1.5,
   },
   otherLoginRow: {
     width: "100%",
@@ -1675,6 +1691,23 @@ const styles = StyleSheet.create({
   saveProfileButton: {
     width: "100%",
     marginTop: 28,
+  },
+  logoutButton: {
+    width: "100%",
+    height: 50,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "rgba(255, 100, 122, 0.5)",
+    backgroundColor: "rgba(255, 100, 122, 0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 16,
+    marginBottom: 20,
+  },
+  logoutButtonText: {
+    color: "#ff647a",
+    fontSize: 16,
+    fontWeight: "700",
   },
   proScreen: {
     flex: 1,

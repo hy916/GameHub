@@ -70,15 +70,6 @@ function ProfileScreen({ profile, setScreen, openCollectionList }) {
                   style={styles.profileGenderIcon}
                 />
               </View>
-              <TouchableOpacity
-                activeOpacity={0.82}
-                onPress={() => setScreen("profileEdit")}
-                accessibilityLabel="编辑资料"
-                style={styles.profileEditInfoButton}
-              >
-                <AntDesign name="form" size={14} color="#fff" />
-                <Text style={styles.profileEditInfoText}>编辑</Text>
-              </TouchableOpacity>
             </View>
             <View style={styles.profileMeta}>
               <Text style={styles.vipPill}>Lv.{getPlayerLevel(exp)}</Text>
@@ -171,7 +162,7 @@ function ProfileScreen({ profile, setScreen, openCollectionList }) {
             String(summary.recent),
             () => openList("recentList", "profile"),
           ],
-          ["设置", "账号、隐私、通知等", profileArt.settings, ""],
+          ["设置", "账号、隐私、通知等", profileArt.settings, "", () => setScreen("profileEdit")],
         ].map(([label, subtitle, iconSource, extra, action]) => (
           <TouchableOpacity
             key={label}

@@ -18,6 +18,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
 import {
+  addGameReward,
   getBrickclearDaily,
   getBrickclearFloor,
   saveBrickclearDaily,
@@ -583,6 +584,7 @@ function ResultOverlay({
     <GameResultOverlay
       result={won ? "win" : "lose"}
       title={won ? "恭喜通关" : "挑战失败"}
+      reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
       subtitle={won ? `第 ${floor} 层已清空` : "盘面已无可用消除路线"}
       stats={[
         { label: "得分", value: score },
@@ -618,6 +620,7 @@ export default function BrickClearGame() {
   const [secretText, setSecretText] = useState("");
   const [dailyClaimed, setDailyClaimed] = useState(false);
   const [passBonus, setPassBonus] = useState(0);
+  const rewardGivenRef = useRef(false);
 
   const boardRef = useRef(board);
   const scoreRef = useRef(score);
@@ -649,6 +652,7 @@ export default function BrickClearGame() {
   const selectedKey = selected ? posKey(selected.row, selected.col) : "";
 
   const startGame = useCallback((nextFloor = floorRef.current) => {
+    rewardGivenRef.current = false;
     const nextBoard = createInitialBoard(nextFloor);
     setFloor(nextFloor);
     setBoard(nextBoard);
@@ -737,6 +741,15 @@ export default function BrickClearGame() {
     },
     [saveBestIfNeeded],
   );
+
+  // 发放奖励
+  useEffect(() => {
+    if ((status !== "won" && status !== "failed") || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const coins = status === "won" ? 10 : 5;
+    const exp = status === "won" ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [status]);
 
   const playLightHaptic = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});

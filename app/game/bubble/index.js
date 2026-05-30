@@ -14,6 +14,7 @@ import {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GameHeader from "../../../components/game/GameHeader";
+import { addGameReward } from "../../../utils/storage";
 
 import {
   ActiveBubble,
@@ -65,6 +66,7 @@ export default function BubbleGame() {
   const [isMuted, setIsMuted] = useState(false);
   const [trailDots, setTrailDots] = useState([]);
   const [ceilingHint, setCeilingHint] = useState('');
+  const rewardGivenRef = useRef(false);
 
   const ballX = useSharedValue(CANNON_X);
   const ballY = useSharedValue(CANNON_Y);
@@ -333,7 +335,18 @@ export default function BubbleGame() {
     [canShoot, handleShoot, updateAimLine],
   );
 
+  // 发放奖励
+  useEffect(() => {
+    if (gameState === GAME_STATE.PLAYING || rewardGivenRef.current) return;
+    rewardGivenRef.current = true;
+    const isWin = gameState === GAME_STATE.WIN;
+    const coins = isWin ? 10 : 5;
+    const exp = isWin ? 10 : 5;
+    addGameReward({ coins, exp }).catch(() => {});
+  }, [gameState]);
+
   const restartGame = useCallback(() => {
+    rewardGivenRef.current = false;
     cancelShotAnimation();
     clearCeilingHintTimer();
     setGrid(createInitialGrid());
