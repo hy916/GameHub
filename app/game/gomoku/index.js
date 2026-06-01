@@ -1135,7 +1135,6 @@ export default function GomokuGame() {
           </View>
         </TouchableOpacity>
       </Modal>
-      ;
     </SafeAreaView>
   );
 }
