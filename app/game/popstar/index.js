@@ -157,12 +157,13 @@ function applyGravity(board) {
 }
 
 // ---- 覆盖层组件 ----
-function ResultOverlay({ type, score, bonus, remaining, level, isLast, onNext, onRetry, onBack }) {
+function ResultOverlay({ type, score, bonus, remaining, level, isLast, onNext, onRetry, onBack, onClose }) {
   const won = type === 'won';
   return (
     <GameResultOverlay
       result={won ? 'win' : 'lose'}
       title={won ? (isLast ? '全部通关！' : '恭喜过关！') : '游戏结束'}
+      onClose={onClose}
       reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
       subtitle={won ? `${level.label} 完成` : undefined}
       stats={[
@@ -627,6 +628,7 @@ export default function PopStarGame() {
           onNext={() => goLevel(levelIdx + 1)}
           onRetry={restart}
           onBack={() => router.back()}
+          onClose={() => setStatus('playing')}
         />
       )}
 

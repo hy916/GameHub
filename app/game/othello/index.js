@@ -345,6 +345,7 @@ export default function OthelloGame() {
         onRestart={handleRestart}
         onBack={goBack}
         restartLabel={restartLabel}
+        onClose={handleRestart}
       />
 
       <LanRoomModal

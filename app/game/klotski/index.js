@@ -586,6 +586,7 @@ export default function KlotskiGame() {
 
       <GameResultOverlay
         visible={won}
+        onClose={() => setWon(false)}
         result="win"
         title="曹操逃出华容道！"
         reward={{ coins: 10, exp: 10 }}

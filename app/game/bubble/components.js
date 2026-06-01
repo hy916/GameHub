@@ -75,7 +75,7 @@ export function ScorePopup({ score, x, y, onFinish }) {
   );
 }
 
-export function GameOverlay({ state, score, onRestart, onBack }) {
+export function GameOverlay({ state, score, onRestart, onBack, onClose }) {
   const isWin = state === GAME_STATE.WIN;
   const visible = state !== GAME_STATE.PLAYING;
   const opacity = useSharedValue(0);
@@ -99,6 +99,7 @@ export function GameOverlay({ state, score, onRestart, onBack }) {
       <GameResultOverlay
         result={isWin ? 'win' : 'lose'}
         title={isWin ? '恭喜过关！' : '游戏结束'}
+        onClose={onClose}
         reward={{ coins: isWin ? 10 : 5, exp: isWin ? 10 : 5 }}
         stats={[{ label: '最终得分', value: score }]}
         primaryLabel="重新开始"

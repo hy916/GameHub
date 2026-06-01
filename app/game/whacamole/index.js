@@ -568,6 +568,7 @@ export default function WhackAMoleGame() {
           <GameResultOverlay
             result="lose"
             title={gameMode === "lives" ? "没命了！" : "时间到！"}
+            onClose={() => setGameOver(false)}
             reward={{ coins: 5, exp: 5 }}
             stats={[
               { label: "最终得分", value: score },

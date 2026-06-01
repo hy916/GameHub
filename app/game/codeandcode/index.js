@@ -201,6 +201,7 @@ export default function CodeAndCodeGame() {
           message={state.message}
           onReset={handleReset}
           onNext={handleNext}
+          onClose={handleReset}
         />
       </SafeAreaView>
     </View>
@@ -222,7 +223,7 @@ function ToolButton({ icon, label, onPress, disabled }) {
   );
 }
 
-function ResultModal({ status, score, moves, level, message, onReset, onNext }) {
+function ResultModal({ status, score, moves, level, message, onReset, onNext, onClose }) {
   const visible = status === "won" || status === "lost";
   const won = status === "won";
 
@@ -231,6 +232,7 @@ function ResultModal({ status, score, moves, level, message, onReset, onNext }) 
       visible={visible}
       result={won ? "win" : "lose"}
       title={won ? "通关成功" : "游戏失败"}
+      onClose={onClose}
       reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
       subtitle={won ? "当前关卡所有卡牌已完成三消。" : message || "槽位已满。"}
       stats={[

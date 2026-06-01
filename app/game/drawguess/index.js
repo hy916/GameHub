@@ -414,6 +414,7 @@ export default function DrawGuessGame() {
 
       <GameResultOverlay
         visible={gameOver}
+        onClose={() => setGameOver(false)}
         result={score >= 6 ? 'win' : 'lose'}
         title="游戏结束！"
         reward={{ coins: score >= 6 ? 10 : 5, exp: score >= 6 ? 10 : 5 }}

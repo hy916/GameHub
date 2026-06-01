@@ -67,13 +67,14 @@ function OnlineWaiting({ onCancel }) {
   );
 }
 
-function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
+function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack, onClose }) {
   const won = title?.includes('赢') || title?.includes('胜');
   return (
     <GameResultOverlay
       result={won ? 'win' : 'lose'}
       title={title}
       subtitle={subtitle}
+      onClose={onClose}
       primaryLabel={onRestartLabel || '再来一局'}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
@@ -777,6 +778,7 @@ export default function IdiomChain() {
               : '再来一局'
           }
           onBack={handleBack}
+          onClose={() => { setGameOver(false); setResult(null); }}
         />
       )}
 

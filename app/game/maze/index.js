@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
   StyleSheet,
@@ -10,27 +10,48 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
-const { width, height } = Dimensions.get("window");
-const isTablet = width >= 768;
+const { width } = Dimensions.get("window");
 const BTN = width >= 768 ? 72 : 56;
 const PAD = 8;
 
 const DIFFICULTY = {
-  easy: { label: "简单", size: 9, hints: 5, desc: "9×9 迷宫 · 5次提示" },
-  medium: { label: "中等", size: 15, hints: 3, desc: "15×15 迷宫 · 3次提示" },
-  hard: { label: "困难", size: 21, hints: 1, desc: "21×21 迷宫 · 1次提示" },
+  easy: {
+    label: "简单",
+    size: 9,
+    hints: 5,
+    generator: "dfs",
+    desc: "9×9 迷宫 · 5次提示",
+  },
+  medium: {
+    label: "中等",
+    size: 15,
+    hints: 3,
+    generator: "prim",
+    desc: "15×15 迷宫 · 分叉死胡同更多 · 3次提示",
+  },
+  hard: {
+    label: "困难",
+    size: 21,
+    hints: 1,
+    generator: "prim",
+    desc: "21×21 迷宫 · 大量死胡同 · 1次提示",
+  },
 };
 
-// ─── Maze Generation (DFS - iterative) ────────────────────────────
-// Each cell: { x, y, walls: [top, right, bottom, left], visited }
+const DIRS = [
+  [-1, 0, 0, 2],
+  [0, 1, 1, 3],
+  [1, 0, 2, 0],
+  [0, -1, 3, 1],
+];
 
-function generateMaze(size) {
-  const cells = Array.from({ length: size }, (_, y) =>
+function createCells(size) {
+  return Array.from({ length: size }, (_, y) =>
     Array.from({ length: size }, (_, x) => ({
       x,
       y,
@@ -38,24 +59,19 @@ function generateMaze(size) {
       visited: false,
     })),
   );
+}
 
+function generateDfsMaze(size) {
+  const cells = createCells(size);
   const stack = [];
   cells[0][0].visited = true;
   stack.push(cells[0][0]);
-
-  // [dr, dc, wallToRemove, oppositeWallToRemove]
-  const dirs = [
-    [-1, 0, 0, 2], // up:    remove top wall of current, bottom wall of neighbor
-    [0, 1, 1, 3], // right: remove right wall of current, left wall of neighbor
-    [1, 0, 2, 0], // down:  remove bottom wall of current, top wall of neighbor
-    [0, -1, 3, 1], // left:  remove left wall of current, right wall of neighbor
-  ];
 
   while (stack.length > 0) {
     const current = stack[stack.length - 1];
     const neighbors = [];
 
-    for (const [dr, dc, wi, owi] of dirs) {
+    for (const [dr, dc, wi, owi] of DIRS) {
       const nr = current.y + dr;
       const nc = current.x + dc;
       if (
@@ -84,6 +100,50 @@ function generateMaze(size) {
   return cells;
 }
 
+// 随机 Prim 会生成更密集的分叉和死胡同，适合中等/困难。
+function generatePrimMaze(size) {
+  const cells = createCells(size);
+  const frontier = [];
+
+  const addFrontier = (r, c) => {
+    for (const [dr, dc, wi, owi] of DIRS) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (
+        nr >= 0 &&
+        nr < size &&
+        nc >= 0 &&
+        nc < size &&
+        !cells[nr][nc].visited
+      ) {
+        frontier.push({ r: nr, c: nc, fromR: r, fromC: c, wi, owi });
+      }
+    }
+  };
+
+  cells[0][0].visited = true;
+  addFrontier(0, 0);
+
+  while (frontier.length > 0) {
+    const index = Math.floor(Math.random() * frontier.length);
+    const item = frontier.splice(index, 1)[0];
+    const cell = cells[item.r][item.c];
+
+    if (cell.visited) continue;
+
+    cell.visited = true;
+    cells[item.fromR][item.fromC].walls[item.wi] = false;
+    cell.walls[item.owi] = false;
+    addFrontier(item.r, item.c);
+  }
+
+  return cells;
+}
+
+function generateMaze(size, generator = "dfs") {
+  return generator === "prim" ? generatePrimMaze(size) : generateDfsMaze(size);
+}
+
 // ─── Pathfinding ──────────────────────────────────────────────────
 
 function heuristic(r1, c1, r2, c2) {
@@ -97,7 +157,6 @@ function aStarPath(cells, sr, sc, er, ec, size) {
   const prev = Array.from({ length: size }, () => Array(size).fill(null));
   gScore[sr][sc] = 0;
 
-  // [dr, dc, wallIndex]
   const dirs = [
     [-1, 0, 0],
     [0, 1, 1],
@@ -148,6 +207,94 @@ function aStarPath(cells, sr, sc, er, ec, size) {
   return null;
 }
 
+function formatTime(t) {
+  const m = Math.floor(t / 60);
+  const s = t % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+const MazeWalls = memo(function MazeWalls({
+  maze,
+  size,
+  tile,
+  wallThick,
+  hintPathSet,
+}) {
+  if (!maze) return null;
+
+  return Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => {
+      const cell = maze[r][c];
+      const isExit = r === size - 1 && c === size - 1;
+      const onHint = hintPathSet.has(`${r},${c}`);
+
+      return (
+        <View
+          key={`${r}-${c}`}
+          style={[
+            st.cell,
+            {
+              top: r * tile + wallThick,
+              left: c * tile + wallThick,
+              width: tile,
+              height: tile,
+            },
+            onHint && st.hintCell,
+            isExit && st.exitCell,
+          ]}
+        >
+          {cell.walls[0] && (
+            <View style={[st.wallH, { top: 0, height: wallThick }]} />
+          )}
+          {cell.walls[1] && (
+            <View style={[st.wallV, { right: 0, width: wallThick }]} />
+          )}
+          {cell.walls[2] && (
+            <View style={[st.wallH, { bottom: 0, height: wallThick }]} />
+          )}
+          {cell.walls[3] && (
+            <View style={[st.wallV, { left: 0, width: wallThick }]} />
+          )}
+          {isExit && (
+            <Text style={[st.exitIcon, { fontSize: tile * 0.5 }]}>🏁</Text>
+          )}
+        </View>
+      );
+    }),
+  );
+});
+
+function PlayerLayer({ playerPos, tile, wallThick }) {
+  const [r, c] = playerPos;
+  const dotSize = tile * 0.5;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        st.playerLayer,
+        {
+          top: r * tile + wallThick,
+          left: c * tile + wallThick,
+          width: tile,
+          height: tile,
+        },
+      ]}
+    >
+      <View
+        style={[
+          st.playerDot,
+          {
+            width: dotSize,
+            height: dotSize,
+            borderRadius: dotSize / 2,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 // ─── Game Component ───────────────────────────────────────────────
 
 export default function Game() {
@@ -164,20 +311,20 @@ export default function Game() {
   const [time, setTime] = useState(0);
   const [steps, setSteps] = useState(0);
   const [won, setWon] = useState(false);
-  const rewardGivenRef = useRef(false);
+  const [showResultOverlay, setShowResultOverlay] = useState(false);
   const [showHint, setShowHint] = useState(false);
-  const [hintsLeft, setHintsLeft] = useState(0);
 
+  const rewardGivenRef = useRef(false);
   const timerRef = useRef(null);
   const launchHandledRef = useRef(false);
   const posRef = useRef([0, 0]);
   const wonRef = useRef(false);
+  const swipeRef = useRef(null);
 
   const size = difficulty ? DIFFICULTY[difficulty].size : 0;
-  const TILE = size > 0 ? Math.floor((width - PAD * 2 - 4) / size) : 0;
-  const wallThick = Math.max(1, Math.floor(TILE * 0.08));
+  const tile = size > 0 ? Math.floor((width - PAD * 2 - 4) / size) : 0;
+  const wallThick = Math.max(1, Math.floor(tile * 0.08));
 
-  // 发放奖励
   useEffect(() => {
     if (!won || rewardGivenRef.current) return;
     rewardGivenRef.current = true;
@@ -186,8 +333,9 @@ export default function Game() {
 
   const initGame = useCallback((diff) => {
     rewardGivenRef.current = false;
-    const s = DIFFICULTY[diff].size;
-    const newMaze = generateMaze(s);
+    const config = DIFFICULTY[diff];
+    const newMaze = generateMaze(config.size, config.generator);
+
     setMaze(newMaze);
     setPlayerPos([0, 0]);
     posRef.current = [0, 0];
@@ -195,8 +343,9 @@ export default function Game() {
     setSteps(0);
     setWon(false);
     wonRef.current = false;
+    setShowResultOverlay(false);
     setShowHint(false);
-    setHintsLeft(DIFFICULTY[diff].hints);
+
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       if (!wonRef.current) setTime((t) => t + 1);
@@ -226,7 +375,6 @@ export default function Game() {
     posRef.current = playerPos;
   }, [playerPos]);
 
-  // A* hint path
   const hintPathSet = useMemo(() => {
     if (!showHint || !maze || won) return new Set();
     const [pr, pc] = playerPos;
@@ -236,17 +384,16 @@ export default function Game() {
     return new Set(path.map(([r, c]) => `${r},${c}`));
   }, [showHint, maze, playerPos, won, size]);
 
-  // Collision detection using wall data
   const canMove = useCallback(
     (r, c, dr, dc) => {
       if (!maze) return false;
       const nr = r + dr;
       const nc = c + dc;
       if (nr < 0 || nr >= size || nc < 0 || nc >= size) return false;
-      if (dr === -1 && maze[r][c].walls[0]) return false; // top wall
-      if (dr === 1 && maze[r][c].walls[2]) return false; // bottom wall
-      if (dc === -1 && maze[r][c].walls[3]) return false; // left wall
-      if (dc === 1 && maze[r][c].walls[1]) return false; // right wall
+      if (dr === -1 && maze[r][c].walls[0]) return false;
+      if (dr === 1 && maze[r][c].walls[2]) return false;
+      if (dc === -1 && maze[r][c].walls[3]) return false;
+      if (dc === 1 && maze[r][c].walls[1]) return false;
       return true;
     },
     [maze, size],
@@ -272,6 +419,7 @@ export default function Game() {
         setWon(true);
         wonRef.current = true;
         setShowHint(false);
+        setShowResultOverlay(true);
         if (timerRef.current) clearInterval(timerRef.current);
       }
     },
@@ -281,28 +429,11 @@ export default function Game() {
   const moveRef = useRef(move);
   moveRef.current = move;
 
-  const swipeRef = useRef(null);
-
-  const handleHint = () => {
-    if (hintsLeft <= 0 || won || showHint) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setShowHint(true);
-    setHintsLeft((h) => h - 1);
-  };
-
-  const formatTime = (t) => {
-    const m = Math.floor(t / 60);
-    const s = t % 60;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  };
-
-  const goBack = () => {
+  const goBack = useCallback(() => {
     setMaze(null);
     if (timerRef.current) clearInterval(timerRef.current);
     router.back();
-  };
-
-  // ── Difficulty Selection ───────────────────────────────────
+  }, []);
 
   if (!difficulty) {
     return (
@@ -329,8 +460,6 @@ export default function Game() {
     );
   }
 
-  // ── Game View ──────────────────────────────────────────────
-
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
       <GameHeader
@@ -338,12 +467,6 @@ export default function Game() {
         onBack={goBack}
         rightContent={
           <View style={st.topActions}>
-            <TouchableOpacity
-              style={[st.hintBtn, (hintsLeft <= 0 || showHint) && st.hintBtnOff]}
-              onPress={handleHint}
-            >
-              <Text style={st.hintBtnText}>💡{hintsLeft}</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={st.restartBtn}
               onPress={() => {
@@ -357,23 +480,21 @@ export default function Game() {
         }
       />
 
-      {/* Info bar */}
       <View style={st.infoRow}>
         <Text style={st.infoText}>⏱ {formatTime(time)}</Text>
         <Text style={st.infoText}>👣 {steps}步</Text>
         {showHint && (
-          <Text style={[st.infoText, { color: "#facc15" }]}>💡 提示中</Text>
+          <Text style={[st.infoText, st.hintingText]}>💡 提示中</Text>
         )}
       </View>
 
-      {/* Maze board */}
       <View style={st.boardWrap}>
         <View
           style={[
             st.board,
             {
-              width: TILE * size + wallThick * 2,
-              height: TILE * size + wallThick * 2,
+              width: tile * size + wallThick * 2,
+              height: tile * size + wallThick * 2,
               borderWidth: wallThick * 2,
             },
           ]}
@@ -403,76 +524,23 @@ export default function Game() {
             swipeRef.current = null;
           }}
         >
-          {maze &&
-            Array.from({ length: size }, (_, r) =>
-              Array.from({ length: size }, (_, c) => {
-                const cell = maze[r][c];
-                const isPlayer = r === playerPos[0] && c === playerPos[1];
-                const isExit = r === size - 1 && c === size - 1;
-                const onHint = hintPathSet.has(`${r},${c}`) && !isPlayer;
-
-                return (
-                  <View
-                    key={`${r}-${c}`}
-                    style={[
-                      st.cell,
-                      {
-                        top: r * TILE + wallThick,
-                        left: c * TILE + wallThick,
-                        width: TILE,
-                        height: TILE,
-                      },
-                      onHint && st.hintCell,
-                      isExit && !isPlayer && st.exitCell,
-                      isPlayer && st.playerCell,
-                    ]}
-                  >
-                    {/* Wall line on each existing wall */}
-                    {cell.walls[0] && (
-                      <View style={[st.wallH, { top: 0, height: wallThick }]} />
-                    )}
-                    {cell.walls[1] && (
-                      <View
-                        style={[st.wallV, { right: 0, width: wallThick }]}
-                      />
-                    )}
-                    {cell.walls[2] && (
-                      <View
-                        style={[st.wallH, { bottom: 0, height: wallThick }]}
-                      />
-                    )}
-                    {cell.walls[3] && (
-                      <View style={[st.wallV, { left: 0, width: wallThick }]} />
-                    )}
-
-                    {/* Player dot */}
-                    {isPlayer && (
-                      <View
-                        style={[
-                          st.playerDot,
-                          {
-                            width: TILE * 0.5,
-                            height: TILE * 0.5,
-                            borderRadius: TILE * 0.25,
-                          },
-                        ]}
-                      />
-                    )}
-
-                    {/* Exit flag */}
-                    {isExit && !isPlayer && (
-                      <Text style={[st.exitIcon, { fontSize: TILE * 0.5 }]}>
-                        🏁
-                      </Text>
-                    )}
-                  </View>
-                );
-              }),
-            )}
+          <MazeWalls
+            maze={maze}
+            size={size}
+            tile={tile}
+            wallThick={wallThick}
+            hintPathSet={hintPathSet}
+          />
+          {maze && (
+            <PlayerLayer
+              playerPos={playerPos}
+              tile={tile}
+              wallThick={wallThick}
+            />
+          )}
         </View>
       </View>
 
-      {/* D-pad */}
       <View style={st.controls}>
         <View style={st.drow}>
           <View style={{ width: BTN }} />
@@ -536,7 +604,8 @@ export default function Game() {
       </View>
 
       <GameResultOverlay
-        visible={won}
+        visible={showResultOverlay}
+        onClose={() => setShowResultOverlay(false)}
         result="win"
         title="成功逃出迷宫！"
         reward={{ coins: 10, exp: 10 }}
@@ -552,12 +621,9 @@ export default function Game() {
         secondaryLabel="返回列表"
         onSecondaryPress={goBack}
       />
-
     </SafeAreaView>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────
 
 const st = StyleSheet.create({
   container: sharedStyles.container,
@@ -568,7 +634,6 @@ const st = StyleSheet.create({
     alignItems: "center",
   },
 
-  // Hint & action buttons
   hintBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -582,7 +647,6 @@ const st = StyleSheet.create({
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
 
-  // Info bar
   infoRow: {
     flexDirection: "row",
     justifyContent: "center",
@@ -590,8 +654,8 @@ const st = StyleSheet.create({
     paddingVertical: 6,
   },
   infoText: sharedStyles.infoText,
+  hintingText: { color: "#facc15" },
 
-  // Board
   boardWrap: { alignItems: "center", marginTop: 4 },
   board: {
     position: "relative",
@@ -599,7 +663,6 @@ const st = StyleSheet.create({
     backgroundColor: "rgba(13, 15, 33, 0.92)",
   },
 
-  // Cells
   cell: {
     position: "absolute",
     justifyContent: "center",
@@ -612,11 +675,7 @@ const st = StyleSheet.create({
   exitCell: {
     backgroundColor: "rgba(34, 197, 94, 0.18)",
   },
-  playerCell: {
-    backgroundColor: "rgba(57, 231, 255, 0.12)",
-  },
 
-  // Wall lines
   wallH: {
     position: "absolute",
     left: 0,
@@ -630,18 +689,22 @@ const st = StyleSheet.create({
     backgroundColor: "#8b9abe",
   },
 
-  // Player & exit markers
+  playerLayer: {
+    position: "absolute",
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(57, 231, 255, 0.12)",
+    zIndex: 10,
+  },
   playerDot: {
     backgroundColor: "#f44336",
     borderWidth: 1.5,
     borderColor: "#b71c1c",
-    zIndex: 10,
   },
   exitIcon: {
     zIndex: 5,
   },
 
-  // D-pad
   controls: { alignItems: "center", marginTop: 10 },
   drow: {
     flexDirection: "row",
@@ -651,7 +714,6 @@ const st = StyleSheet.create({
   },
   dirBtn: {
     backgroundColor: COLORS.card,
-    borderRadius: 8,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
@@ -659,7 +721,6 @@ const st = StyleSheet.create({
   },
   dirText: { color: "#fff" },
 
-  // Difficulty selection
   diffContainer: {
     flex: 1,
     justifyContent: "center",
@@ -689,6 +750,5 @@ const st = StyleSheet.create({
     color: "#fff",
     marginBottom: 4,
   },
-  diffDesc: { fontSize: 14, color: "#d7def6" },
-
+  diffDesc: { fontSize: 14, color: "#d7def6", textAlign: "center" },
 });

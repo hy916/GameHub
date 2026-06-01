@@ -283,7 +283,7 @@ function getCellSize(cols) {
   return Math.min(targetCell, baseCell);
 }
 
-function GameOverOverlay({ result, score, onRestart, onBack }) {
+function GameOverOverlay({ result, score, onRestart, onBack, onClose }) {
   const isWin = result === "win";
   const title = isWin
     ? "恭喜通关！"
@@ -301,6 +301,7 @@ function GameOverOverlay({ result, score, onRestart, onBack }) {
       result={isWin ? "win" : "lose"}
       title={title}
       subtitle={subtitle}
+      onClose={onClose}
       stats={[{ label: "得分", value: score }]}
       primaryLabel="再来一局"
       onPrimaryPress={() => {
@@ -668,6 +669,7 @@ export default function Game() {
           score={score}
           onRestart={restart}
           onBack={backToMenu}
+          onClose={() => setGameOver(null)}
         />
       )}
 

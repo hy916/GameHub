@@ -434,7 +434,7 @@ export default function BubbleGame() {
         ))}
       </View>
 
-      <GameOverlay state={gameState} score={score} onRestart={restartGame} onBack={() => router.back()} />
+      <GameOverlay state={gameState} score={score} onRestart={restartGame} onBack={() => router.back()} onClose={() => setGameState(GAME_STATE.PLAYING)} />
 
     </SafeAreaView>
   );

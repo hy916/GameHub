@@ -543,6 +543,7 @@ export default function DogGoDogGame() {
 
         <GameResultOverlay
           visible={state.status !== "playing"}
+          onClose={() => dispatch({ type: "restart" })}
           result={state.status === "won" ? "win" : "lose"}
           title={state.message || (state.status === "won" ? "恭喜过关！" : "游戏结束")}
           reward={{ coins: state.status === "won" ? 10 : 5, exp: state.status === "won" ? 10 : 5 }}

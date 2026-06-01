@@ -3691,6 +3691,7 @@ export default function StickmanArcherGame() {
         <GameResultOverlay
           result="lose"
           title="游戏结束"
+          onClose={resetGame}
           stats={[
             { label: "最终分数", value: score },
             {

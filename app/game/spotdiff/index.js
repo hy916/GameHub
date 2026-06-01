@@ -748,6 +748,7 @@ export default function FindDiffGame() {
 
       <GameResultOverlay
         visible={isLevelWin}
+        onClose={() => setIsLevelWin(false)}
         result="win"
         title="恭喜通关"
         subtitle={renderStar()}
@@ -765,6 +766,7 @@ export default function FindDiffGame() {
       />
       <GameResultOverlay
         visible={isGameOver}
+        onClose={() => setIsGameOver(false)}
         result="lose"
         title="游戏失败"
         subtitle="生命值用完啦"

@@ -472,6 +472,7 @@ export default function BreakoutGame() {
           <GameResultOverlay
             result="lose"
             title="游戏结束"
+            onClose={() => setGameOver(false)}
             reward={{ coins: 5, exp: 5 }}
             stats={[{ label: "最终得分", value: score }]}
             primaryLabel="再来一局"
@@ -493,6 +494,7 @@ export default function BreakoutGame() {
           <GameResultOverlay
             result="win"
             title={`第${level}关通过！`}
+            onClose={() => setGameWon(false)}
             reward={{ coins: 10, exp: 10 }}
             stats={[{ label: "得分", value: score }]}
             primaryLabel="下一关"

@@ -577,6 +577,7 @@ function ResultOverlay({
   onRetry,
   onBack,
   onRevive,
+  onClose,
 }) {
   const won = status === "won";
 
@@ -584,6 +585,7 @@ function ResultOverlay({
     <GameResultOverlay
       result={won ? "win" : "lose"}
       title={won ? "恭喜通关" : "挑战失败"}
+      onClose={onClose}
       reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
       subtitle={won ? `第 ${floor} 层已清空` : "盘面已无可用消除路线"}
       stats={[
@@ -1150,6 +1152,7 @@ export default function BrickClearGame() {
           onRetry={restart}
           onBack={() => router.back()}
           onRevive={() => handleToolPress("revive")}
+          onClose={() => setStatus("playing")}
         />
       )}
 

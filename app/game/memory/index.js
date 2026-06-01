@@ -352,6 +352,7 @@ export default function Game() {
 
       <GameResultOverlay
         visible={won || (gameOver && !won)}
+        onClose={() => { setGameOver(false); setWon(false); }}
         result={won ? 'win' : 'lose'}
         title={won ? '全部配对成功！' : '时间到！'}
         reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}

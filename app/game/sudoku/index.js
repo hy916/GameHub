@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Dimensions,
   StyleSheet,
   Text,
@@ -10,24 +11,59 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
 const { width } = Dimensions.get("window");
-const BOARD_SIZE = Math.min(width - 24, 420);
+const BOARD_SIZE = Math.floor(Math.min(width - 24, 420) / 9) * 9;
 const CELL = BOARD_SIZE / 9;
 const GRID_THIN = StyleSheet.hairlineWidth;
 const GRID_THICK = 2;
 const BTN = Math.min((width - 32) / 10, 56);
 
 const DIFFICULTIES = [
-  { key: "easy", label: "简单", givens: 40, color: "#31dfff", bg: "#101a35" },
-  { key: "medium", label: "中等", givens: 33, color: "#facc15", bg: "#2a2209" },
-  { key: "hard", label: "困难", givens: 28, color: "#ff5c86", bg: "#2a0f1b" },
-  { key: "expert", label: "专家", givens: 24, color: "#a855f7", bg: "#211038" },
+  {
+    key: "easy",
+    label: "简单",
+    givens: 40,
+    color: "#31dfff",
+    bg: "#101a35",
+    scoreRange: [0, 36],
+    maxHints: 4,
+  },
+  {
+    key: "medium",
+    label: "中等",
+    givens: 33,
+    color: "#facc15",
+    bg: "#2a2209",
+    scoreRange: [24, 60],
+    maxHints: 3,
+  },
+  {
+    key: "hard",
+    label: "困难",
+    givens: 28,
+    color: "#ff5c86",
+    bg: "#2a0f1b",
+    scoreRange: [48, 95],
+    maxHints: 2,
+  },
+  {
+    key: "expert",
+    label: "专家",
+    givens: 24,
+    color: "#a855f7",
+    bg: "#211038",
+    scoreRange: [76, Infinity],
+    maxHints: 1,
+  },
 ];
+
+const MISTAKE_LIMIT = 3;
+const STRICT_MISTAKES = true;
 
 function getCandidates(board, row, col) {
   const used = new Set();
@@ -100,6 +136,178 @@ function hasUniqueSolution(board) {
   return countSolutions(copy, 2) === 1;
 }
 
+function getGivenCount(board) {
+  return board.reduce(
+    (total, row) => total + row.filter((value) => value !== 0).length,
+    0,
+  );
+}
+
+function buildGivenSet(puzzle) {
+  const result = new Set();
+
+  puzzle.forEach((row, r) => {
+    row.forEach((value, c) => {
+      if (value !== 0) result.add(`${r},${c}`);
+    });
+  });
+
+  return result;
+}
+
+function shuffleArray(items) {
+  const next = [...items];
+
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+
+  return next;
+}
+
+function findNakedSingle(board) {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (board[r][c] !== 0) continue;
+
+      const candidates = getCandidates(board, r, c);
+
+      if (candidates.length === 1) {
+        return { row: r, col: c, value: candidates[0] };
+      }
+    }
+  }
+
+  return null;
+}
+
+function findHiddenSingle(board) {
+  const units = [];
+
+  for (let i = 0; i < 9; i++) {
+    units.push(Array.from({ length: 9 }, (_, c) => [i, c]));
+    units.push(Array.from({ length: 9 }, (_, r) => [r, i]));
+  }
+
+  for (let sr = 0; sr < 9; sr += 3) {
+    for (let sc = 0; sc < 9; sc += 3) {
+      const unit = [];
+
+      for (let r = sr; r < sr + 3; r++) {
+        for (let c = sc; c < sc + 3; c++) unit.push([r, c]);
+      }
+
+      units.push(unit);
+    }
+  }
+
+  for (const unit of units) {
+    const places = new Map();
+
+    for (const [r, c] of unit) {
+      if (board[r][c] !== 0) continue;
+
+      for (const n of getCandidates(board, r, c)) {
+        if (!places.has(n)) places.set(n, []);
+        places.get(n).push([r, c]);
+      }
+    }
+
+    for (const [value, cells] of places.entries()) {
+      if (cells.length === 1) {
+        const [[row, col]] = cells;
+        return { row, col, value };
+      }
+    }
+  }
+
+  return null;
+}
+
+function estimatePuzzleDifficulty(board) {
+  const work = board.map((row) => [...row]);
+  let singles = 0;
+  let hiddenSingles = 0;
+  let guesses = 0;
+
+  while (true) {
+    const naked = findNakedSingle(work);
+
+    if (naked) {
+      work[naked.row][naked.col] = naked.value;
+      singles++;
+      continue;
+    }
+
+    const hidden = findHiddenSingle(work);
+
+    if (hidden) {
+      work[hidden.row][hidden.col] = hidden.value;
+      hiddenSingles++;
+      continue;
+    }
+
+    let best = null;
+
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (work[r][c] !== 0) continue;
+
+        const candidates = getCandidates(work, r, c);
+
+        if (candidates.length === 0) {
+          return 999;
+        }
+
+        if (!best || candidates.length < best.candidates.length) {
+          best = { row: r, col: c, candidates };
+        }
+      }
+    }
+
+    if (!best) break;
+
+    work[best.row][best.col] = best.candidates[0];
+    guesses++;
+  }
+
+  const blanks = 81 - getGivenCount(board);
+  return blanks + hiddenSingles * 2 + guesses * 18 - singles * 0.25;
+}
+
+function generatePuzzleForDifficulty(diffCfg, maxAttempts = 8) {
+  let best = null;
+  let bestDistance = Infinity;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const candidate = generatePuzzle(diffCfg.givens);
+    const score = estimatePuzzleDifficulty(candidate.puzzle);
+    const [minScore, maxScore] = diffCfg.scoreRange;
+    const distance =
+      score < minScore
+        ? minScore - score
+        : score > maxScore
+          ? score - maxScore
+          : 0;
+
+    if (distance < bestDistance) {
+      best = { ...candidate, difficultyScore: Math.round(score) };
+      bestDistance = distance;
+    }
+
+    if (distance === 0) return best;
+  }
+
+  return best;
+}
+
+function isSolvedBoard(board, solved) {
+  return board.every((row, r) =>
+    row.every((value, c) => value === solved[r][c]),
+  );
+}
+
 function isValid(board, row, col, num) {
   for (let i = 0; i < 9; i++) {
     if (board[row][i] === num) return false;
@@ -125,9 +333,7 @@ function generateSolvedBoard() {
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         if (board[r][c] === 0) {
-          const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(
-            () => Math.random() - 0.5,
-          );
+          const nums = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
           for (const n of nums) {
             if (isValid(board, r, c, n)) {
@@ -164,12 +370,12 @@ function generatePuzzle(targetGivens) {
     }
   }
 
-  cells.sort(() => Math.random() - 0.5);
+  const shuffledCells = shuffleArray(cells);
 
   const targetRemovals = 81 - targetGivens;
   let removed = 0;
 
-  for (const [r, c] of cells) {
+  for (const [r, c] of shuffledCells) {
     if (removed >= targetRemovals) break;
 
     const saved = board[r][c];
@@ -274,22 +480,12 @@ function GameScreen({ difficulty, onBack }) {
     DIFFICULTIES.find((d) => d.key === difficulty) || DIFFICULTIES[0];
 
   const [puzzleData, setPuzzleData] = useState(() =>
-    generatePuzzle(diffCfg.givens),
+    generatePuzzleForDifficulty(diffCfg),
   );
   const [board, setBoard] = useState(() =>
     puzzleData.puzzle.map((r) => [...r]),
   );
-  const [given, setGiven] = useState(() => {
-    const g = new Set();
-
-    puzzleData.puzzle.forEach((row, r) => {
-      row.forEach((v, c) => {
-        if (v !== 0) g.add(`${r},${c}`);
-      });
-    });
-
-    return g;
-  });
+  const [given, setGiven] = useState(() => buildGivenSet(puzzleData.puzzle));
 
   const [selected, setSelected] = useState(null);
   const [notes, setNotes] = useState(createEmptyNotes);
@@ -301,13 +497,15 @@ function GameScreen({ difficulty, onBack }) {
   const [gameOver, setGameOver] = useState(false);
   const rewardGivenRef = useRef(false);
   const [mistakes, setMistakes] = useState(0);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [timer, setTimer] = useState(0);
   const historyRef = useRef([]);
   const timerRef = useRef(null);
   const solvedRef = useRef(puzzleData.solved);
 
   useEffect(() => {
-    if (completed || gameOver) {
+    if (completed || gameOver || isGenerating) {
       clearInterval(timerRef.current);
       return;
     }
@@ -317,22 +515,24 @@ function GameScreen({ difficulty, onBack }) {
     }, 1000);
 
     return () => clearInterval(timerRef.current);
-  }, [completed, gameOver]);
+  }, [completed, gameOver, isGenerating]);
 
   // 发放奖励
   useEffect(() => {
     if ((!completed && !gameOver) || rewardGivenRef.current) return;
     rewardGivenRef.current = true;
-    const coins = completed ? 10 : 5;
-    const exp = completed ? 10 : 5;
+    const penalty = hintsUsed * 2 + mistakes;
+    const coins = completed ? Math.max(4, 12 - penalty) : 5;
+    const exp = completed ? Math.max(4, 12 - penalty) : 5;
     addGameReward({ coins, exp }).catch(() => {});
-  }, [completed, gameOver]);
+  }, [completed, gameOver, hintsUsed, mistakes]);
 
-  const pushHistory = useCallback((b, n, m) => {
+  const pushHistory = useCallback((b, n, m, h) => {
     historyRef.current.push({
       board: b.map((r) => [...r]),
       notes: cloneNotes(n),
       mistakes: m,
+      hintsUsed: h,
     });
 
     if (historyRef.current.length > 50) {
@@ -345,27 +545,21 @@ function GameScreen({ difficulty, onBack }) {
   }, []);
 
   const checkWin = useCallback((b) => {
-    for (let r = 0; r < 9; r++) {
-      for (let c = 0; c < 9; c++) {
-        if (b[r][c] === 0) return false;
-      }
-    }
-
-    return findAllConflicts(b).size === 0;
+    return isSolvedBoard(b, solvedRef.current);
   }, []);
 
   const handleCellPress = useCallback(
     (row, col) => {
-      if (completed || gameOver) return;
+      if (completed || gameOver || isGenerating) return;
 
       setSelected({ row, col });
     },
-    [completed, gameOver],
+    [completed, gameOver, isGenerating],
   );
 
   const handleNumPress = useCallback(
     (num) => {
-      if (!selected || completed || gameOver) return;
+      if (!selected || completed || gameOver || isGenerating) return;
 
       const { row, col } = selected;
 
@@ -393,7 +587,7 @@ function GameScreen({ difficulty, onBack }) {
       if (num === 0 || num === board[row][col]) {
         if (board[row][col] === 0) return;
 
-        pushHistory(board, notes, mistakes);
+        pushHistory(board, notes, mistakes, hintsUsed);
 
         const newBoard = board.map((r) => [...r]);
         newBoard[row][col] = 0;
@@ -410,26 +604,28 @@ function GameScreen({ difficulty, onBack }) {
       if (!correct) {
         const newMistakes = mistakes + 1;
 
-        pushHistory(board, notes, mistakes);
+        pushHistory(board, notes, mistakes, hintsUsed);
         setMistakes(newMistakes);
 
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
-        const newBoard = board.map((r) => [...r]);
-        newBoard[row][col] = num;
-
-        if (newMistakes >= 3) {
+        if (newMistakes >= MISTAKE_LIMIT) {
           setGameOver(true);
           setBoard(solvedRef.current.map((r) => [...r]));
           return;
         }
 
-        setBoard(newBoard);
-        updateConflicts(newBoard);
+        if (!STRICT_MISTAKES) {
+          const newBoard = board.map((r) => [...r]);
+          newBoard[row][col] = num;
+          setBoard(newBoard);
+          updateConflicts(newBoard);
+        }
+
         return;
       }
 
-      pushHistory(board, notes, mistakes);
+      pushHistory(board, notes, mistakes, hintsUsed);
 
       const newBoard = board.map((r) => [...r]);
       newBoard[row][col] = num;
@@ -454,6 +650,8 @@ function GameScreen({ difficulty, onBack }) {
       board,
       notes,
       mistakes,
+      hintsUsed,
+      isGenerating,
       pushHistory,
       updateConflicts,
       checkWin,
@@ -468,27 +666,54 @@ function GameScreen({ difficulty, onBack }) {
     setBoard(prev.board);
     setNotes(prev.notes);
     setMistakes(prev.mistakes);
+    setHintsUsed(prev.hintsUsed || 0);
     updateConflicts(prev.board);
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [completed, gameOver, updateConflicts]);
 
   const handleHint = useCallback(() => {
-    if (!selected || completed || gameOver) return;
+    if (completed || gameOver || isGenerating) return;
+    if (hintsUsed >= diffCfg.maxHints) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
 
-    const { row, col } = selected;
+    let target = selected;
 
-    if (given.has(`${row},${col}`)) return;
+    if (
+      !target ||
+      given.has(`${target.row},${target.col}`) ||
+      board[target.row][target.col] ===
+        solvedRef.current[target.row][target.col]
+    ) {
+      target = null;
 
+      for (let r = 0; r < 9 && !target; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (
+            !given.has(`${r},${c}`) &&
+            board[r][c] !== solvedRef.current[r][c]
+          ) {
+            target = { row: r, col: c };
+            break;
+          }
+        }
+      }
+    }
+
+    if (!target) return;
+
+    const { row, col } = target;
     const answer = solvedRef.current[row][col];
 
-    if (board[row][col] === answer) return;
-
-    pushHistory(board, notes, mistakes);
+    pushHistory(board, notes, mistakes, hintsUsed);
 
     const newBoard = board.map((r) => [...r]);
     newBoard[row][col] = answer;
 
+    setSelected({ row, col });
+    setHintsUsed((value) => value + 1);
     setBoard(newBoard);
     setNotes((prev) => clearRelatedNotes(prev, row, col, answer));
     updateConflicts(newBoard);
@@ -503,6 +728,9 @@ function GameScreen({ difficulty, onBack }) {
     selected,
     completed,
     gameOver,
+    isGenerating,
+    hintsUsed,
+    diffCfg.maxHints,
     given,
     board,
     notes,
@@ -512,43 +740,47 @@ function GameScreen({ difficulty, onBack }) {
     checkWin,
   ]);
 
-  const restart = useCallback(() => {
-    rewardGivenRef.current = false;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const applyNewPuzzle = useCallback((nextPuzzleData) => {
+    const nextGiven = buildGivenSet(nextPuzzleData.puzzle);
 
-    const p = generatePuzzle(diffCfg.givens);
-    const nextGiven = new Set();
-
-    p.puzzle.forEach((row, r) => {
-      row.forEach((v, c) => {
-        if (v !== 0) nextGiven.add(`${r},${c}`);
-      });
-    });
-
-    setPuzzleData(p);
+    setPuzzleData(nextPuzzleData);
     setGiven(nextGiven);
-    solvedRef.current = p.solved;
+    solvedRef.current = nextPuzzleData.solved;
 
-    setBoard(p.puzzle.map((r) => [...r]));
-    setConflicts(findAllConflicts(p.puzzle));
+    setBoard(nextPuzzleData.puzzle.map((r) => [...r]));
+    setConflicts(findAllConflicts(nextPuzzleData.puzzle));
     setCompleted(false);
     setGameOver(false);
     setMistakes(0);
+    setHintsUsed(0);
     setTimer(0);
     setSelected(null);
     setNotes(createEmptyNotes());
     setNotesMode(false);
+    setIsGenerating(false);
 
     historyRef.current = [];
-  }, [diffCfg.givens]);
+  }, []);
+
+  const restart = useCallback(() => {
+    rewardGivenRef.current = false;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    setIsGenerating(true);
+
+    setTimeout(() => {
+      const p = generatePuzzleForDifficulty(diffCfg);
+      applyNewPuzzle(p);
+    }, 50);
+  }, [applyNewPuzzle, diffCfg]);
 
   const surrender = useCallback(() => {
-    if (completed || gameOver) return;
+    if (completed || gameOver || isGenerating) return;
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     setGameOver(true);
     setBoard(solvedRef.current.map((r) => [...r]));
-  }, [completed, gameOver]);
+  }, [completed, gameOver, isGenerating]);
 
   const isInSameHouse = useCallback(
     (r, c) => {
@@ -576,7 +808,7 @@ function GameScreen({ difficulty, onBack }) {
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
       <GameHeader
-        title="星际数独"
+        title="数独"
         onBack={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onBack();
@@ -586,32 +818,18 @@ function GameScreen({ difficulty, onBack }) {
       <View style={{ alignItems: "center", marginTop: 8 }}>
         <View style={[st.diffChip, { backgroundColor: diffCfg.bg }]}>
           <Text style={[st.diffChipText, { color: diffCfg.color }]}>
-            {diffCfg.label}
+            {diffCfg.label} · 评分 {puzzleData.difficultyScore ?? "-"}
           </Text>
         </View>
       </View>
-
-      <View style={st.scorePanel}>
-        <View style={st.playerCardBlue}>
-          <Text style={st.playerName}>玩家</Text>
-          <Text style={st.playerScore}>
-            {81 - board.flat().filter((v) => v === 0).length}
-          </Text>
-        </View>
-
-        <View style={st.vsBox}>
-          <Text style={st.vsText}>VS</Text>
-          <Text style={st.vsTime}>{formatTime(timer)}</Text>
-        </View>
-
-        <View style={st.playerCardPink}>
-          <Text style={st.playerName}>错误</Text>
-          <Text style={st.playerScorePink}>{mistakes}/3</Text>
-        </View>
-      </View>
-
       <View style={st.boardOuter}>
-        <View style={st.board}>
+        {isGenerating && (
+          <View style={st.generatingOverlay}>
+            <ActivityIndicator size="large" color="#31dfff" />
+            <Text style={st.generatingText}>正在生成唯一解题目...</Text>
+          </View>
+        )}
+        <View style={[st.board, isGenerating && st.boardDimmed]}>
           {Array.from({ length: 9 }, (_, r) =>
             Array.from({ length: 9 }, (_, c) => {
               const key = `${r},${c}`;
@@ -678,7 +896,7 @@ function GameScreen({ difficulty, onBack }) {
             }),
           )}
 
-          <View style={st.gridLines}>
+          <View pointerEvents="none" style={st.gridLines}>
             {Array.from({ length: 10 }, (_, i) => {
               const lineSize = i % 3 === 0 ? GRID_THICK : GRID_THIN;
               const lineOffset =
@@ -757,7 +975,10 @@ function GameScreen({ difficulty, onBack }) {
         </View>
 
         <View style={st.currentHintBox}>
-          <Text style={st.currentHintText}>点击棋盘格子后选择数字</Text>
+          <Text style={st.currentHintText}>
+            错误 {mistakes}/{MISTAKE_LIMIT} · 提示 {hintsUsed}/
+            {diffCfg.maxHints}
+          </Text>
           <Text style={st.currentModeText}>
             当前：
             {notesMode
@@ -814,23 +1035,31 @@ function GameScreen({ difficulty, onBack }) {
 
       <GameResultOverlay
         visible={completed || gameOver}
-        result={completed ? 'win' : 'lose'}
-        reward={{ coins: completed ? 10 : 5, exp: completed ? 10 : 5 }}
-        subtitle={completed ? undefined : '本局已结束'}
+        onClose={() => {
+          setCompleted(false);
+          setGameOver(false);
+        }}
+        result={completed ? "win" : "lose"}
+        reward={{
+          coins: completed ? Math.max(4, 12 - hintsUsed * 2 - mistakes) : 5,
+          exp: completed ? Math.max(4, 12 - hintsUsed * 2 - mistakes) : 5,
+        }}
+        subtitle={completed ? undefined : "本局已结束"}
         stats={
           completed
             ? [
-                { label: '难度', value: diffCfg.label },
-                { label: '用时', value: formatTime(timer) },
+                { label: "难度", value: diffCfg.label },
+                { label: "用时", value: formatTime(timer) },
+                { label: "错误", value: `${mistakes}/${MISTAKE_LIMIT}` },
+                { label: "提示", value: `${hintsUsed}/${diffCfg.maxHints}` },
               ]
             : []
         }
-        primaryLabel={completed ? '再来一局' : '重新开始'}
+        primaryLabel={completed ? "再来一局" : "重新开始"}
         onPrimaryPress={restart}
         secondaryLabel="返回大厅"
         onSecondaryPress={onBack}
       />
-
     </SafeAreaView>
   );
 }
@@ -877,36 +1106,6 @@ const st = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
 
-  scorePanel: {
-    marginTop: 12,
-    paddingHorizontal: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  playerCardBlue: {
-    width: (width - 54) / 2.6,
-    height: 88,
-    borderRadius: 26,
-    borderWidth: 2.5,
-    borderColor: "#31dfff",
-    backgroundColor: "#151b3a",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-  },
-
-  playerCardPink: {
-    width: (width - 54) / 2.6,
-    height: 88,
-    borderRadius: 26,
-    borderWidth: 2.5,
-    borderColor: "#ff5c86",
-    backgroundColor: "#151128",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-  },
-
   playerName: {
     color: "#ffffff",
     fontSize: 22,
@@ -948,6 +1147,7 @@ const st = StyleSheet.create({
   },
 
   boardOuter: {
+    position: "relative",
     marginTop: 24,
     paddingVertical: 18,
     alignItems: "center",
@@ -957,6 +1157,29 @@ const st = StyleSheet.create({
     borderColor: "#42117a",
   },
 
+  generatingOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(11, 6, 32, 0.72)",
+  },
+
+  generatingText: {
+    marginTop: 10,
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+
+  boardDimmed: {
+    opacity: 0.35,
+  },
+
   board: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -964,9 +1187,8 @@ const st = StyleSheet.create({
     height: BOARD_SIZE,
     position: "relative",
     backgroundColor: "#0b0620",
-    borderRadius: 8,
     overflow: "hidden",
-    borderWidth: 2,
+    borderWidth: 0,
     borderColor: "#8b5cf6",
   },
 
@@ -1069,13 +1291,14 @@ const st = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "space-between",
     rowGap: 16,
+    marginBottom: 10,
   },
 
   bigActionBtn: {
-    width: (width - 72) / 2,
-    height: 82,
-    borderRadius: 22,
-    borderWidth: 2,
+    width: 80,
+    height: 50,
+    borderRadius: 10,
+    borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.card,
     justifyContent: "center",
@@ -1087,9 +1310,16 @@ const st = StyleSheet.create({
     backgroundColor: "#101a35",
   },
 
+  actionSubText: {
+    marginTop: 1,
+    color: "#95a3ff",
+    fontSize: 9,
+    fontWeight: "900",
+  },
+
   bigActionText: {
     color: COLORS.text,
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: "900",
     letterSpacing: 1,
   },

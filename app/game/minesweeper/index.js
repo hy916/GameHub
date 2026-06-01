@@ -295,6 +295,7 @@ export default function MineSweeper() {
 
       <GameResultOverlay
         visible={gameOver}
+        onClose={() => setGameOver(false)}
         result={won ? 'win' : 'lose'}
         title={won ? '扫雷成功！' : '踩到雷了！'}
         reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}

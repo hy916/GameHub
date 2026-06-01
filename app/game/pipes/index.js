@@ -173,6 +173,7 @@ export default function Game() {
 
       <GameResultOverlay
         visible={won}
+        onClose={() => setWon(false)}
         result="win"
         title="水管连通！"
         reward={{ coins: 10, exp: 10 }}

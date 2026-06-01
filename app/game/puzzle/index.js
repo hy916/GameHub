@@ -1470,6 +1470,7 @@ export default function PuzzleGame() {
         <GameResultOverlay
           result="win"
           title="拼图完成！"
+          onClose={() => setShowComplete(false)}
           stats={[
             { label: "用时", value: formatTime(seconds) },
             { label: "步数", value: moves },

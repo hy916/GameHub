@@ -620,6 +620,7 @@ export default function ChessGame() {
 
       <GameResultOverlay
         visible={!!winner}
+        onClose={() => setWinner(null)}
         result={
           winner === 'draw'
             ? 'draw'

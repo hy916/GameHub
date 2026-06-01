@@ -903,6 +903,7 @@ export default function SpaceShooterGame() {
             result="lose"
             title="游戏结束"
             subtitle="爆炸确认"
+            onClose={() => setGameOver(false)}
             reward={{ coins: 5, exp: 5 }}
             stats={[
               { label: '最终得分', value: score },

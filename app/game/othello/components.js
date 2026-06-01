@@ -77,13 +77,14 @@ export function OthelloBoard({ board, validMoves, lastMove, onCellPress }) {
   );
 }
 
-export function GameOverlay({ winner, counts, result, onRestart, onBack, restartLabel = '再来一局' }) {
+export function GameOverlay({ winner, counts, result, onRestart, onBack, restartLabel = '再来一局', onClose }) {
   if (!winner) return null;
 
   return (
     <GameResultOverlay
       result={result || (winner === DRAW ? 'draw' : 'win')}
       title={getWinnerText(winner)}
+      onClose={onClose}
       stats={[{ label: '比分', value: `黑 ${counts.black} - 白 ${counts.white}` }]}
       primaryLabel={restartLabel}
       onPrimaryPress={onRestart}

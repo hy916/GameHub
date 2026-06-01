@@ -747,6 +747,7 @@ export default function ChineseChessGame() {
 
       <GameResultOverlay
         visible={!!winner}
+        onClose={() => setWinner(null)}
         result={
           winner === 'draw'
             ? 'draw'

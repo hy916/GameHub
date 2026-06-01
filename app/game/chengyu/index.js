@@ -346,6 +346,7 @@ function GameModal({ modal, game, onClose, replay, home, next, setStoryWord }) {
     <GameResultOverlay
       result={win ? 'win' : 'lose'}
       title={win ? '通关成功' : '槽位已满'}
+      onClose={onClose}
       reward={{ coins: win ? 10 : 5, exp: win ? 10 : 5 }}
       subtitle={win ? starText(modal.stars) : undefined}
       stats={win ? [{ label: '得分', value: game.score }] : []}

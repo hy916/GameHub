@@ -52,7 +52,7 @@ function OnlineWaiting({ onCancel }) {
   );
 }
 
-function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
+function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack, onClose }) {
   const result = title.includes('平局')
     ? 'draw'
     : title.includes('赢')
@@ -64,6 +64,7 @@ function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack }) {
       result={result}
       title={title}
       subtitle={subtitle}
+      onClose={onClose}
       primaryLabel={onRestartLabel || '再来一局'}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
@@ -432,6 +433,7 @@ export default function RockPaperScissors() {
       {result && (
         <Overlay
           title={resultText(result)}
+          onClose={() => setResult(null)}
           subtitle={isOnline
             ? result === 'win' ? '你战胜了对手！' : result === 'lose' ? '你输给了对手' : '双方打平'
             : result === 'win' ? '你战胜了 AI！' : result === 'lose' ? '你输给了 AI' : '与 AI 打平'}

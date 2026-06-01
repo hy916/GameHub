@@ -518,6 +518,7 @@ export default function GoGame() {
 
       <GameResultOverlay
         visible={!!winner}
+        onClose={() => setWinner(null)}
         result={
           winner === 'draw'
             ? 'draw'

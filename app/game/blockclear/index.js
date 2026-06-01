@@ -55,11 +55,12 @@ function randomPiece() {
   return PIECES[Math.floor(Math.random() * PIECES.length)];
 }
 
-function Overlay({ score, onRestart, onBack }) {
+function Overlay({ score, onRestart, onBack, onClose }) {
   return (
     <GameResultOverlay
       result="lose"
       title="游戏结束"
+      onClose={onClose}
       reward={{ coins: 5, exp: 5 }}
       stats={[{ label: '最终得分', value: score }]}
       primaryLabel="再来一局"
@@ -411,7 +412,8 @@ export default function BlockClearGame() {
       })()}
 
       {gameOver && (
-        <Overlay score={score} onRestart={restart} onBack={() => router.back()} />
+        <Overlay score={score} onRestart={restart} onBack={() => router.back()}
+          onClose={() => setGameOver(false)} />
       )}
 
     </SafeAreaView>

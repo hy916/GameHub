@@ -73,11 +73,12 @@ function applyGravity(board) {
   return b;
 }
 
-function Overlay({ score, maxChain, onRestart, onBack }) {
+function Overlay({ score, maxChain, onRestart, onBack, onClose }) {
   return (
     <GameResultOverlay
       result="lose"
       title="游戏结束"
+      onClose={onClose}
       reward={{ coins: 5, exp: 5 }}
       stats={[
         { label: '得分', value: score },
@@ -257,7 +258,8 @@ export default function FruitCrushGame() {
 
       {gameOver && (
         <Overlay score={score} maxChain={maxChain}
-          onRestart={restart} onBack={() => router.back()} />
+          onRestart={restart} onBack={() => router.back()}
+          onClose={() => setGameOver(false)} />
       )}
 
     </SafeAreaView>

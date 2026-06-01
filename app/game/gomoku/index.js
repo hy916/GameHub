@@ -1,12 +1,14 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
   Image,
+  InteractionManager,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,11 +23,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLan } from '../../../contexts/LanContext';
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
-import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { sharedStyles } from "../../../constants/gameStyles";
+import { useLan } from "../../../contexts/LanContext";
 import { addGameReward } from "../../../utils/storage";
 import { getAIMove } from "./gomoku-ai";
 
@@ -41,9 +43,9 @@ const GRID_GAP_X = (GRID_RIGHT - GRID_LEFT) / (BOARD_SIZE - 1);
 const GRID_GAP_Y = (GRID_BOTTOM - GRID_TOP) / (BOARD_SIZE - 1);
 const GRID_GAP = Math.min(GRID_GAP_X, GRID_GAP_Y);
 const PIECE_SIZE = GRID_GAP * 0.9;
-const PIECE_GLOW_SIZE = PIECE_SIZE * 1.55;
+const PIECE_GLOW_SIZE = PIECE_SIZE * 1.06;
 const PIECE_HIGHLIGHT_SIZE = PIECE_SIZE * 0.28;
-const TOUCH_SIZE = GRID_GAP * 1.2;
+const TOUCH_SIZE = GRID_GAP * 1.28;
 
 const SOUND_PLACE = require("../../../assets/audio/yinxiao.mp3");
 const SOUND_KUAIDIAN = require("../../../assets/audio/kuaidian.mp3");
@@ -153,7 +155,7 @@ function findWinLine(board, row, col, player) {
   return null;
 }
 
-function Piece({ row, col, color, isNew }) {
+const Piece = memo(function Piece({ row, col, color, isNew }) {
   const scale = useSharedValue(isNew ? 0 : 1);
   const opacity = useSharedValue(isNew ? 0 : 1);
   const lift = useSharedValue(isNew ? -GRID_GAP * 0.65 : 0);
@@ -227,16 +229,21 @@ function Piece({ row, col, color, isNew }) {
       </View>
     </Animated.View>
   );
-}
+});
 
-function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
+const StaticBoardLayer = memo(function StaticBoardLayer() {
   return (
-    <View style={styles.board}>
-      <View style={styles.boardWash} />
-      <Image source={FRAME_IMAGE} style={styles.boardFrameImage} />
+    <>
+      <View pointerEvents="none" style={styles.boardWash} />
+      <Image
+        pointerEvents="none"
+        source={FRAME_IMAGE}
+        style={styles.boardFrameImage}
+      />
 
       {COLUMN_LABELS.map((label, index) => (
         <Text
+          pointerEvents="none"
           key={`top-label-${label}`}
           style={[
             styles.coordLabel,
@@ -253,6 +260,7 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
       ))}
       {COLUMN_LABELS.map((label, index) => (
         <Text
+          pointerEvents="none"
           key={`bottom-label-${label}`}
           style={[
             styles.coordLabel,
@@ -269,6 +277,7 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
       ))}
       {Array.from({ length: BOARD_SIZE }, (_, index) => (
         <Text
+          pointerEvents="none"
           key={`left-label-${index}`}
           style={[
             styles.coordLabel,
@@ -285,6 +294,7 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
       ))}
       {Array.from({ length: BOARD_SIZE }, (_, index) => (
         <Text
+          pointerEvents="none"
           key={`right-label-${index}`}
           style={[
             styles.coordLabel,
@@ -301,8 +311,9 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
       ))}
 
       {Array.from({ length: BOARD_SIZE }, (_, index) => (
-        <View key={`h-glow-${index}`}>
+        <View pointerEvents="none" key={`h-glow-${index}`}>
           <View
+            pointerEvents="none"
             style={[
               styles.gridLineGlowH,
               {
@@ -313,6 +324,7 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
             ]}
           />
           <View
+            pointerEvents="none"
             style={[
               styles.gridLineH,
               {
@@ -325,8 +337,9 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
         </View>
       ))}
       {Array.from({ length: BOARD_SIZE }, (_, index) => (
-        <View key={`v-glow-${index}`}>
+        <View pointerEvents="none" key={`v-glow-${index}`}>
           <View
+            pointerEvents="none"
             style={[
               styles.gridLineGlowV,
               {
@@ -337,6 +350,7 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
             ]}
           />
           <View
+            pointerEvents="none"
             style={[
               styles.gridLineV,
               {
@@ -351,6 +365,7 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
 
       {STAR_POINTS.map(([r, c]) => (
         <View
+          pointerEvents="none"
           key={`star-${r}-${c}`}
           style={[
             styles.starPoint,
@@ -361,8 +376,13 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
           ]}
         />
       ))}
+    </>
+  );
+});
 
-      {/* 可点击格子 */}
+const TouchLayer = memo(function TouchLayer({ canPlace, onCellPress }) {
+  return (
+    <>
       {Array.from({ length: BOARD_SIZE }, (_, r) =>
         Array.from({ length: BOARD_SIZE }, (_, c) => (
           <TouchableOpacity
@@ -374,15 +394,18 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
                 top: GRID_TOP + r * GRID_GAP_Y - TOUCH_SIZE / 2,
               },
             ]}
-            onPress={() =>
-              canPlace && board[r][c] === EMPTY && onCellPress(r, c)
-            }
+            onPress={canPlace ? () => onCellPress(r, c) : undefined}
             activeOpacity={0.5}
           />
         )),
       )}
+    </>
+  );
+});
 
-      {/* 已落棋子 */}
+const PiecesLayer = memo(function PiecesLayer({ board, lastMove }) {
+  return (
+    <>
       {board.map((row, rIdx) =>
         row.map((cell, cIdx) =>
           cell !== EMPTY ? (
@@ -396,26 +419,53 @@ function Board({ board, winLine, lastMove, canPlace, onCellPress }) {
           ) : null,
         ),
       )}
+    </>
+  );
+});
 
-      {/* 获胜连线高亮 */}
-      {winLine &&
-        winLine.map(([r, c], i) => (
-          <View
-            key={`win-${i}`}
-            style={[
-              styles.winDot,
-              {
-                left: GRID_LEFT + c * GRID_GAP_X - 4,
-                top: GRID_TOP + r * GRID_GAP_Y - 4,
-              },
-            ]}
-          />
-        ))}
+const WinLineLayer = memo(function WinLineLayer({ winLine }) {
+  if (!winLine) return null;
+  return (
+    <>
+      {winLine.map(([r, c], i) => (
+        <View
+          pointerEvents="none"
+          key={`win-${i}`}
+          style={[
+            styles.winDot,
+            {
+              left: GRID_LEFT + c * GRID_GAP_X - 4,
+              top: GRID_TOP + r * GRID_GAP_Y - 4,
+            },
+          ]}
+        />
+      ))}
+    </>
+  );
+});
+
+const Board = memo(function Board({
+  board,
+  winLine,
+  lastMove,
+  canPlace,
+  onCellPress,
+}) {
+  return (
+    <View
+      style={styles.board}
+      renderToHardwareTextureAndroid
+      shouldRasterizeIOS
+    >
+      <StaticBoardLayer />
+      <TouchLayer canPlace={canPlace} onCellPress={onCellPress} />
+      <PiecesLayer board={board} lastMove={lastMove} />
+      <WinLineLayer winLine={winLine} />
     </View>
   );
-}
+});
 
-function PlayerCard({ name, score, side, active }) {
+const PlayerCard = memo(function PlayerCard({ name, score, side, active }) {
   return (
     <View
       style={[
@@ -437,9 +487,9 @@ function PlayerCard({ name, score, side, active }) {
       </View>
     </View>
   );
-}
+});
 
-function OnlineWaiting({ onCancel }) {
+const OnlineWaiting = memo(function OnlineWaiting({ onCancel }) {
   return (
     <View style={styles.waitingContainer}>
       <ActivityIndicator size="large" color="#42a5f5" />
@@ -449,9 +499,16 @@ function OnlineWaiting({ onCancel }) {
       </TouchableOpacity>
     </View>
   );
-}
+});
 
-function Overlay({ result, subtitle, onRestart, onRestartLabel, onBack }) {
+const Overlay = memo(function Overlay({
+  result,
+  subtitle,
+  onRestart,
+  onRestartLabel,
+  onBack,
+  onClose,
+}) {
   const rewardCoins = result === "win" ? 10 : 5;
   const rewardExp = result === "win" ? 10 : 5;
 
@@ -459,6 +516,7 @@ function Overlay({ result, subtitle, onRestart, onRestartLabel, onBack }) {
     <GameResultOverlay
       result={result}
       subtitle={subtitle}
+      onClose={onClose}
       primaryLabel={onRestartLabel || "再来一局"}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
@@ -466,7 +524,7 @@ function Overlay({ result, subtitle, onRestart, onRestartLabel, onBack }) {
       reward={{ coins: rewardCoins, exp: rewardExp }}
     />
   );
-}
+});
 
 export default function GomokuGame() {
   const { mode: launchMode } = useLocalSearchParams();
@@ -480,9 +538,11 @@ export default function GomokuGame() {
   const [board, setBoard] = useState(createBoard);
   const [currentPlayer, setCurrentPlayer] = useState(BLACK);
   const [winner, setWinner] = useState(null);
+  const [showResultOverlay, setShowResultOverlay] = useState(false);
   const [winLine, setWinLine] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const [moveCount, setMoveCount] = useState(0);
+  const [showPhraseModal, setShowPhraseModal] = useState(false);
 
   const {
     status: onlineStatus,
@@ -579,7 +639,13 @@ export default function GomokuGame() {
     } catch {}
   }, []);
 
-  // AI 回合
+  const finishGame = useCallback((result, line = null) => {
+    setWinner(result);
+    setWinLine(line);
+    setShowResultOverlay(true);
+  }, []);
+
+  // AI 回合：等当前落子动画/触摸反馈完成后再算，减少主线程瞬间卡顿。
   useEffect(() => {
     if (
       gameMode !== MODE.AI ||
@@ -589,32 +655,46 @@ export default function GomokuGame() {
       return;
 
     const timer = setTimeout(() => {
-      const curBoard = boardRef.current.map((r) => [...r]);
-      const [aiRow, aiCol] = getAIMove(curBoard);
-      curBoard[aiRow][aiCol] = WHITE;
-      historyRef.current.push({ row: aiRow, col: aiCol });
+      const task = InteractionManager.runAfterInteractions(() => {
+        if (
+          gameModeRef.current !== MODE.AI ||
+          winnerRef.current ||
+          currentPlayerRef.current !== WHITE
+        )
+          return;
 
-      setBoard(curBoard);
-      setLastMove({ row: aiRow, col: aiCol });
-      setMoveCount((c) => c + 1);
-      playPlaceSound();
+        const curBoard = boardRef.current.map((r) => [...r]);
+        const [aiRow, aiCol] = getAIMove(curBoard);
 
-      if (checkWin(curBoard, aiRow, aiCol, WHITE)) {
-        setWinner(WHITE);
-        setWinLine(findWinLine(curBoard, aiRow, aiCol, WHITE));
-        return;
-      }
+        if (curBoard[aiRow]?.[aiCol] !== EMPTY) return;
 
-      if (moveCount + 1 >= BOARD_SIZE * BOARD_SIZE) {
-        setWinner("draw");
-        return;
-      }
+        curBoard[aiRow][aiCol] = WHITE;
+        historyRef.current.push({ row: aiRow, col: aiCol });
 
-      setCurrentPlayer(BLACK);
-    }, 300);
+        setBoard(curBoard);
+        setLastMove({ row: aiRow, col: aiCol });
+        const nextCount = moveCountRef.current + 1;
+        setMoveCount(nextCount);
+        playPlaceSound();
+
+        if (checkWin(curBoard, aiRow, aiCol, WHITE)) {
+          finishGame(WHITE, findWinLine(curBoard, aiRow, aiCol, WHITE));
+          return;
+        }
+
+        if (nextCount >= BOARD_SIZE * BOARD_SIZE) {
+          finishGame("draw");
+          return;
+        }
+
+        setCurrentPlayer(BLACK);
+      });
+
+      return () => task.cancel?.();
+    }, 220);
 
     return () => clearTimeout(timer);
-  }, [gameMode, currentPlayer, winner, moveCount, playPlaceSound]);
+  }, [gameMode, currentPlayer, winner, finishGame, playPlaceSound]);
 
   const handleMove = useCallback(
     (row, col) => {
@@ -627,20 +707,20 @@ export default function GomokuGame() {
 
       setBoard(newBoard);
       setLastMove({ row, col });
-      setMoveCount((c) => c + 1);
+      const nextCount = moveCountRef.current + 1;
+      setMoveCount(nextCount);
       playPlaceSound();
 
       if (checkWin(newBoard, row, col, curPlayer)) {
-        setWinner(curPlayer);
-        setWinLine(findWinLine(newBoard, row, col, curPlayer));
+        finishGame(curPlayer, findWinLine(newBoard, row, col, curPlayer));
         if (gameModeRef.current === MODE.ONLINE) {
           ctxSendMove(row, col, true);
         }
         return;
       }
 
-      if (moveCount + 1 >= BOARD_SIZE * BOARD_SIZE) {
-        setWinner("draw");
+      if (nextCount >= BOARD_SIZE * BOARD_SIZE) {
+        finishGame("draw");
         if (gameModeRef.current === MODE.ONLINE) {
           ctxSendMove(row, col, false);
         }
@@ -653,7 +733,7 @@ export default function GomokuGame() {
 
       setCurrentPlayer(curPlayer === BLACK ? WHITE : BLACK);
     },
-    [moveCount, ctxSendMove, playPlaceSound],
+    [ctxSendMove, finishGame, playPlaceSound],
   );
 
   const undo = useCallback(() => {
@@ -671,6 +751,7 @@ export default function GomokuGame() {
     setBoard(createBoard());
     setCurrentPlayer(BLACK);
     setWinner(null);
+    setShowResultOverlay(false);
     setWinLine(null);
     setLastMove(null);
     setMoveCount(0);
@@ -683,9 +764,12 @@ export default function GomokuGame() {
       rewardGivenRef.current = true;
       const isWin =
         winner !== "draw" &&
-        (gameMode !== MODE.ONLINE ||
-          (myColor === "black" && winner === BLACK) ||
-          (myColor === "white" && winner === WHITE));
+        (gameMode === MODE.AI
+          ? winner === BLACK
+          : gameMode === MODE.ONLINE
+            ? (myColor === "black" && winner === BLACK) ||
+              (myColor === "white" && winner === WHITE)
+            : true);
       addGameReward({
         coins: isWin ? 10 : 5,
         exp: isWin ? 10 : 5,
@@ -736,24 +820,34 @@ export default function GomokuGame() {
           playPlaceSound();
         } catch {}
         if (data.win) {
-          setWinner(opponentColor);
+          finishGame(
+            opponentColor,
+            findWinLine(curBoard, data.row, data.col, opponentColor),
+          );
           return;
         }
         if (newCount >= BOARD_SIZE * BOARD_SIZE) {
-          setWinner("draw");
+          finishGame("draw");
         }
       },
       onGameStart: () => {
         restartGame();
       },
       onGameOver: (data) => {
-        setWinner(data.winner === "black" ? BLACK : WHITE);
+        finishGame(data.winner === "black" ? BLACK : WHITE);
       },
       onPhrase: (data) => {
         playPhrase(data.key);
       },
     });
-  }, [onlineStatus, joinGame, restartGame, playPlaceSound, playPhrase]);
+  }, [
+    onlineStatus,
+    joinGame,
+    restartGame,
+    playPlaceSound,
+    playPhrase,
+    finishGame,
+  ]);
 
   useEffect(() => {
     if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
@@ -764,7 +858,7 @@ export default function GomokuGame() {
   const cancelMatch = useCallback(() => {
     leaveGame();
     router.back();
-  }, [leaveGame]);
+  }, [leaveGame, finishGame]);
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
@@ -817,17 +911,71 @@ export default function GomokuGame() {
     gameMode === MODE.AI ? "AI" : gameMode === MODE.ONLINE ? "对手" : "玩家2";
   const opponentScore = gameMode === MODE.AI ? "980" : "0";
   const playerScore = moveCount.toString();
+  const getOverlayResult = () => {
+    if (winner === "draw") return "draw";
+
+    if (gameMode === MODE.AI) {
+      return winner === BLACK ? "win" : "lose";
+    }
+
+    if (gameMode === MODE.ONLINE) {
+      return (myColor === "black" && winner === BLACK) ||
+        (myColor === "white" && winner === WHITE)
+        ? "win"
+        : "lose";
+    }
+
+    return "win";
+  };
+
+  const openPhrasePicker = useCallback(() => {
+    if (winnerRef.current) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    Alert.alert("选择语音", "请选择要发送的语音", [
+      ...PHRASES.map((phrase) => ({
+        text: phrase.label,
+        onPress: () => {
+          if (gameModeRef.current === MODE.ONLINE) {
+            ctxSendPhrase(phrase.key);
+          }
+
+          playPhrase(phrase.key);
+        },
+      })),
+      {
+        text: "取消",
+        style: "cancel",
+      },
+    ]);
+  }, [ctxSendPhrase, playPhrase]);
 
   const resign = useCallback(() => {
     if (winnerRef.current) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (gameModeRef.current === MODE.ONLINE) {
-      leaveGame();
-      router.back();
-      return;
-    }
-    setWinner(currentPlayerRef.current === BLACK ? WHITE : BLACK);
-  }, [leaveGame]);
+
+    Alert.alert("确认投降", "投降后本局将直接判负，确定要投降吗？", [
+      {
+        text: "取消",
+        style: "cancel",
+      },
+      {
+        text: "确认投降",
+        style: "destructive",
+        onPress: () => {
+          if (gameModeRef.current === MODE.ONLINE) {
+            leaveGame();
+            router.back();
+            return;
+          }
+
+          finishGame(currentPlayerRef.current === BLACK ? WHITE : BLACK);
+        },
+      },
+    ]);
+  }, [leaveGame, finishGame]);
 
   // ==== 渲染 ====
 
@@ -872,7 +1020,6 @@ export default function GomokuGame() {
           active={!winner && currentPlayer === WHITE}
         />
       </View>
-
       <View style={styles.boardWrap}>
         <Board
           board={board}
@@ -882,7 +1029,6 @@ export default function GomokuGame() {
           onCellPress={handleMove}
         />
       </View>
-
       <View style={styles.bottomPanel}>
         <View style={styles.actionRow}>
           <TouchableOpacity
@@ -892,20 +1038,14 @@ export default function GomokuGame() {
           >
             <Text style={styles.actionText}>悔棋</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton} onPress={() => {}}>
-            <Text style={styles.actionText}>提示</Text>
-          </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              if (gameMode === MODE.ONLINE) {
-                ctxSendPhrase(PHRASES[1].key);
-              }
-              playPhrase(PHRASES[1].key);
+              setShowPhraseModal(true);
             }}
           >
-            <Text style={styles.actionText}>表情</Text>
+            <Text style={styles.actionText}>语音</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionButton, styles.resignButton]}
@@ -919,22 +1059,19 @@ export default function GomokuGame() {
           <Text style={styles.statusHint}>{statusText}</Text>
         </View>
       </View>
-
-      {winner && (
+      {winner && showResultOverlay && (
         <Overlay
-          result={winner === "draw" ? "draw" : gameMode === MODE.ONLINE
-            ? (myColor === "black" && winner === BLACK) || (myColor === "white" && winner === WHITE)
-              ? "win"
-              : "lose"
-            : "win"}
+          result={getOverlayResult()}
           subtitle={
-            gameMode === MODE.ONLINE
-              ? (myColor === "black" && winner === BLACK) ||
-                (myColor === "white" && winner === WHITE)
+            winner === "draw"
+              ? "平局"
+              : getOverlayResult() === "win"
                 ? "你赢了！"
-                : "你输了"
-              : null
+                : gameMode === MODE.AI
+                  ? "AI获胜"
+                  : "你输了"
           }
+          onClose={() => setShowResultOverlay(false)}
           onRestart={
             gameMode === MODE.ONLINE ? handleOnlineRestart : restartGame
           }
@@ -955,7 +1092,50 @@ export default function GomokuGame() {
         onClose={() => setShowLanModal(false)}
         onConnected={() => enterOnline()}
       />
+      <Modal
+        visible={showPhraseModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPhraseModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalMask}
+          activeOpacity={1}
+          onPress={() => setShowPhraseModal(false)}
+        >
+          <View style={styles.phraseSheet}>
+            <Text style={styles.sheetTitle}>选择语音</Text>
 
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {PHRASES.map((phrase) => (
+                <TouchableOpacity
+                  key={phrase.key}
+                  style={styles.phraseItem}
+                  onPress={() => {
+                    setShowPhraseModal(false);
+
+                    if (gameMode === MODE.ONLINE) {
+                      ctxSendPhrase(phrase.key);
+                    }
+
+                    playPhrase(phrase.key);
+                  }}
+                >
+                  <Text style={styles.phraseText}>{phrase.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.cancelSheetBtn}
+              onPress={() => setShowPhraseModal(false)}
+            >
+              <Text style={styles.cancelSheetText}>取消</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+      ;
     </SafeAreaView>
   );
 }
@@ -1002,8 +1182,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 10,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 12,
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
   },
   playerCardLeft: {
     borderColor: "#24ecff",
@@ -1109,7 +1289,7 @@ const styles = StyleSheet.create({
     fontSize: Math.max(11, GRID_GAP * 0.5),
     textShadowColor: "#8b35ff",
     textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 8,
+    textShadowRadius: 3,
   },
   colLabel: {
     textAlign: "center",
@@ -1126,8 +1306,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(162, 85, 255, 0.16)",
     shadowColor: "#a855ff",
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.85,
-    shadowRadius: 3,
+    shadowOpacity: 0.25,
+    shadowRadius: 1,
   },
   // 网格线主体：保持细线，避免棋盘过亮。
   gridLineH: {
@@ -1136,8 +1316,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(230, 218, 255, 0.74)",
     shadowColor: "#b451ff",
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 2,
+    shadowOpacity: 0.2,
+    shadowRadius: 1,
   },
   gridLineGlowV: {
     position: "absolute",
@@ -1145,8 +1325,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(162, 85, 255, 0.16)",
     shadowColor: "#a855ff",
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.85,
-    shadowRadius: 3,
+    shadowOpacity: 0.25,
+    shadowRadius: 1,
   },
   // 网格线主体：纵线。
   gridLineV: {
@@ -1155,8 +1335,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(230, 218, 255, 0.74)",
     shadowColor: "#b451ff",
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 2,
+    shadowOpacity: 0.2,
+    shadowRadius: 1,
   },
   // 星位点：只保留五子棋关键定位点，不显示每个交点小点。
   starPoint: {
@@ -1169,8 +1349,8 @@ const styles = StyleSheet.create({
     borderColor: "#f6e6ff",
     shadowColor: "#b451ff",
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
+    shadowOpacity: 0.35,
+    shadowRadius: 3,
   },
   // 点击热区：透明触摸层，覆盖每个交点用于单击落子。
   cell: {
@@ -1196,9 +1376,9 @@ const styles = StyleSheet.create({
     borderRadius: PIECE_GLOW_SIZE / 2,
     shadowColor: "#9b5cff",
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.28,
+    shadowRadius: 3,
+    elevation: 2,
   },
   // 棋子主体：圆形 3D 基底，承载阴影、反光和描边。
   pieceCore: {
@@ -1209,9 +1389,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 5,
-    elevation: 10,
+    shadowOpacity: 0.22,
+    shadowRadius: 3,
+    elevation: 4,
   },
   blackPiece: {
     backgroundColor: "#101521",
@@ -1269,5 +1449,46 @@ const styles = StyleSheet.create({
     backgroundColor: "#ff4578",
     zIndex: 10,
   },
+  modalMask: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
 
+  phraseSheet: {
+    backgroundColor: "#1a1a1a",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: "60%",
+    paddingBottom: 20,
+  },
+
+  sheetTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "700",
+    textAlign: "center",
+    paddingVertical: 16,
+  },
+
+  phraseItem: {
+    paddingVertical: 16,
+    alignItems: "center",
+  },
+
+  phraseText: {
+    color: "#fff",
+    fontSize: 16,
+  },
+
+  cancelSheetBtn: {
+    marginTop: 10,
+    alignItems: "center",
+    paddingVertical: 16,
+  },
+
+  cancelSheetText: {
+    color: "#ff6666",
+    fontSize: 16,
+  },
 });

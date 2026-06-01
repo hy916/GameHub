@@ -595,6 +595,7 @@ export default function Game() {
 
       <GameResultOverlay
         visible={won}
+        onClose={() => setWon(false)}
         result="win"
         title={isLastLevel ? '全部通关！' : '通关成功！'}
         reward={{ coins: 10, exp: 10 }}

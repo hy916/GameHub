@@ -532,6 +532,7 @@ export default function SpiderSolitaireGame() {
 
       <GameResultOverlay
         visible={winner}
+        onClose={() => setWinner(null)}
         result="win"
         title="恭喜通关！"
         reward={{ coins: 10, exp: 10 }}

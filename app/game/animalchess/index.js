@@ -647,6 +647,7 @@ export default function AnimalChessGame() {
 
       <GameResultOverlay
         visible={!!winner}
+        onClose={() => setWinner(null)}
         result={isLose ? "lose" : "win"}
         reward={{ coins: isLose ? 5 : 10, exp: isLose ? 5 : 10 }}
         primaryLabel={

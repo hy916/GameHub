@@ -542,6 +542,7 @@ export default function SolitaireGame() {
 
       <GameResultOverlay
         visible={winner}
+        onClose={() => setWinner(null)}
         result="win"
         title="你赢了！"
         reward={{ coins: 10, exp: 10 }}

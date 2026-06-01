@@ -189,6 +189,7 @@ export default function GuessNumber() {
 
       <GameResultOverlay
         visible={gameOver}
+        onClose={() => setGameOver(false)}
         result="win"
         title="恭喜猜中！"
         reward={{ coins: 10, exp: 10 }}

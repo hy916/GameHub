@@ -387,6 +387,7 @@ export default function Game() {
 
       <GameResultOverlay
         visible={won}
+        onClose={() => setWon(false)}
         result="win"
         title="一笔画完成！"
         reward={{ coins: 10, exp: 10 }}

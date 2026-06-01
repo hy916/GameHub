@@ -392,6 +392,7 @@ export default function Game2048() {
       </View>
       <GameResultOverlay
         visible={gameOver || (won && !keepPlaying)}
+        onClose={() => { setGameOver(false); setWon(false); }}
         result={won && !keepPlaying ? "win" : "lose"}
         title={won && !keepPlaying ? "达成 2048！" : "游戏结束"}
         reward={{ coins: won && !keepPlaying ? 10 : 5, exp: won && !keepPlaying ? 10 : 5 }}
