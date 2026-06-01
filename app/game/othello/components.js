@@ -1,6 +1,6 @@
-import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import {
   BLACK,
   BOARD_SIZE,
@@ -10,10 +10,9 @@ import {
   PLAYER_DISC,
   PLAYER_LABEL,
   WHITE,
-  height,
-} from './constants';
-import { isValidMove } from './gameLogic';
-import { styles } from './styles';
+} from "./constants";
+import { isValidMove } from "./gameLogic";
+import { styles } from "./styles";
 
 export function OnlineWaiting({ onCancel }) {
   return (
@@ -27,7 +26,15 @@ export function OnlineWaiting({ onCancel }) {
   );
 }
 
-export function StatusPanel({ winner, turn, skippedPlayer, counts, mode, myOnlineColor, isMyOnlineTurn }) {
+export function StatusPanel({
+  winner,
+  turn,
+  skippedPlayer,
+  counts,
+  mode,
+  myOnlineColor,
+  isMyOnlineTurn,
+}) {
   return (
     <View style={styles.statusBar}>
       {winner ? (
@@ -44,7 +51,9 @@ export function StatusPanel({ winner, turn, skippedPlayer, counts, mode, myOnlin
           )}
         </>
       )}
-      <Text style={styles.scoreText}>⚫ {counts.black}  -  ⚪ {counts.white}</Text>
+      <Text style={styles.scoreText}>
+        ⚫ {counts.black} - ⚪ {counts.white}
+      </Text>
     </View>
   );
 }
@@ -67,7 +76,9 @@ export function OthelloBoard({ board, validMoves, lastMove, onCellPress }) {
                 activeOpacity={canMove ? 0.7 : 1}
               >
                 {canMove && cell === EMPTY && <View style={styles.validDot} />}
-                {cell !== EMPTY && <Disc color={cell} isLastMove={isLastMove} />}
+                {cell !== EMPTY && (
+                  <Disc color={cell} isLastMove={isLastMove} />
+                )}
               </TouchableOpacity>
             );
           })}
@@ -77,15 +88,25 @@ export function OthelloBoard({ board, validMoves, lastMove, onCellPress }) {
   );
 }
 
-export function GameOverlay({ winner, counts, result, onRestart, onBack, restartLabel = '再来一局', onClose }) {
+export function GameOverlay({
+  winner,
+  counts,
+  result,
+  onRestart,
+  onBack,
+  restartLabel = "再来一局",
+  onClose,
+}) {
   if (!winner) return null;
 
   return (
     <GameResultOverlay
-      result={result || (winner === DRAW ? 'draw' : 'win')}
+      result={result || (winner === DRAW ? "draw" : "win")}
       title={getWinnerText(winner)}
       onClose={onClose}
-      stats={[{ label: '比分', value: `黑 ${counts.black} - 白 ${counts.white}` }]}
+      stats={[
+        { label: "比分", value: `黑 ${counts.black} - 白 ${counts.white}` },
+      ]}
       primaryLabel={restartLabel}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
@@ -94,47 +115,34 @@ export function GameOverlay({ winner, counts, result, onRestart, onBack, restart
   );
 }
 
-export function HelpModal({ visible, onClose }) {
-  return (
-    <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.helpOverlay}>
-        <View style={styles.helpCard}>
-          <ScrollView style={{ maxHeight: height * 0.6 }}>
-            <Text style={styles.helpTitle}>玩法介绍</Text>
-            <Text style={styles.helpText}>
-              黑白棋在 8x8 棋盘上进行，黑棋先行。落子必须在横、竖或斜线方向夹住至少一颗连续的对方棋子，不能隔空夹子。落子后，被夹住的所有对方棋子会翻转为己方颜色。当前玩家没有合法落点时自动跳过，双方都无法落子或棋盘下满时游戏结束，棋子数量多的一方获胜，数量相同为平局。AI 对战中你执黑先手；局域网对战中服务器会分配黑白。
-            </Text>
-          </ScrollView>
-          <TouchableOpacity style={styles.helpCloseBtn} onPress={onClose}>
-            <Text style={styles.helpCloseText}>知道了</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 function Disc({ color, isLastMove }) {
   const isBlack = color === BLACK;
   return (
     <View style={[styles.disc, isBlack ? styles.blackDisc : styles.whiteDisc]}>
-      {isLastMove && <View style={[styles.lastMark, isBlack ? styles.lastMarkOnBlack : styles.lastMarkOnWhite]} />}
+      {isLastMove && (
+        <View
+          style={[
+            styles.lastMark,
+            isBlack ? styles.lastMarkOnBlack : styles.lastMarkOnWhite,
+          ]}
+        />
+      )}
     </View>
   );
 }
 
 function getWinnerText(winner) {
-  if (winner === DRAW) return '平局！';
-  if (winner === BLACK) return '黑棋获胜！';
-  if (winner === WHITE) return '白棋获胜！';
-  return '';
+  if (winner === DRAW) return "平局！";
+  if (winner === BLACK) return "黑棋获胜！";
+  if (winner === WHITE) return "白棋获胜！";
+  return "";
 }
 
 function getTurnText({ turn, mode, myOnlineColor, isMyOnlineTurn }) {
-  if (mode === MODE.AI && turn === WHITE) return 'AI 思考中...';
+  if (mode === MODE.AI && turn === WHITE) return "AI 思考中...";
   if (mode === MODE.ONLINE) {
-    const colorLabel = myOnlineColor ? PLAYER_LABEL[myOnlineColor] : '未知';
-    return `${isMyOnlineTurn ? '轮到你' : '等待对手'}（你执${colorLabel}）`;
+    const colorLabel = myOnlineColor ? PLAYER_LABEL[myOnlineColor] : "未知";
+    return `${isMyOnlineTurn ? "轮到你" : "等待对手"}（你执${colorLabel}）`;
   }
   return `当前：${PLAYER_DISC[turn]} ${PLAYER_LABEL[turn]}`;
 }

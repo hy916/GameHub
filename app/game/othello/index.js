@@ -1,19 +1,19 @@
-import { Audio } from 'expo-av';
-import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLan } from '../../../contexts/LanContext';
-import GameHeader from '../../../components/game/GameHeader';
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, ScrollView, Text, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import { useLan } from "../../../contexts/LanContext";
 import {
   GameOverlay,
   OnlineWaiting,
   OthelloBoard,
   StatusPanel,
-} from './components';
-import { BLACK, DRAW, MODE, WHITE } from './constants';
+} from "./components";
+import { BLACK, DRAW, MODE, WHITE } from "./constants";
 import {
   advanceTurn,
   applyMove,
@@ -22,15 +22,15 @@ import {
   getAIMove,
   getOpponent,
   playMove,
-} from './gameLogic';
-import { styles } from './styles';
+} from "./gameLogic";
+import { styles } from "./styles";
 
-const SOUND_PLACE = require('../../../assets/audio/yinxiao.mp3');
-const ONLINE_GAME_TYPE = 'othello';
+const SOUND_PLACE = require("../../../assets/audio/yinxiao.mp3");
+const ONLINE_GAME_TYPE = "othello";
 
 function onlineColorToPlayer(color) {
-  if (color === 'black') return BLACK;
-  if (color === 'white') return WHITE;
+  if (color === "black") return BLACK;
+  if (color === "white") return WHITE;
   return null;
 }
 
@@ -82,8 +82,9 @@ export default function OthelloGame() {
 
   const counts = useMemo(() => countPieces(game.board), [game.board]);
   const myOnlinePlayer = onlineColorToPlayer(myColor);
-  const isMyOnlineTurn = mode === MODE.ONLINE &&
-    onlineStatus === 'playing' &&
+  const isMyOnlineTurn =
+    mode === MODE.ONLINE &&
+    onlineStatus === "playing" &&
     myOnlinePlayer === game.turn &&
     !game.winner;
 
@@ -95,10 +96,10 @@ export default function OthelloGame() {
     return false;
   }, [game.turn, game.winner, isMyOnlineTurn, mode]);
   const restartLabel = useMemo(() => {
-    if (mode !== MODE.ONLINE) return '再来一局';
-    if (restartOffered) return '同意再来一局';
-    if (restartSent) return '已发送邀请';
-    return '邀请再来一局';
+    if (mode !== MODE.ONLINE) return "再来一局";
+    if (restartOffered) return "同意再来一局";
+    if (restartSent) return "已发送邀请";
+    return "邀请再来一局";
   }, [mode, restartOffered, restartSent]);
 
   const restartLocalGame = useCallback(() => {
@@ -113,13 +114,17 @@ export default function OthelloGame() {
   const goBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (modeRef.current === MODE.ONLINE) {
-      Alert.alert('退出对战', '确定要退出当前对局吗？', [
-        { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => {
-          leaveGame();
-          setGame(createNewGame());
-          router.back();
-        }},
+      Alert.alert("退出对战", "确定要退出当前对局吗？", [
+        { text: "取消", style: "cancel" },
+        {
+          text: "确定退出",
+          style: "destructive",
+          onPress: () => {
+            leaveGame();
+            setGame(createNewGame());
+            router.back();
+          },
+        },
       ]);
       return;
     }
@@ -154,28 +159,31 @@ export default function OthelloGame() {
     });
   }, []);
 
-  const placeDisc = useCallback((row, col) => {
-    if (!canPlace) return;
+  const placeDisc = useCallback(
+    (row, col) => {
+      if (!canPlace) return;
 
-    const result = applyMoveToState(row, col);
-    if (!result) return;
+      const result = applyMoveToState(row, col);
+      if (!result) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    if (soundRef.current) {
-      soundRef.current.replayAsync();
-    }
+      if (soundRef.current) {
+        soundRef.current.replayAsync();
+      }
 
-    if (modeRef.current === MODE.ONLINE) {
-      sendMsg({
-        type: 'move',
-        row,
-        col,
-        player: result.game.lastMove.player,
-        win: !!result.game.winner,
-      });
-    }
-  }, [applyMoveToState, canPlace, sendMsg]);
+      if (modeRef.current === MODE.ONLINE) {
+        sendMsg({
+          type: "move",
+          row,
+          col,
+          player: result.game.lastMove.player,
+          win: !!result.game.winner,
+        });
+      }
+    },
+    [applyMoveToState, canPlace, sendMsg],
+  );
 
   useEffect(() => {
     if (mode !== MODE.AI || game.winner || game.turn !== WHITE) return;
@@ -202,30 +210,37 @@ export default function OthelloGame() {
 
   useEffect(() => {
     if (modeRef.current === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); setGame(createNewGame()); router.back(); } },
+      Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
+        {
+          text: "确定",
+          onPress: () => {
+            leaveGame();
+            setGame(createNewGame());
+            router.back();
+          },
+        },
       ]);
     }
   }, [leaveGame, opponentLeft]);
 
   const enterOnline = useCallback(() => {
-    if (onlineStatus === 'idle') {
+    if (onlineStatus === "idle") {
       setShowLanModal(true);
       return;
     }
 
-    if (onlineStatus === 'connecting') {
-      Alert.alert('服务器连接中', '连接成功后再进入局域网对战。');
+    if (onlineStatus === "connecting") {
+      Alert.alert("服务器连接中", "连接成功后再进入局域网对战。");
       return;
     }
 
-    if (onlineStatus === 'matching') {
-      Alert.alert('正在匹配中', '请先取消当前匹配，再重新进入局域网对战。');
+    if (onlineStatus === "matching") {
+      Alert.alert("正在匹配中", "请先取消当前匹配，再重新进入局域网对战。");
       return;
     }
 
-    if (onlineStatus === 'playing') {
-      Alert.alert('已有局域网对局', '请先结束当前局域网对局。');
+    if (onlineStatus === "playing") {
+      Alert.alert("已有局域网对局", "请先结束当前局域网对局。");
       return;
     }
 
@@ -240,7 +255,7 @@ export default function OthelloGame() {
     });
     if (!joined) {
       setMode(MODE.LOCAL);
-      Alert.alert('进入局域网失败', '请确认服务器已连接后重试。');
+      Alert.alert("进入局域网失败", "请确认服务器已连接后重试。");
     }
   }, [applyRemoteMove, joinGame, onlineStatus]);
 
@@ -281,7 +296,14 @@ export default function OthelloGame() {
     }
 
     restartLocalGame();
-  }, [acceptRestart, mode, offerRestart, restartLocalGame, restartOffered, restartSent]);
+  }, [
+    acceptRestart,
+    mode,
+    offerRestart,
+    restartLocalGame,
+    restartOffered,
+    restartSent,
+  ]);
 
   // Auto-start with LOCAL mode when no params (detail page handles mode selection)
   useEffect(() => {
@@ -292,7 +314,7 @@ export default function OthelloGame() {
     }
   }, [mode]);
 
-  if (mode === MODE.ONLINE && onlineStatus !== 'playing') {
+  if (mode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
       <SafeAreaView style={styles.container} edges={["bottom"]}>
         <GameHeader title="黑白棋" onBack={cancelOnlineMode} />
@@ -303,13 +325,15 @@ export default function OthelloGame() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="黑白棋" onBack={goBack} />
-      <View style={styles.actionRow}>
-        <TouchableOpacity style={styles.restartBtn} onPress={handleRestart}>
-          <Text style={styles.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
-
+      <GameHeader
+        title="黑白棋"
+        onBack={goBack}
+        rightContent={
+          <TouchableOpacity style={styles.restartBtn} onPress={handleRestart}>
+            <Text style={styles.restartText}>↻</Text>
+          </TouchableOpacity>
+        }
+      />
       <StatusPanel
         winner={game.winner}
         turn={game.turn || BLACK}
@@ -320,7 +344,10 @@ export default function OthelloGame() {
         isMyOnlineTurn={isMyOnlineTurn}
       />
 
-      <ScrollView contentContainerStyle={styles.boardScroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.boardScroll}
+        showsVerticalScrollIndicator={false}
+      >
         <OthelloBoard
           board={game.board}
           validMoves={canPlace ? game.validMoves : []}
@@ -334,13 +361,13 @@ export default function OthelloGame() {
         counts={counts}
         result={
           game.winner === DRAW
-            ? 'draw'
+            ? "draw"
             : (mode === MODE.AI && game.winner === WHITE) ||
                 (mode === MODE.ONLINE &&
                   myOnlinePlayer &&
                   game.winner !== myOnlinePlayer)
-              ? 'lose'
-              : 'win'
+              ? "lose"
+              : "win"
         }
         onRestart={handleRestart}
         onBack={goBack}
@@ -353,7 +380,6 @@ export default function OthelloGame() {
         onClose={() => setShowLanModal(false)}
         onConnected={() => enterOnline()}
       />
-
     </SafeAreaView>
   );
 }

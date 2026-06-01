@@ -1,24 +1,25 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import { Audio } from 'expo-av';
-import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
-import GameHeader from '../../../components/game/GameHeader';
-import { addGameReward } from '../../../utils/storage';
-import { COLORS, sharedStyles } from '../../../constants/gameStyles';
+import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { addGameReward } from "../../../utils/storage";
 
-const SOUND_MOVE = require('../../../assets/audio/yinxiao.mp3');
+const SOUND_MOVE = require("../../../assets/audio/yinxiao.mp3");
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const COLS = 4;
 const ROWS = 5;
 const PAD = 4;
@@ -33,79 +34,239 @@ const DRAG_THRESHOLD = 8;
 
 const LAYOUTS = [
   {
-    key: 'hengdao',
-    name: '横刀立马',
-    difficulty: '困难',
+    key: "hengdao",
+    name: "横刀立马",
+    difficulty: "困难",
     blocks: [
-      { id: 'cao', name: '曹操', row: 0, col: 1, w: 2, h: 2, color: '#c62828' },
-      { id: 'guanyu', name: '关羽', row: 2, col: 1, w: 2, h: 1, color: '#2e7d32' },
-      { id: 'zhangfei', name: '张飞', row: 0, col: 0, w: 1, h: 2, color: '#1565c0' },
-      { id: 'zhaoyun', name: '赵云', row: 0, col: 3, w: 1, h: 2, color: '#6a1b9a' },
-      { id: 'machao', name: '马超', row: 2, col: 0, w: 1, h: 2, color: '#e65100' },
-      { id: 'huangzhong', name: '黄忠', row: 2, col: 3, w: 1, h: 2, color: '#00838f' },
-      { id: 'b1', name: '兵', row: 4, col: 0, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b2', name: '兵', row: 4, col: 1, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b3', name: '兵', row: 4, col: 2, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b4', name: '兵', row: 4, col: 3, w: 1, h: 1, color: '#7cb342' },
+      { id: "cao", name: "曹操", row: 0, col: 1, w: 2, h: 2, color: "#c62828" },
+      {
+        id: "guanyu",
+        name: "关羽",
+        row: 2,
+        col: 1,
+        w: 2,
+        h: 1,
+        color: "#2e7d32",
+      },
+      {
+        id: "zhangfei",
+        name: "张飞",
+        row: 0,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#1565c0",
+      },
+      {
+        id: "zhaoyun",
+        name: "赵云",
+        row: 0,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#6a1b9a",
+      },
+      {
+        id: "machao",
+        name: "马超",
+        row: 2,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#e65100",
+      },
+      {
+        id: "huangzhong",
+        name: "黄忠",
+        row: 2,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#00838f",
+      },
+      { id: "b1", name: "兵", row: 4, col: 0, w: 1, h: 1, color: "#7cb342" },
+      { id: "b2", name: "兵", row: 4, col: 1, w: 1, h: 1, color: "#7cb342" },
+      { id: "b3", name: "兵", row: 4, col: 2, w: 1, h: 1, color: "#7cb342" },
+      { id: "b4", name: "兵", row: 4, col: 3, w: 1, h: 1, color: "#7cb342" },
     ],
   },
   {
-    key: 'cengceng',
-    name: '层层设防',
-    difficulty: '困难',
+    key: "cengceng",
+    name: "层层设防",
+    difficulty: "困难",
     blocks: [
-      { id: 'cao', name: '曹操', row: 1, col: 1, w: 2, h: 2, color: '#c62828' },
-      { id: 'guanyu', name: '关羽', row: 0, col: 1, w: 2, h: 1, color: '#2e7d32' },
-      { id: 'zhangfei', name: '张飞', row: 0, col: 0, w: 1, h: 2, color: '#1565c0' },
-      { id: 'zhaoyun', name: '赵云', row: 2, col: 3, w: 1, h: 2, color: '#6a1b9a' },
-      { id: 'machao', name: '马超', row: 0, col: 3, w: 1, h: 2, color: '#e65100' },
-      { id: 'huangzhong', name: '黄忠', row: 2, col: 0, w: 1, h: 2, color: '#00838f' },
-      { id: 'b1', name: '兵', row: 4, col: 3, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b2', name: '兵', row: 3, col: 1, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b3', name: '兵', row: 4, col: 0, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b4', name: '兵', row: 4, col: 2, w: 1, h: 1, color: '#7cb342' },
+      { id: "cao", name: "曹操", row: 1, col: 1, w: 2, h: 2, color: "#c62828" },
+      {
+        id: "guanyu",
+        name: "关羽",
+        row: 0,
+        col: 1,
+        w: 2,
+        h: 1,
+        color: "#2e7d32",
+      },
+      {
+        id: "zhangfei",
+        name: "张飞",
+        row: 0,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#1565c0",
+      },
+      {
+        id: "zhaoyun",
+        name: "赵云",
+        row: 2,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#6a1b9a",
+      },
+      {
+        id: "machao",
+        name: "马超",
+        row: 0,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#e65100",
+      },
+      {
+        id: "huangzhong",
+        name: "黄忠",
+        row: 2,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#00838f",
+      },
+      { id: "b1", name: "兵", row: 4, col: 3, w: 1, h: 1, color: "#7cb342" },
+      { id: "b2", name: "兵", row: 3, col: 1, w: 1, h: 1, color: "#7cb342" },
+      { id: "b3", name: "兵", row: 4, col: 0, w: 1, h: 1, color: "#7cb342" },
+      { id: "b4", name: "兵", row: 4, col: 2, w: 1, h: 1, color: "#7cb342" },
     ],
   },
   {
-    key: 'chachi',
-    name: '插翅难飞',
-    difficulty: '中等',
+    key: "chachi",
+    name: "插翅难飞",
+    difficulty: "中等",
     blocks: [
-      { id: 'cao', name: '曹操', row: 0, col: 1, w: 2, h: 2, color: '#c62828' },
-      { id: 'guanyu', name: '关羽', row: 2, col: 1, w: 2, h: 1, color: '#2e7d32' },
-      { id: 'zhangfei', name: '张飞', row: 0, col: 0, w: 1, h: 2, color: '#1565c0' },
-      { id: 'zhaoyun', name: '赵云', row: 2, col: 3, w: 1, h: 2, color: '#6a1b9a' },
-      { id: 'machao', name: '马超', row: 0, col: 3, w: 1, h: 2, color: '#e65100' },
-      { id: 'huangzhong', name: '黄忠', row: 2, col: 0, w: 1, h: 2, color: '#00838f' },
-      { id: 'b1', name: '兵', row: 4, col: 3, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b2', name: '兵', row: 3, col: 1, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b3', name: '兵', row: 4, col: 0, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b4', name: '兵', row: 4, col: 2, w: 1, h: 1, color: '#7cb342' },
+      { id: "cao", name: "曹操", row: 0, col: 1, w: 2, h: 2, color: "#c62828" },
+      {
+        id: "guanyu",
+        name: "关羽",
+        row: 2,
+        col: 1,
+        w: 2,
+        h: 1,
+        color: "#2e7d32",
+      },
+      {
+        id: "zhangfei",
+        name: "张飞",
+        row: 0,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#1565c0",
+      },
+      {
+        id: "zhaoyun",
+        name: "赵云",
+        row: 2,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#6a1b9a",
+      },
+      {
+        id: "machao",
+        name: "马超",
+        row: 0,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#e65100",
+      },
+      {
+        id: "huangzhong",
+        name: "黄忠",
+        row: 2,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#00838f",
+      },
+      { id: "b1", name: "兵", row: 4, col: 3, w: 1, h: 1, color: "#7cb342" },
+      { id: "b2", name: "兵", row: 3, col: 1, w: 1, h: 1, color: "#7cb342" },
+      { id: "b3", name: "兵", row: 4, col: 0, w: 1, h: 1, color: "#7cb342" },
+      { id: "b4", name: "兵", row: 4, col: 2, w: 1, h: 1, color: "#7cb342" },
     ],
   },
   {
-    key: 'jinzai',
-    name: '近在咫尺',
-    difficulty: '简单',
+    key: "jinzai",
+    name: "近在咫尺",
+    difficulty: "简单",
     blocks: [
-      { id: 'cao', name: '曹操', row: 0, col: 1, w: 2, h: 2, color: '#c62828' },
-      { id: 'guanyu', name: '关羽', row: 3, col: 1, w: 2, h: 1, color: '#2e7d32' },
-      { id: 'zhangfei', name: '张飞', row: 0, col: 0, w: 1, h: 2, color: '#1565c0' },
-      { id: 'zhaoyun', name: '赵云', row: 2, col: 3, w: 1, h: 2, color: '#6a1b9a' },
-      { id: 'machao', name: '马超', row: 0, col: 3, w: 1, h: 2, color: '#e65100' },
-      { id: 'huangzhong', name: '黄忠', row: 2, col: 0, w: 1, h: 2, color: '#00838f' },
-      { id: 'b1', name: '兵', row: 4, col: 0, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b2', name: '兵', row: 4, col: 1, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b3', name: '兵', row: 4, col: 2, w: 1, h: 1, color: '#7cb342' },
-      { id: 'b4', name: '兵', row: 4, col: 3, w: 1, h: 1, color: '#7cb342' },
+      { id: "cao", name: "曹操", row: 0, col: 1, w: 2, h: 2, color: "#c62828" },
+      {
+        id: "guanyu",
+        name: "关羽",
+        row: 3,
+        col: 1,
+        w: 2,
+        h: 1,
+        color: "#2e7d32",
+      },
+      {
+        id: "zhangfei",
+        name: "张飞",
+        row: 0,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#1565c0",
+      },
+      {
+        id: "zhaoyun",
+        name: "赵云",
+        row: 2,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#6a1b9a",
+      },
+      {
+        id: "machao",
+        name: "马超",
+        row: 0,
+        col: 3,
+        w: 1,
+        h: 2,
+        color: "#e65100",
+      },
+      {
+        id: "huangzhong",
+        name: "黄忠",
+        row: 2,
+        col: 0,
+        w: 1,
+        h: 2,
+        color: "#00838f",
+      },
+      { id: "b1", name: "兵", row: 4, col: 0, w: 1, h: 1, color: "#7cb342" },
+      { id: "b2", name: "兵", row: 4, col: 1, w: 1, h: 1, color: "#7cb342" },
+      { id: "b3", name: "兵", row: 4, col: 2, w: 1, h: 1, color: "#7cb342" },
+      { id: "b4", name: "兵", row: 4, col: 3, w: 1, h: 1, color: "#7cb342" },
     ],
   },
 ];
 
 function getMaxSlide(blocks, blockId, dr, dc) {
-  const block = blocks.find(b => b.id === blockId);
+  const block = blocks.find((b) => b.id === blockId);
   if (!block) return 0;
-  const others = blocks.filter(b => b.id !== blockId);
+  const others = blocks.filter((b) => b.id !== blockId);
   let steps = 0;
   let row = block.row;
   let col = block.col;
@@ -115,8 +276,12 @@ function getMaxSlide(blocks, blockId, dr, dc) {
     if (nr < 0 || nr + block.h > ROWS || nc < 0 || nc + block.w > COLS) break;
     let blocked = false;
     for (const o of others) {
-      if (nr < o.row + o.h && nr + block.h > o.row &&
-          nc < o.col + o.w && nc + block.w > o.col) {
+      if (
+        nr < o.row + o.h &&
+        nr + block.h > o.row &&
+        nc < o.col + o.w &&
+        nc + block.w > o.col
+      ) {
         blocked = true;
         break;
       }
@@ -131,21 +296,23 @@ function getMaxSlide(blocks, blockId, dr, dc) {
 
 // ---- BFS 求解器（用于提示） ----
 function encodeState(blocks) {
-  return blocks.map(b => `${b.id}:${b.row},${b.col}`).join('|');
+  return blocks.map((b) => `${b.id}:${b.row},${b.col}`).join("|");
 }
 
 function applyMove(blocks, blockId, dr, dc, steps) {
-  return blocks.map(b =>
-    b.id !== blockId ? b : { ...b, row: b.row + dr * steps, col: b.col + dc * steps }
+  return blocks.map((b) =>
+    b.id !== blockId
+      ? b
+      : { ...b, row: b.row + dr * steps, col: b.col + dc * steps },
   );
 }
 
 function isGoal(blocks) {
-  const cao = blocks.find(b => b.id === 'cao');
+  const cao = blocks.find((b) => b.id === "cao");
   return cao && cao.row === 3 && cao.col === 1;
 }
 
-const DIR_NAMES = { '-1,0': '上', '1,0': '下', '0,-1': '左', '0,1': '右' };
+const DIR_NAMES = { "-1,0": "上", "1,0": "下", "0,-1": "左", "0,1": "右" };
 
 function solve(initialBlocks) {
   if (isGoal(initialBlocks)) return null;
@@ -160,7 +327,12 @@ function solve(initialBlocks) {
     const { blocks: cur, firstMove } = queue.shift();
 
     for (const block of cur) {
-      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      for (const [dr, dc] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
         const maxSteps = getMaxSlide(cur, block.id, dr, dc);
         for (let steps = 1; steps <= maxSteps; steps++) {
           const newBlocks = applyMove(cur, block.id, dr, dc, steps);
@@ -168,7 +340,13 @@ function solve(initialBlocks) {
           if (visited.has(key)) continue;
           visited.add(key);
 
-          const fm = firstMove || { blockId: block.id, name: block.name, dr, dc, steps };
+          const fm = firstMove || {
+            blockId: block.id,
+            name: block.name,
+            dr,
+            dc,
+            steps,
+          };
 
           if (isGoal(newBlocks)) return fm;
 
@@ -183,7 +361,7 @@ function solve(initialBlocks) {
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+  return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
 export default function KlotskiGame() {
@@ -231,14 +409,17 @@ export default function KlotskiGame() {
   // Timer
   useEffect(() => {
     if (moves > 0 && !won && !timerRef.current) {
-      timerRef.current = setInterval(() => setTime(t => t + 1), 1000);
+      timerRef.current = setInterval(() => setTime((t) => t + 1), 1000);
     }
     if (won && timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
     return () => {
-      if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
   }, [moves, won]);
 
@@ -253,39 +434,47 @@ export default function KlotskiGame() {
     rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLayoutIdx(idx);
-    setBlocks(LAYOUTS[idx].blocks.map(b => ({ ...b })));
+    setBlocks(LAYOUTS[idx].blocks.map((b) => ({ ...b })));
     setMoves(0);
     setTime(0);
     setWon(false);
     setDragOffset(null);
     dragRef.current = null;
     historyRef.current = [];
-    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
   }, []);
 
   const restart = useCallback(() => {
     if (layoutIdx === null) return;
     rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setBlocks(LAYOUTS[layoutIdx].blocks.map(b => ({ ...b })));
+    setBlocks(LAYOUTS[layoutIdx].blocks.map((b) => ({ ...b })));
     setMoves(0);
     setTime(0);
     setWon(false);
     setDragOffset(null);
     dragRef.current = null;
     historyRef.current = [];
-    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
   }, [layoutIdx]);
 
   const undo = useCallback(() => {
     if (wonRef.current || historyRef.current.length === 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const last = historyRef.current.pop();
-    setBlocks(prev => prev.map(b => {
-      if (b.id !== last.blockId) return b;
-      return { ...b, row: last.fromRow, col: last.fromCol };
-    }));
-    setMoves(m => m - 1);
+    setBlocks((prev) =>
+      prev.map((b) => {
+        if (b.id !== last.blockId) return b;
+        return { ...b, row: last.fromRow, col: last.fromCol };
+      }),
+    );
+    setMoves((m) => m - 1);
   }, []);
 
   const getHint = useCallback(() => {
@@ -300,9 +489,14 @@ export default function KlotskiGame() {
       setHintLoading(false);
       if (result) {
         const dir = DIR_NAMES[`${result.dr},${result.dc}`];
-        setHintResult({ name: result.name, dir, steps: result.steps, blockId: result.blockId });
+        setHintResult({
+          name: result.name,
+          dir,
+          steps: result.steps,
+          blockId: result.blockId,
+        });
       } else {
-        setHintResult('none');
+        setHintResult("none");
       }
     }, 100);
   }, []);
@@ -316,8 +510,9 @@ export default function KlotskiGame() {
     const col = Math.floor(x / CELL);
     const row = Math.floor(y / CELL);
     const curBlocks = blocksRef.current;
-    const block = curBlocks.find(b =>
-      row >= b.row && row < b.row + b.h && col >= b.col && col < b.col + b.w
+    const block = curBlocks.find(
+      (b) =>
+        row >= b.row && row < b.row + b.h && col >= b.col && col < b.col + b.w,
     );
     if (!block) return;
     dragRef.current = {
@@ -343,22 +538,28 @@ export default function KlotskiGame() {
 
     let locked = ds.locked;
     if (!locked) {
-      if (Math.abs(totalDx) > DRAG_THRESHOLD && Math.abs(totalDx) >= Math.abs(totalDy)) {
-        locked = 'x';
-        ds.locked = 'x';
-      } else if (Math.abs(totalDy) > DRAG_THRESHOLD && Math.abs(totalDy) > Math.abs(totalDx)) {
-        locked = 'y';
-        ds.locked = 'y';
+      if (
+        Math.abs(totalDx) > DRAG_THRESHOLD &&
+        Math.abs(totalDx) >= Math.abs(totalDy)
+      ) {
+        locked = "x";
+        ds.locked = "x";
+      } else if (
+        Math.abs(totalDy) > DRAG_THRESHOLD &&
+        Math.abs(totalDy) > Math.abs(totalDx)
+      ) {
+        locked = "y";
+        ds.locked = "y";
       } else {
         return;
       }
     }
 
     const curBlocks = blocksRef.current;
-    const block = curBlocks.find(b => b.id === ds.blockId);
+    const block = curBlocks.find((b) => b.id === ds.blockId);
     if (!block) return;
 
-    if (locked === 'x') {
+    if (locked === "x") {
       const dc = totalDx > 0 ? 1 : -1;
       const maxSlide = getMaxSlide(curBlocks, ds.blockId, 0, dc);
       const rawSteps = Math.floor(Math.abs(totalDx) / CELL);
@@ -367,7 +568,11 @@ export default function KlotskiGame() {
       const clampedCol = Math.max(0, Math.min(COLS - block.w, newCol));
       ds.curCol = clampedCol;
       ds.curRow = ds.startRow;
-      setDragOffset({ blockId: ds.blockId, dx: (clampedCol - ds.startCol) * CELL, dy: 0 });
+      setDragOffset({
+        blockId: ds.blockId,
+        dx: (clampedCol - ds.startCol) * CELL,
+        dy: 0,
+      });
     } else {
       const dr = totalDy > 0 ? 1 : -1;
       const maxSlide = getMaxSlide(curBlocks, ds.blockId, dr, 0);
@@ -377,23 +582,33 @@ export default function KlotskiGame() {
       const clampedRow = Math.max(0, Math.min(ROWS - block.h, newRow));
       ds.curRow = clampedRow;
       ds.curCol = ds.startCol;
-      setDragOffset({ blockId: ds.blockId, dx: 0, dy: (clampedRow - ds.startRow) * CELL });
+      setDragOffset({
+        blockId: ds.blockId,
+        dx: 0,
+        dy: (clampedRow - ds.startRow) * CELL,
+      });
     }
   }, []);
 
   const handleTouchEnd = useCallback(() => {
     const ds = dragRef.current;
-    if (!ds || wonRef.current) { dragRef.current = null; setDragOffset(null); return; }
+    if (!ds || wonRef.current) {
+      dragRef.current = null;
+      setDragOffset(null);
+      return;
+    }
     const finalRow = ds.curRow;
     const finalCol = ds.curCol;
     const moved = finalRow !== ds.startRow || finalCol !== ds.startCol;
 
     if (moved) {
       // Commit final position
-      setBlocks(prev => prev.map(b => {
-        if (b.id !== ds.blockId) return b;
-        return { ...b, row: finalRow, col: finalCol };
-      }));
+      setBlocks((prev) =>
+        prev.map((b) => {
+          if (b.id !== ds.blockId) return b;
+          return { ...b, row: finalRow, col: finalCol };
+        }),
+      );
 
       playMoveSound();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -404,13 +619,17 @@ export default function KlotskiGame() {
         toRow: finalRow,
         toCol: finalCol,
       });
-      if (historyRef.current.length > 100) historyRef.current = historyRef.current.slice(-100);
-      setMoves(m => m + 1);
+      if (historyRef.current.length > 100)
+        historyRef.current = historyRef.current.slice(-100);
+      setMoves((m) => m + 1);
 
-      if (ds.blockId === 'cao' && finalRow === 3 && finalCol === 1) {
+      if (ds.blockId === "cao" && finalRow === 3 && finalCol === 1) {
         setWon(true);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
       }
     }
     dragRef.current = null;
@@ -423,7 +642,10 @@ export default function KlotskiGame() {
       <SafeAreaView style={s.container} edges={["bottom"]}>
         <GameHeader
           title="华容道"
-          onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+          onBack={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
         />
 
         <ScrollView contentContainerStyle={s.menuWrap}>
@@ -439,13 +661,38 @@ export default function KlotskiGame() {
                 <Text style={s.menuCardTitle}>{layout.name}</Text>
                 <Text style={s.menuCardDesc}>难度：{layout.difficulty}</Text>
               </View>
-              <View style={[s.diffBadge, { backgroundColor: layout.difficulty === '困难' ? '#fce4ec' : layout.difficulty === '中等' ? '#fff8e1' : '#e8f5e9' }]}>
-                <Text style={[s.diffBadgeText, { color: layout.difficulty === '困难' ? '#c62828' : layout.difficulty === '中等' ? '#e65100' : '#2e7d32' }]}>{layout.difficulty}</Text>
+              <View
+                style={[
+                  s.diffBadge,
+                  {
+                    backgroundColor:
+                      layout.difficulty === "困难"
+                        ? "#fce4ec"
+                        : layout.difficulty === "中等"
+                          ? "#fff8e1"
+                          : "#e8f5e9",
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    s.diffBadgeText,
+                    {
+                      color:
+                        layout.difficulty === "困难"
+                          ? "#c62828"
+                          : layout.difficulty === "中等"
+                            ? "#e65100"
+                            : "#2e7d32",
+                    },
+                  ]}
+                >
+                  {layout.difficulty}
+                </Text>
               </View>
             </TouchableOpacity>
           ))}
         </ScrollView>
-
       </SafeAreaView>
     );
   }
@@ -456,7 +703,10 @@ export default function KlotskiGame() {
     <SafeAreaView style={s.container} edges={["bottom"]}>
       <GameHeader
         title="华容道"
-        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setLayoutIdx(null); }}
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setLayoutIdx(null);
+        }}
         rightContent={
           <View style={s.topRight}>
             <TouchableOpacity style={s.restartBtn} onPress={() => restart()}>
@@ -471,8 +721,35 @@ export default function KlotskiGame() {
         <View style={s.infoChip}>
           <Text style={s.infoValue}>{currentLayout.name}</Text>
         </View>
-        <View style={[s.infoChip, { backgroundColor: currentLayout.difficulty === '困难' ? '#fce4ec' : currentLayout.difficulty === '中等' ? '#fff8e1' : '#e8f5e9' }]}>
-          <Text style={[s.infoValue, { color: currentLayout.difficulty === '困难' ? '#c62828' : currentLayout.difficulty === '中等' ? '#e65100' : '#2e7d32', fontSize: 11 }]}>{currentLayout.difficulty}</Text>
+        <View
+          style={[
+            s.infoChip,
+            {
+              backgroundColor:
+                currentLayout.difficulty === "困难"
+                  ? "#fce4ec"
+                  : currentLayout.difficulty === "中等"
+                    ? "#fff8e1"
+                    : "#e8f5e9",
+            },
+          ]}
+        >
+          <Text
+            style={[
+              s.infoValue,
+              {
+                color:
+                  currentLayout.difficulty === "困难"
+                    ? "#c62828"
+                    : currentLayout.difficulty === "中等"
+                      ? "#e65100"
+                      : "#2e7d32",
+                fontSize: 11,
+              },
+            ]}
+          >
+            {currentLayout.difficulty}
+          </Text>
         </View>
         <View style={s.infoChip}>
           <Text style={s.infoLabel}>步数 </Text>
@@ -483,7 +760,10 @@ export default function KlotskiGame() {
           <Text style={s.infoValue}>{formatTime(time)}</Text>
         </View>
         <TouchableOpacity
-          style={[s.undoBtn, historyRef.current.length === 0 && { opacity: 0.35 }]}
+          style={[
+            s.undoBtn,
+            historyRef.current.length === 0 && { opacity: 0.35 },
+          ]}
           onPress={undo}
           disabled={won || historyRef.current.length === 0}
         >
@@ -494,23 +774,25 @@ export default function KlotskiGame() {
           onPress={getHint}
           disabled={won || hintLoading}
         >
-          <Text style={s.hintBtnText}>{hintLoading ? '⏳' : '💡'} 提示</Text>
+          <Text style={s.hintBtnText}>{hintLoading ? "⏳" : "💡"} 提示</Text>
         </TouchableOpacity>
       </View>
 
       {/* Hint */}
-      {hintResult && hintResult !== 'none' && (
+      {hintResult && hintResult !== "none" && (
         <View style={s.hintBar}>
           <Text style={s.hintBarIcon}>💡</Text>
           <Text style={s.hintBarText}>
-            试试移动 <Text style={s.hintBarBold}>{hintResult.name}</Text> 向{hintResult.dir} {hintResult.steps > 1 ? `${hintResult.steps} 格` : ''}
+            试试移动 <Text style={s.hintBarBold}>{hintResult.name}</Text> 向
+            {hintResult.dir}{" "}
+            {hintResult.steps > 1 ? `${hintResult.steps} 格` : ""}
           </Text>
           <TouchableOpacity onPress={() => setHintResult(null)}>
             <Text style={s.hintBarClose}>✕</Text>
           </TouchableOpacity>
         </View>
       )}
-      {hintResult === 'none' && (
+      {hintResult === "none" && (
         <View style={[s.hintBar, s.hintBarNone]}>
           <Text style={s.hintBarIcon}>🤔</Text>
           <Text style={s.hintBarText}>当前局面未找到解法提示</Text>
@@ -528,7 +810,12 @@ export default function KlotskiGame() {
           onLayout={() => {
             if (boardRef.current) {
               boardRef.current.measure((x, y, w, h, pageX, pageY) => {
-                boardPosRef.current = { left: pageX, top: pageY, width: w, height: h };
+                boardPosRef.current = {
+                  left: pageX,
+                  top: pageY,
+                  width: w,
+                  height: h,
+                };
               });
             }
           }}
@@ -545,14 +832,19 @@ export default function KlotskiGame() {
           ))}
 
           {/* Exit marker */}
-          <View style={[s.exitMarker, { left: CELL, bottom: -CELL * 0.3, width: CELL * 2 }]}>
+          <View
+            style={[
+              s.exitMarker,
+              { left: CELL, bottom: -CELL * 0.3, width: CELL * 2 },
+            ]}
+          >
             <Text style={s.exitText}>EXIT ↓</Text>
           </View>
 
           {/* Blocks */}
-          {blocks.map(block => {
+          {blocks.map((block) => {
             const isDragging = dragOffset && dragOffset.blockId === block.id;
-            const isCao = block.id === 'cao';
+            const isCao = block.id === "cao";
             return (
               <View
                 key={block.id}
@@ -567,7 +859,10 @@ export default function KlotskiGame() {
                     borderRadius: isCao ? 8 : 6,
                   },
                   isDragging && {
-                    transform: [{ translateX: dragOffset.dx }, { translateY: dragOffset.dy }],
+                    transform: [
+                      { translateX: dragOffset.dx },
+                      { translateY: dragOffset.dy },
+                    ],
                     zIndex: 10,
                     elevation: 8,
                     shadowOpacity: 0.35,
@@ -591,130 +886,175 @@ export default function KlotskiGame() {
         title="曹操逃出华容道！"
         reward={{ coins: 10, exp: 10 }}
         stats={[
-          { label: '关卡', value: currentLayout.name },
-          { label: '步数', value: moves },
-          { label: '用时', value: formatTime(time) },
+          { label: "关卡", value: currentLayout.name },
+          { label: "步数", value: moves },
+          { label: "用时", value: formatTime(time) },
         ]}
         actions={[
-          { label: '再来一局', onPress: restart },
+          { label: "再来一局", onPress: restart },
           {
-            label: '换个关卡',
+            label: "换个关卡",
             onPress: () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setLayoutIdx(null);
             },
-            variant: 'secondary',
+            variant: "secondary",
           },
           {
-            label: '返回首页',
+            label: "返回首页",
             onPress: () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               router.back();
             },
-            variant: 'ghost',
+            variant: "ghost",
           },
         ]}
       />
-
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
   container: sharedStyles.container,
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topRight: { flexDirection: "row", alignItems: "center", gap: 6 },
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
   infoRow: {
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-    flexWrap: 'wrap', gap: 6, paddingVertical: 6, paddingHorizontal: 8,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
   },
   infoChip: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(17, 18, 42, 0.94)', borderRadius: 12,
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.86)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.86)",
   },
-  infoLabel: { fontSize: 11, color: '#d7def6' },
-  infoValue: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  infoLabel: { fontSize: 11, color: "#d7def6" },
+  infoValue: { fontSize: 13, fontWeight: "700", color: "#fff" },
   undoBtn: {
-    backgroundColor: 'rgba(57, 231, 255, 0.12)', borderRadius: 12,
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: 'rgba(57, 231, 255, 0.4)',
+    backgroundColor: "rgba(57, 231, 255, 0.12)",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: "rgba(57, 231, 255, 0.4)",
   },
-  undoText: { fontSize: 13, fontWeight: '600', color: '#39e7ff' },
+  undoText: { fontSize: 13, fontWeight: "600", color: "#39e7ff" },
   hintBtn: {
-    backgroundColor: 'rgba(234, 179, 8, 0.12)', borderRadius: 12,
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: 'rgba(234, 179, 8, 0.4)',
+    backgroundColor: "rgba(234, 179, 8, 0.12)",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: "rgba(234, 179, 8, 0.4)",
   },
-  hintBtnText: { fontSize: 13, fontWeight: '600', color: '#facc15' },
+  hintBtnText: { fontSize: 13, fontWeight: "600", color: "#facc15" },
   hintBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(234, 179, 8, 0.1)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(234, 179, 8, 0.1)",
     marginHorizontal: 12,
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: 'rgba(234, 179, 8, 0.3)',
+    borderColor: "rgba(234, 179, 8, 0.3)",
   },
   hintBarNone: {
-    backgroundColor: 'rgba(17, 18, 42, 0.94)',
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    backgroundColor: "rgba(17, 18, 42, 0.94)",
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
   hintBarIcon: { fontSize: 16, marginRight: 8 },
-  hintBarText: { flex: 1, fontSize: 13, color: '#d7def6' },
-  hintBarBold: { fontWeight: 'bold', color: '#facc15' },
-  hintBarClose: { fontSize: 16, color: '#8b9abe', paddingLeft: 8 },
-  boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: PAD },
+  hintBarText: { flex: 1, fontSize: 13, color: "#d7def6" },
+  hintBarBold: { fontWeight: "bold", color: "#facc15" },
+  hintBarClose: { fontSize: 16, color: "#8b9abe", paddingLeft: 8 },
+  boardWrap: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: PAD,
+  },
   board: {
-    width: BOARD_W, height: BOARD_H,
-    backgroundColor: '#5d4037',
+    width: BOARD_W,
+    height: BOARD_H,
+    backgroundColor: "#5d4037",
     borderRadius: 6,
     borderWidth: 3,
-    borderColor: '#3e2723',
-    position: 'relative',
+    borderColor: "#3e2723",
+    position: "relative",
   },
   gridH: {
-    position: 'absolute', left: 0, width: BOARD_W,
-    height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)',
+    position: "absolute",
+    left: 0,
+    width: BOARD_W,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255,255,255,0.15)",
   },
   gridV: {
-    position: 'absolute', top: 0, height: BOARD_H,
-    width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)',
+    position: "absolute",
+    top: 0,
+    height: BOARD_H,
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255,255,255,0.15)",
   },
   exitMarker: {
-    position: 'absolute',
-    alignItems: 'center',
+    position: "absolute",
+    alignItems: "center",
   },
-  exitText: { fontSize: 10, color: 'rgba(139,94,60,0.5)', fontWeight: '600', letterSpacing: 2 },
+  exitText: {
+    fontSize: 10,
+    color: "rgba(139,94,60,0.5)",
+    fontWeight: "600",
+    letterSpacing: 2,
+  },
   block: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
+    position: "absolute",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 3,
     elevation: 3,
   },
   blockText: {
-    fontSize: Math.max(14, CELL * 0.35), fontWeight: 'bold', color: '#fff',
-    textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 1 },
+    fontSize: Math.max(14, CELL * 0.35),
+    fontWeight: "bold",
+    color: "#fff",
+    textShadowColor: "rgba(0,0,0,0.3)",
+    textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   },
   caoText: { fontSize: Math.max(18, CELL * 0.55) },
-  caoSub: { fontSize: 9, color: 'rgba(255,255,255,0.7)', marginTop: 1 },
+  caoSub: { fontSize: 9, color: "rgba(255,255,255,0.7)", marginTop: 1 },
   menuWrap: { padding: 20, paddingTop: 12 },
-  menuTitle: { fontSize: 22, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 20 },
-  menuCard: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: COLORS.cardAlt, borderRadius: 16, padding: 18, marginBottom: 12,
-    borderWidth: 1, borderColor: COLORS.border,
+  menuTitle: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#fff",
+    textAlign: "center",
+    marginBottom: 20,
   },
-  menuCardTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
+  menuCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.cardAlt,
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  menuCardTitle: { fontSize: 18, fontWeight: "700", color: COLORS.text },
   menuCardDesc: { fontSize: 13, color: COLORS.textMuted, marginTop: 4 },
   diffBadge: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
-  diffBadgeText: { fontSize: 12, fontWeight: '700' },
+  diffBadgeText: { fontSize: 12, fontWeight: "700" },
 });

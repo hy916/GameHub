@@ -1,8 +1,9 @@
-import * as Haptics from "expo-haptics";
 import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Dimensions,
   Image,
   ScrollView,
@@ -10,17 +11,16 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Alert,
 } from "react-native";
-import { ANIMAL_IMG, CELL_IMG } from "./constants";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLan } from '../../../contexts/LanContext';
-import { COLORS, sharedStyles } from "../../../constants/gameStyles";
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
-import { getAIMove } from "./animalchess-ai";
+import { sharedStyles } from "../../../constants/gameStyles";
+import { useLan } from "../../../contexts/LanContext";
 import { addGameReward } from "../../../utils/storage";
+import { getAIMove } from "./animalchess-ai";
+import { ANIMAL_IMG, CELL_IMG } from "./constants";
 
 const { width } = Dimensions.get("window");
 const COLS = 7;
@@ -85,6 +85,36 @@ function inBounds(r, c) {
   return r >= 0 && r < ROWS && c >= 0 && c < COLS;
 }
 
+function hasMove(moves, r, c) {
+  return moves.some(([mr, mc]) => mr === r && mc === c);
+}
+
+function addMoveOnce(moves, r, c) {
+  if (!hasMove(moves, r, c)) moves.push([r, c]);
+}
+
+function sideFromColor(color) {
+  return color === "black" ? RED : color === "white" ? BLUE : null;
+}
+
+function getOpponentSide(color) {
+  const mySide = sideFromColor(color);
+  if (!mySide) return null;
+  return mySide === RED ? BLUE : RED;
+}
+
+function isLegalMove(board, fromR, fromC, toR, toC, side) {
+  if (![fromR, fromC, toR, toC].every(Number.isInteger)) return false;
+  if (!inBounds(fromR, fromC) || !inBounds(toR, toC)) return false;
+  const piece = board[fromR][fromC];
+  if (!piece || piece.side !== side) return false;
+  return hasMove(getMoves(board, fromR, fromC), toR, toC);
+}
+
+function getWinnerAfterMove(toR, toC, side) {
+  return isEnemyDen(toR, toC, side) ? side : null;
+}
+
 function initBoard() {
   const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
   b[8][0] = { side: RED, animal: "狮" };
@@ -107,6 +137,7 @@ function initBoard() {
 }
 
 function getMoves(board, r, c) {
+  if (!inBounds(r, c)) return [];
   const piece = board[r][c];
   if (!piece) return [];
   const { side, animal } = piece;
@@ -119,27 +150,25 @@ function getMoves(board, r, c) {
   ];
 
   for (const [dr, dc] of dirs) {
-    const tr = r + dr,
-      tc = c + dc;
+    const tr = r + dr;
+    const tc = c + dc;
     if (!inBounds(tr, tc)) continue;
     if (isOwnDen(tr, tc, side)) continue;
+
+    // 只有鼠可以进入水域；非鼠不能移动到水里，也不能吃水里的鼠。
+    if (isWater(tr, tc) && animal !== "鼠") continue;
+
     const target = board[tr][tc];
     if (target) {
       if (target.side === side) continue;
-      if (isTrap(tr, tc, target.side)) {
-        moves.push([tr, tc]);
-        continue;
-      }
-      if (canBeat(animal, target.animal)) {
-        moves.push([tr, tc]);
+      // 目标棋子在攻击方陷阱中时无防，不应按目标方陷阱判断。
+      if (isTrap(tr, tc, side) || canBeat(animal, target.animal)) {
+        addMoveOnce(moves, tr, tc);
       }
       continue;
     }
-    if (isWater(tr, tc)) {
-      if (animal === "鼠") moves.push([tr, tc]);
-      continue;
-    }
-    moves.push([tr, tc]);
+
+    addMoveOnce(moves, tr, tc);
   }
 
   if (animal === "虎" || animal === "狮") {
@@ -150,38 +179,42 @@ function getMoves(board, r, c) {
       if (c === 0 || c === 3 || c === 6) {
         const targetC = c === 0 ? 3 : c === 3 ? (hDir[1] > 0 ? 6 : 0) : 3;
         if (targetC !== c) {
-          const minC = Math.min(c, targetC),
-            maxC = Math.max(c, targetC);
+          const minC = Math.min(c, targetC);
+          const maxC = Math.max(c, targetC);
           let blocked = false;
           for (let mc = minC + 1; mc < maxC; mc++) {
+            // 跳河路径必须全是水，且不能有鼠挡路。
             if (!isWater(r, mc) || board[r][mc]) {
               blocked = true;
               break;
             }
           }
-          if (!blocked) {
+          if (!blocked && !isOwnDen(r, targetC, side)) {
             const tgt = board[r][targetC];
-            if (!tgt) moves.push([r, targetC]);
+            if (!tgt) addMoveOnce(moves, r, targetC);
             else if (
               tgt.side !== side &&
-              (isTrap(r, targetC, tgt.side) || canBeat(animal, tgt.animal))
-            )
-              moves.push([r, targetC]);
+              (isTrap(r, targetC, side) || canBeat(animal, tgt.animal))
+            ) {
+              addMoveOnce(moves, r, targetC);
+            }
           }
         }
       }
     }
+
     for (const vDir of [
       [-1, 0],
       [1, 0],
     ]) {
       if (c === 1 || c === 2 || c === 4 || c === 5) {
         const targetR = vDir[0] < 0 ? 2 : 6;
-        if (targetR >= 0 && targetR < ROWS) {
+        if (targetR >= 0 && targetR < ROWS && !isOwnDen(targetR, c, side)) {
           let blocked = false;
-          const minR = Math.min(r, targetR),
-            maxR = Math.max(r, targetR);
+          const minR = Math.min(r, targetR);
+          const maxR = Math.max(r, targetR);
           for (let mr = minR + 1; mr < maxR; mr++) {
+            // 跳河路径必须全是水，且不能有鼠挡路。
             if (!isWater(mr, c) || board[mr][c]) {
               blocked = true;
               break;
@@ -189,12 +222,13 @@ function getMoves(board, r, c) {
           }
           if (!blocked) {
             const tgt = board[targetR][c];
-            if (!tgt) moves.push([targetR, c]);
+            if (!tgt) addMoveOnce(moves, targetR, c);
             else if (
               tgt.side !== side &&
-              (isTrap(targetR, c, tgt.side) || canBeat(animal, tgt.animal))
-            )
-              moves.push([targetR, c]);
+              (isTrap(targetR, c, side) || canBeat(animal, tgt.animal))
+            ) {
+              addMoveOnce(moves, targetR, c);
+            }
           }
         }
       }
@@ -208,7 +242,9 @@ export default function AnimalChessGame() {
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
-    requestedMode === MODE.LOCAL || requestedMode === MODE.AI
+    requestedMode === MODE.LOCAL ||
+    requestedMode === MODE.AI ||
+    requestedMode === MODE.ONLINE
       ? requestedMode
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
@@ -255,14 +291,18 @@ export default function AnimalChessGame() {
           { shouldPlay: false, volume: 0.5 },
         );
         caicaoSoundRef.current = s1;
-      } catch {}
+      } catch (error) {
+        if (__DEV__) console.warn("Failed to load land move sound", error);
+      }
       try {
         const { sound: s2 } = await Audio.Sound.createAsync(
           require("../../../assets/audio/caishui.mp3"),
           { shouldPlay: false, volume: 0.5 },
         );
         caishuiSoundRef.current = s2;
-      } catch {}
+      } catch (error) {
+        if (__DEV__) console.warn("Failed to load water move sound", error);
+      }
     };
     loadSounds();
     return () => {
@@ -278,7 +318,9 @@ export default function AnimalChessGame() {
         await soundRef.current.setPositionAsync(0);
         await soundRef.current.playAsync();
       }
-    } catch {}
+    } catch (error) {
+      if (__DEV__) console.warn("Failed to play move sound", error);
+    }
   };
 
   const isMyTurn =
@@ -315,8 +357,15 @@ export default function AnimalChessGame() {
   // 对手离开
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); restart(); router.back(); } },
+      Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
+        {
+          text: "确定",
+          onPress: () => {
+            leaveGame();
+            restart();
+            router.back();
+          },
+        },
       ]);
     }
   }, [gameMode, opponentLeft, restart, leaveGame]);
@@ -327,15 +376,24 @@ export default function AnimalChessGame() {
     const timer = setTimeout(() => {
       const curBoard = boardRef.current.map((row) => [...row]);
       const result = getAIMove(curBoard);
-      if (!result) return;
+      if (!result) {
+        setWinner(RED);
+        return;
+      }
       const [fromR, fromC, toR, toC] = result;
+      if (!isLegalMove(curBoard, fromR, fromC, toR, toC, BLUE)) {
+        if (__DEV__) console.warn("AI returned an illegal move", result);
+        setWinner(RED);
+        return;
+      }
       curBoard[toR][toC] = curBoard[fromR][fromC];
       curBoard[fromR][fromC] = null;
       setBoard(curBoard);
       setSelected(null);
       setMoves([]);
-      if (isEnemyDen(toR, toC, BLUE)) {
-        setWinner(BLUE);
+      const moveWinner = getWinnerAfterMove(toR, toC, BLUE);
+      if (moveWinner) {
+        setWinner(moveWinner);
         return;
       }
       setTurn(RED);
@@ -345,6 +403,13 @@ export default function AnimalChessGame() {
 
   const doMove = useCallback(
     (fromR, fromC, toR, toC) => {
+      const movingSide = turnRef.current;
+      if (!isLegalMove(boardRef.current, fromR, fromC, toR, toC, movingSide)) {
+        if (__DEV__)
+          console.warn("Blocked illegal move", { fromR, fromC, toR, toC });
+        return;
+      }
+
       playMoveSound(toR, toC);
       const nb = boardRef.current.map((row) => [...row]);
       nb[toR][toC] = nb[fromR][fromC];
@@ -354,8 +419,9 @@ export default function AnimalChessGame() {
       setMoves([]);
 
       // 检查获胜
-      if (isEnemyDen(toR, toC, turnRef.current)) {
-        setWinner(turnRef.current);
+      const moveWinner = getWinnerAfterMove(toR, toC, movingSide);
+      if (moveWinner) {
+        setWinner(moveWinner);
         if (gameModeRef.current === MODE.ONLINE) {
           sendMsg({
             type: "move",
@@ -377,7 +443,7 @@ export default function AnimalChessGame() {
           toCol: toC,
         });
       }
-      setTurn(turnRef.current === RED ? BLUE : RED);
+      setTurn(movingSide === RED ? BLUE : RED);
     },
     [sendMsg],
   );
@@ -385,12 +451,13 @@ export default function AnimalChessGame() {
   const selectPiece = useCallback(
     (r, c) => {
       if (winner) return;
-      if ((gameMode === MODE.ONLINE || gameMode === MODE.AI) && !isMyTurn) return;
+      if ((gameMode === MODE.ONLINE || gameMode === MODE.AI) && !isMyTurn)
+        return;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const p = board[r][c];
 
       if (selected) {
-        if (moves.some(([mr, mc]) => mr === r && mc === c)) {
+        if (hasMove(moves, r, c)) {
           doMove(selected[0], selected[1], r, c);
           return;
         }
@@ -430,18 +497,44 @@ export default function AnimalChessGame() {
     joinGame("animalchess", {
       onMove: (data) => {
         // 对手的移动: { fromRow, fromCol, toRow, toCol }
-        const nb = boardRef.current.map((row) => [...row]);
+        const opponentSide = getOpponentSide(myColorRef.current);
+        if (!opponentSide || turnRef.current !== opponentSide) {
+          if (__DEV__) console.warn("Ignored out-of-turn online move", data);
+          return;
+        }
+
+        const curBoard = boardRef.current;
+        if (
+          !isLegalMove(
+            curBoard,
+            data.fromRow,
+            data.fromCol,
+            data.toRow,
+            data.toCol,
+            opponentSide,
+          )
+        ) {
+          if (__DEV__) console.warn("Ignored illegal online move", data);
+          return;
+        }
+
+        const nb = curBoard.map((row) => [...row]);
         nb[data.toRow][data.toCol] = nb[data.fromRow][data.fromCol];
         nb[data.fromRow][data.fromCol] = null;
         setBoard(nb);
         setSelected(null);
         setMoves([]);
-        if (data.win) {
-          // Opponent (sender) just won — receiver loses
-          setWinner(myColorRef.current === "black" ? BLUE : RED);
+
+        const moveWinner = getWinnerAfterMove(
+          data.toRow,
+          data.toCol,
+          opponentSide,
+        );
+        if (moveWinner) {
+          setWinner(moveWinner);
           return;
         }
-        setTurn(turnRef.current === RED ? BLUE : RED);
+        setTurn(opponentSide === RED ? BLUE : RED);
       },
       onGameStart: () => restart(),
       onGameOver: (data) => setWinner(data.winner === "black" ? RED : BLUE),
@@ -456,16 +549,23 @@ export default function AnimalChessGame() {
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
-      Alert.alert('退出对战', '确定要退出当前对局吗？', [
-        { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      Alert.alert("退出对战", "确定要退出当前对局吗？", [
+        { text: "取消", style: "cancel" },
+        {
+          text: "确定退出",
+          style: "destructive",
+          onPress: () => {
+            leaveGame();
+            router.back();
+          },
+        },
       ]);
       return;
     }
     router.back();
   };
   const sideName = (s) => (s === RED ? "红方" : "蓝方");
-  const isMove = (r, c) => moves.some(([mr, mc]) => mr === r && mc === c);
+  const isMove = (r, c) => hasMove(moves, r, c);
 
   // Auto-start with LOCAL mode when no params (detail page handles mode selection)
   useEffect(() => {
@@ -480,10 +580,24 @@ export default function AnimalChessGame() {
   if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
       <SafeAreaView style={ss.container} edges={["bottom"]}>
-        <GameHeader title="斗兽棋" onBack={() => { leaveGame(); router.back(); }} />
+        <GameHeader
+          title="斗兽棋"
+          onBack={() => {
+            leaveGame();
+            router.back();
+          }}
+        />
         <View style={ss.waitWrap}>
           <Text style={ss.waitText}>正在匹配对手...</Text>
         </View>
+        <LanRoomModal
+          visible={showLanModal}
+          onClose={() => {
+            setShowLanModal(false);
+            setGameMode(MODE.LOCAL);
+          }}
+          onConnected={() => enterOnline()}
+        />
       </SafeAreaView>
     );
   }
@@ -496,29 +610,32 @@ export default function AnimalChessGame() {
 
   return (
     <SafeAreaView style={ss.container} edges={["bottom"]}>
-      <GameHeader title="斗兽棋" onBack={handleBack} />
-      <View style={ss.actionRow}>
-        <TouchableOpacity
-          style={[
-            ss.rstBtn,
-            gameMode === MODE.ONLINE &&
-              oppRestart && { backgroundColor: "#4CAF50" },
-          ]}
-          onPress={() =>
-            gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
-          }
-        >
-          <Text style={ss.rstText}>
-            {gameMode === MODE.ONLINE
-              ? oppRestart
-                ? "✓"
-                : restartSent
-                  ? "⏳"
-                  : "↻"
-              : "↻"}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <GameHeader
+        title="斗兽棋"
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={[
+              ss.rstBtn,
+              gameMode === MODE.ONLINE &&
+                oppRestart && { backgroundColor: "#4CAF50" },
+            ]}
+            onPress={() =>
+              gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
+            }
+          >
+            <Text style={ss.rstText}>
+              {gameMode === MODE.ONLINE
+                ? oppRestart
+                  ? "✓"
+                  : restartSent
+                    ? "⏳"
+                    : "↻"
+                : "↻"}
+            </Text>
+          </TouchableOpacity>
+        }
+      />
 
       <View style={ss.status}>
         {winner ? (
@@ -659,7 +776,9 @@ export default function AnimalChessGame() {
                 : "重新开始"
             : "再来一局"
         }
-        onPrimaryPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        onPrimaryPress={
+          gameMode === MODE.ONLINE ? handleOnlineRestart : restart
+        }
         secondaryLabel="返回首页"
         onSecondaryPress={handleBack}
       />
@@ -669,15 +788,12 @@ export default function AnimalChessGame() {
         onClose={() => setShowLanModal(false)}
         onConnected={() => enterOnline()}
       />
-
     </SafeAreaView>
   );
 }
 
 const ss = StyleSheet.create({
   container: sharedStyles.container,
-  actionRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10, paddingVertical: 4 },
-  topAct: { flexDirection: "row", alignItems: "center", gap: 8 },
   rstBtn: sharedStyles.refreshBtn,
   rstText: sharedStyles.refreshBtnText,
   status: { alignItems: "center", paddingVertical: 4 },

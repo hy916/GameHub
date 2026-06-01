@@ -1,31 +1,30 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  Alert,
-} from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { Audio } from 'expo-av';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLan } from '../../../contexts/LanContext';
-import { COLORS, sharedStyles } from '../../../constants/gameStyles';
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
-import GameHeader from '../../../components/game/GameHeader';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
-import { addGameReward } from '../../../utils/storage';
-import { getAIMove } from './chinesechess-ai';
+import { sharedStyles } from "../../../constants/gameStyles";
+import { useLan } from "../../../contexts/LanContext";
+import { addGameReward } from "../../../utils/storage";
+import { getAIMove } from "./chinesechess-ai";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const COLS = 9;
 const ROWS = 10;
 const PAD = 2;
-const MAX_BOARD_H = height * 0.70;
+const MAX_BOARD_H = height * 0.7;
 const CELL = Math.min(
   Math.floor((width - PAD * 2) / COLS),
   Math.floor(MAX_BOARD_H / ROWS),
@@ -40,47 +39,79 @@ const RED = 1;
 const BLACK = 2;
 
 // Piece types
-const KING = 'king';
-const ADVISOR = 'advisor';
-const ELEPHANT = 'elephant';
-const HORSE = 'horse';
-const ROOK = 'rook';
-const CANNON = 'cannon';
-const PAWN = 'pawn';
+const KING = "king";
+const ADVISOR = "advisor";
+const ELEPHANT = "elephant";
+const HORSE = "horse";
+const ROOK = "rook";
+const CANNON = "cannon";
+const PAWN = "pawn";
 
-const MODE = { LOCAL: 'local', AI: 'ai', ONLINE: 'online' };
+const MODE = { LOCAL: "local", AI: "ai", ONLINE: "online" };
 
 function initBoard() {
   const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-  const place = (r, c, side, type) => { b[r][c] = { side, type }; };
+  const place = (r, c, side, type) => {
+    b[r][c] = { side, type };
+  };
 
   // Black (top)
-  place(0, 0, BLACK, ROOK); place(0, 1, BLACK, HORSE); place(0, 2, BLACK, ELEPHANT);
-  place(0, 3, BLACK, ADVISOR); place(0, 4, BLACK, KING); place(0, 5, BLACK, ADVISOR);
-  place(0, 6, BLACK, ELEPHANT); place(0, 7, BLACK, HORSE); place(0, 8, BLACK, ROOK);
-  place(2, 1, BLACK, CANNON); place(2, 7, BLACK, CANNON);
-  place(3, 0, BLACK, PAWN); place(3, 2, BLACK, PAWN); place(3, 4, BLACK, PAWN);
-  place(3, 6, BLACK, PAWN); place(3, 8, BLACK, PAWN);
+  place(0, 0, BLACK, ROOK);
+  place(0, 1, BLACK, HORSE);
+  place(0, 2, BLACK, ELEPHANT);
+  place(0, 3, BLACK, ADVISOR);
+  place(0, 4, BLACK, KING);
+  place(0, 5, BLACK, ADVISOR);
+  place(0, 6, BLACK, ELEPHANT);
+  place(0, 7, BLACK, HORSE);
+  place(0, 8, BLACK, ROOK);
+  place(2, 1, BLACK, CANNON);
+  place(2, 7, BLACK, CANNON);
+  place(3, 0, BLACK, PAWN);
+  place(3, 2, BLACK, PAWN);
+  place(3, 4, BLACK, PAWN);
+  place(3, 6, BLACK, PAWN);
+  place(3, 8, BLACK, PAWN);
 
   // Red (bottom)
-  place(9, 0, RED, ROOK); place(9, 1, RED, HORSE); place(9, 2, RED, ELEPHANT);
-  place(9, 3, RED, ADVISOR); place(9, 4, RED, KING); place(9, 5, RED, ADVISOR);
-  place(9, 6, RED, ELEPHANT); place(9, 7, RED, HORSE); place(9, 8, RED, ROOK);
-  place(7, 1, RED, CANNON); place(7, 7, RED, CANNON);
-  place(6, 0, RED, PAWN); place(6, 2, RED, PAWN); place(6, 4, RED, PAWN);
-  place(6, 6, RED, PAWN); place(6, 8, RED, PAWN);
+  place(9, 0, RED, ROOK);
+  place(9, 1, RED, HORSE);
+  place(9, 2, RED, ELEPHANT);
+  place(9, 3, RED, ADVISOR);
+  place(9, 4, RED, KING);
+  place(9, 5, RED, ADVISOR);
+  place(9, 6, RED, ELEPHANT);
+  place(9, 7, RED, HORSE);
+  place(9, 8, RED, ROOK);
+  place(7, 1, RED, CANNON);
+  place(7, 7, RED, CANNON);
+  place(6, 0, RED, PAWN);
+  place(6, 2, RED, PAWN);
+  place(6, 4, RED, PAWN);
+  place(6, 6, RED, PAWN);
+  place(6, 8, RED, PAWN);
 
   return b;
 }
 
 const PIECE_CHARS = {
   [RED]: {
-    [KING]: '帅', [ADVISOR]: '仕', [ELEPHANT]: '相', [HORSE]: '馬',
-    [ROOK]: '車', [CANNON]: '砲', [PAWN]: '兵',
+    [KING]: "帅",
+    [ADVISOR]: "仕",
+    [ELEPHANT]: "相",
+    [HORSE]: "馬",
+    [ROOK]: "車",
+    [CANNON]: "砲",
+    [PAWN]: "兵",
   },
   [BLACK]: {
-    [KING]: '将', [ADVISOR]: '士', [ELEPHANT]: '象', [HORSE]: '馬',
-    [ROOK]: '車', [CANNON]: '炮', [PAWN]: '卒',
+    [KING]: "将",
+    [ADVISOR]: "士",
+    [ELEPHANT]: "象",
+    [HORSE]: "馬",
+    [ROOK]: "車",
+    [CANNON]: "炮",
+    [PAWN]: "卒",
   },
 };
 
@@ -96,7 +127,8 @@ function inOwnHalf(r, side) {
 }
 
 function kingFacing(board) {
-  let redKing = null, blackKing = null;
+  let redKing = null,
+    blackKing = null;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const p = board[r][c];
@@ -108,7 +140,11 @@ function kingFacing(board) {
   }
   if (!redKing || !blackKing) return false;
   if (redKing.c !== blackKing.c) return false;
-  for (let r = Math.min(redKing.r, blackKing.r) + 1; r < Math.max(redKing.r, blackKing.r); r++) {
+  for (
+    let r = Math.min(redKing.r, blackKing.r) + 1;
+    r < Math.max(redKing.r, blackKing.r);
+    r++
+  ) {
     if (board[r][redKing.c]) return false;
   }
   return true;
@@ -145,30 +181,63 @@ function getMoves(board, r, c) {
 
   switch (type) {
     case KING: {
-      const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
+      const dirs = [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+      ];
       for (const [dr, dc] of dirs) {
-        const tr = r + dr, tc = c + dc;
+        const tr = r + dr,
+          tc = c + dc;
         if (inPalace(tr, tc, side)) addIf(tr, tc);
       }
       break;
     }
     case ADVISOR: {
-      const dirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
+      const dirs = [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ];
       for (const [dr, dc] of dirs) {
-        const tr = r + dr, tc = c + dc;
+        const tr = r + dr,
+          tc = c + dc;
         if (inPalace(tr, tc, side)) addIf(tr, tc);
       }
       break;
     }
     case ELEPHANT: {
-      const dirs = [[2,2],[2,-2],[-2,2],[-2,-2]];
-      const blocks = [[1,1],[1,-1],[-1,1],[-1,-1]];
+      const dirs = [
+        [2, 2],
+        [2, -2],
+        [-2, 2],
+        [-2, -2],
+      ];
+      const blocks = [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ];
       for (let i = 0; i < 4; i++) {
-        const tr = r + dirs[i][0], tc = c + dirs[i][1];
-        const br = r + blocks[i][0], bc = c + blocks[i][1];
-        if (tr >= 0 && tr < ROWS && tc >= 0 && tc < COLS &&
-            br >= 0 && br < ROWS && bc >= 0 && bc < COLS &&
-            !board[br][bc] && inOwnHalf(tr, side)) {
+        const tr = r + dirs[i][0],
+          tc = c + dirs[i][1];
+        const br = r + blocks[i][0],
+          bc = c + blocks[i][1];
+        if (
+          tr >= 0 &&
+          tr < ROWS &&
+          tc >= 0 &&
+          tc < COLS &&
+          br >= 0 &&
+          br < ROWS &&
+          bc >= 0 &&
+          bc < COLS &&
+          !board[br][bc] &&
+          inOwnHalf(tr, side)
+        ) {
           addIf(tr, tc);
         }
       }
@@ -176,29 +245,47 @@ function getMoves(board, r, c) {
     }
     case HORSE: {
       const jumps = [
-        [-2,-1,-1,0], [-2,1,-1,0], [2,-1,1,0], [2,1,1,0],
-        [-1,-2,0,-1], [-1,2,0,1], [1,-2,0,-1], [1,2,0,1],
+        [-2, -1, -1, 0],
+        [-2, 1, -1, 0],
+        [2, -1, 1, 0],
+        [2, 1, 1, 0],
+        [-1, -2, 0, -1],
+        [-1, 2, 0, 1],
+        [1, -2, 0, -1],
+        [1, 2, 0, 1],
       ];
       for (const [dr, dc, br, bc] of jumps) {
-        const tr = r + dr, tc = c + dc;
-        const legR = r + br, legC = c + bc;
+        const tr = r + dr,
+          tc = c + dc;
+        const legR = r + br,
+          legC = c + bc;
         if (legR < 0 || legR >= ROWS || legC < 0 || legC >= COLS) continue;
         if (!board[legR][legC]) addIf(tr, tc);
       }
       break;
     }
     case ROOK:
-      slideMoves([0,0,1,-1], [1,-1,0,0]);
+      slideMoves([0, 0, 1, -1], [1, -1, 0, 0]);
       break;
     case CANNON: {
-      const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
+      const dirs = [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+      ];
       for (const [dr, dc] of dirs) {
         for (let step = 1; step < 10; step++) {
-          const tr = r + dr * step, tc = c + dc * step;
+          const tr = r + dr * step,
+            tc = c + dc * step;
           if (tr < 0 || tr >= ROWS || tc < 0 || tc >= COLS) break;
-          if (!board[tr][tc]) { moves.push([tr, tc]); continue; }
+          if (!board[tr][tc]) {
+            moves.push([tr, tc]);
+            continue;
+          }
           for (let s2 = step + 1; s2 < 10; s2++) {
-            const tr2 = r + dr * s2, tc2 = c + dc * s2;
+            const tr2 = r + dr * s2,
+              tc2 = c + dc * s2;
             if (tr2 < 0 || tr2 >= ROWS || tc2 < 0 || tc2 >= COLS) break;
             if (board[tr2][tc2]) {
               if (board[tr2][tc2].side !== side) moves.push([tr2, tc2]);
@@ -224,15 +311,19 @@ function getMoves(board, r, c) {
 }
 
 function isInCheck(board, side) {
-  let kingR = -1, kingC = -1;
+  let kingR = -1,
+    kingC = -1;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const p = board[r][c];
       if (p && p.side === side && p.type === KING) {
-        kingR = r; kingC = c;
+        kingR = r;
+        kingC = c;
       }
     }
   }
+  if (kingR === -1 || kingC === -1) return true;
+  if (kingFacing(board)) return true;
   const opp = side === RED ? BLACK : RED;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -251,7 +342,7 @@ function getValidMoves(board, r, c) {
   if (!piece) return [];
   const raw = getMoves(board, r, c);
   return raw.filter(([tr, tc]) => {
-    const nb = board.map(row => [...row]);
+    const nb = board.map((row) => [...row]);
     nb[tr][tc] = nb[r][c];
     nb[r][c] = null;
     if (kingFacing(nb)) return false;
@@ -273,14 +364,68 @@ function hasValidMoves(board, side) {
 
 // Board hash for repetition detection
 function boardHash(board) {
-  let h = '';
+  let h = "";
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const p = board[r][c];
-      h += p ? `${p.side}${p.type}` : '00';
+      h += p ? `${p.side}${p.type}` : "00";
     }
   }
   return h;
+}
+
+function cloneBoard(board) {
+  return board.map((row) => [...row]);
+}
+
+function isValidMove(board, fromR, fromC, toR, toC) {
+  if (
+    fromR < 0 ||
+    fromR >= ROWS ||
+    fromC < 0 ||
+    fromC >= COLS ||
+    toR < 0 ||
+    toR >= ROWS ||
+    toC < 0 ||
+    toC >= COLS ||
+    !board[fromR][fromC]
+  ) {
+    return false;
+  }
+  return getValidMoves(board, fromR, fromC).some(
+    ([r, c]) => r === toR && c === toC,
+  );
+}
+
+function applyMove(board, fromR, fromC, toR, toC) {
+  const nb = cloneBoard(board);
+  const captured = nb[toR][toC] !== null;
+  nb[toR][toC] = nb[fromR][fromC];
+  nb[fromR][fromC] = null;
+  return { board: nb, captured };
+}
+
+function initialBoardHashHistory() {
+  return { [boardHash(initBoard())]: 1 };
+}
+
+function getPlayerSideFromColor(color) {
+  if (color === "white") return RED;
+  if (color === "black") return BLACK;
+  return null;
+}
+
+function getResultInfo(winner, gameMode, myColor) {
+  const playerSide = getPlayerSideFromColor(myColor);
+  const isLose =
+    (gameMode === MODE.AI && winner === BLACK) ||
+    (gameMode === MODE.ONLINE && playerSide && winner !== playerSide);
+  const isDraw = winner === "draw";
+  const reward = isDraw || isLose ? 5 : 10;
+  return {
+    result: isDraw ? "draw" : isLose ? "lose" : "win",
+    reward: { coins: reward, exp: reward },
+  };
 }
 
 function OnlineWaiting({ onCancel }) {
@@ -309,6 +454,7 @@ export default function ChineseChessGame() {
   const [selected, setSelected] = useState(null);
   const [moves, setMoves] = useState([]);
   const [winner, setWinner] = useState(null);
+  const [showResult, setShowResult] = useState(false);
   const [lastMove, setLastMove] = useState(null);
   const moveSoundRef = useRef(null);
   const launchHandledRef = useRef(false);
@@ -318,11 +464,11 @@ export default function ChineseChessGame() {
     const loadSounds = async () => {
       try {
         const { sound: moveSound } = await Audio.Sound.createAsync(
-          require('../../../assets/audio/xqluozi.mp3'),
+          require("../../../assets/audio/xqluozi.mp3"),
         );
         moveSoundRef.current = moveSound;
         const { sound: captureSound } = await Audio.Sound.createAsync(
-          require('../../../assets/audio/xqchizi.mp3'),
+          require("../../../assets/audio/xqchizi.mp3"),
         );
         captureSoundRef.current = captureSound;
       } catch {
@@ -336,39 +482,10 @@ export default function ChineseChessGame() {
     };
   }, []);
 
-  // AI 回合
-  useEffect(() => {
-    if (gameMode !== MODE.AI || winner || turn !== BLACK) return;
-    const timer = setTimeout(() => {
-      const curBoard = boardRef.current.map((row) => [...row]);
-      const result = getAIMove(curBoard);
-      if (!result) return;
-      const [fromR, fromC, toR, toC] = result;
-      const isCapture = curBoard[toR][toC] !== null;
-      curBoard[toR][toC] = curBoard[fromR][fromC];
-      curBoard[fromR][fromC] = null;
-      if (isCapture) {
-        captureSoundRef.current?.replayAsync();
-      } else {
-        moveSoundRef.current?.replayAsync();
-      }
-      setBoard(curBoard);
-      setLastMove({ from: [fromR, fromC], to: [toR, toC] });
-      setSelected(null);
-      setMoves([]);
-      if (!hasValidMoves(curBoard, RED)) {
-        setWinner(BLACK);
-        return;
-      }
-      setTurn(RED);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [gameMode, turn, winner]);
-
   // Perpetual check tracking
   const checkCountRef = useRef({ [RED]: 0, [BLACK]: 0 });
   const moveHistoryRef = useRef([]);
-  const boardHashHistoryRef = useRef({});
+  const boardHashHistoryRef = useRef(initialBoardHashHistory());
 
   const {
     status: onlineStatus,
@@ -396,12 +513,12 @@ export default function ChineseChessGame() {
   const rewardGivenRef = useRef(false);
 
   const isMyOnlineTurn =
-    (myColor === 'white' && turn === RED) ||
-    (myColor === 'black' && turn === BLACK);
+    (myColor === "white" && turn === RED) ||
+    (myColor === "black" && turn === BLACK);
   const canMove = winner
     ? false
     : gameMode === MODE.ONLINE
-      ? isMyOnlineTurn && onlineStatus === 'playing'
+      ? isMyOnlineTurn && onlineStatus === "playing"
       : gameMode === MODE.AI
         ? turn === RED
         : true;
@@ -425,102 +542,186 @@ export default function ChineseChessGame() {
 
     // Repetition detection
     const hash = boardHash(nb);
-    boardHashHistoryRef.current[hash] = (boardHashHistoryRef.current[hash] || 0) + 1;
+    boardHashHistoryRef.current[hash] =
+      (boardHashHistoryRef.current[hash] || 0) + 1;
     if (boardHashHistoryRef.current[hash] >= 3) {
-      return 'draw';
+      return "draw";
     }
 
     return null;
   }, []);
 
-  const selectPiece = useCallback((r, c) => {
-    if (winnerRef.current) return;
-    if (!canMove) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const curBoard = boardRef.current;
-    const p = curBoard[r][c];
-    if (selected) {
-      if (moves.some(([tr, tc]) => tr === r && tc === c)) {
-        const nb = curBoard.map(row => [...row]);
-        const isCapture = nb[r][c] !== null;
-        nb[r][c] = nb[selected[0]][selected[1]];
-        nb[selected[0]][selected[1]] = null;
-        // Play sound
-        if (isCapture) {
-          captureSoundRef.current?.replayAsync();
-        } else {
-          moveSoundRef.current?.replayAsync();
-        }
-        setBoard(nb);
-        setLastMove({ from: [selected[0], selected[1]], to: [r, c] });
-        const curTurn = turnRef.current;
+  // AI 回合
+  useEffect(() => {
+    if (gameMode !== MODE.AI || winner || turn !== BLACK) return;
+    const timer = setTimeout(() => {
+      const curBoard = boardRef.current;
+      const result = getAIMove(cloneBoard(curBoard));
+      if (!result) return;
+      const [fromR, fromC, toR, toC] = result;
+      if (!isValidMove(curBoard, fromR, fromC, toR, toC)) return;
 
-        // Check perpetual
-        const violation = trackCheck(nb, curTurn, selected[0], selected[1], r, c);
-        if (violation) {
-          if (violation === 'draw') {
-            setWinner('draw');
-          } else {
-            setWinner(violation);
-          }
-          setSelected(null);
-          setMoves([]);
-          // Send move if online
-          if (gameModeRef.current === MODE.ONLINE) {
-            sendMsg({ type: 'move', fromRow: selected[0], fromCol: selected[1], toRow: r, toCol: c, win: true });
-          }
-          return;
-        }
-
-        const next = curTurn === RED ? BLACK : RED;
-        setTurn(next);
-        setSelected(null);
-        setMoves([]);
-
-        if (!hasValidMoves(nb, next)) {
-          setWinner(curTurn);
-          if (gameModeRef.current === MODE.ONLINE) {
-            sendMsg({ type: 'move', fromRow: selected[0], fromCol: selected[1], toRow: r, toCol: c, win: true });
-          }
-          return;
-        }
-
-        if (gameModeRef.current === MODE.ONLINE) {
-          sendMsg({ type: 'move', fromRow: selected[0], fromCol: selected[1], toRow: r, toCol: c, win: false });
-        }
-        return;
+      const { board: nb, captured } = applyMove(
+        curBoard,
+        fromR,
+        fromC,
+        toR,
+        toC,
+      );
+      if (captured) {
+        captureSoundRef.current?.replayAsync();
+      } else {
+        moveSoundRef.current?.replayAsync();
       }
-      if (p && p.side === turnRef.current) {
-        setSelected([r, c]);
-        setMoves(getValidMoves(curBoard, r, c));
-        return;
-      }
+      setBoard(nb);
+      setLastMove({ from: [fromR, fromC], to: [toR, toC] });
       setSelected(null);
       setMoves([]);
-    } else if (p && p.side === turnRef.current) {
-      setSelected([r, c]);
-      setMoves(getValidMoves(curBoard, r, c));
-    }
-  }, [selected, moves, canMove, trackCheck, sendMsg]);
+
+      const violation = trackCheck(nb, BLACK, fromR, fromC, toR, toC);
+      if (violation) {
+        setWinner(violation);
+        return;
+      }
+
+      if (!hasValidMoves(nb, RED)) {
+        setWinner(BLACK);
+        return;
+      }
+      setTurn(RED);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [gameMode, turn, winner, trackCheck]);
+
+  const selectPiece = useCallback(
+    (r, c) => {
+      if (winnerRef.current) return;
+      if (!canMove) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const curBoard = boardRef.current;
+      const p = curBoard[r][c];
+      if (selected) {
+        if (moves.some(([tr, tc]) => tr === r && tc === c)) {
+          const { board: nb, captured } = applyMove(
+            curBoard,
+            selected[0],
+            selected[1],
+            r,
+            c,
+          );
+          // Play sound
+          if (captured) {
+            captureSoundRef.current?.replayAsync();
+          } else {
+            moveSoundRef.current?.replayAsync();
+          }
+          setBoard(nb);
+          setLastMove({ from: [selected[0], selected[1]], to: [r, c] });
+          const curTurn = turnRef.current;
+
+          // Check perpetual
+          const violation = trackCheck(
+            nb,
+            curTurn,
+            selected[0],
+            selected[1],
+            r,
+            c,
+          );
+          if (violation) {
+            if (violation === "draw") {
+              setWinner("draw");
+            } else {
+              setWinner(violation);
+            }
+            setSelected(null);
+            setMoves([]);
+            // Send move if online
+            if (gameModeRef.current === MODE.ONLINE) {
+              sendMsg({
+                type: "move",
+                fromRow: selected[0],
+                fromCol: selected[1],
+                toRow: r,
+                toCol: c,
+                result: violation === "draw" ? "draw" : "gameover",
+                winnerSide: violation === "draw" ? null : violation,
+                reason: violation === "draw" ? "repetition" : "perpetual_check",
+                win: violation !== "draw" && violation === curTurn,
+              });
+            }
+            return;
+          }
+
+          const next = curTurn === RED ? BLACK : RED;
+          setTurn(next);
+          setSelected(null);
+          setMoves([]);
+
+          if (!hasValidMoves(nb, next)) {
+            setWinner(curTurn);
+            if (gameModeRef.current === MODE.ONLINE) {
+              sendMsg({
+                type: "move",
+                fromRow: selected[0],
+                fromCol: selected[1],
+                toRow: r,
+                toCol: c,
+                result: "gameover",
+                winnerSide: curTurn,
+                reason: "checkmate",
+                win: true,
+              });
+            }
+            return;
+          }
+
+          if (gameModeRef.current === MODE.ONLINE) {
+            sendMsg({
+              type: "move",
+              fromRow: selected[0],
+              fromCol: selected[1],
+              toRow: r,
+              toCol: c,
+              result: "continue",
+              win: false,
+            });
+          }
+          return;
+        }
+        if (p && p.side === turnRef.current) {
+          setSelected([r, c]);
+          setMoves(getValidMoves(curBoard, r, c));
+          return;
+        }
+        setSelected(null);
+        setMoves([]);
+      } else if (p && p.side === turnRef.current) {
+        setSelected([r, c]);
+        setMoves(getValidMoves(curBoard, r, c));
+      }
+    },
+    [selected, moves, canMove, trackCheck, sendMsg],
+  );
+
+  useEffect(() => {
+    if (winner) setShowResult(true);
+  }, [winner]);
 
   // 发放奖励
   useEffect(() => {
     if (!winner || rewardGivenRef.current) return;
     rewardGivenRef.current = true;
-    const isLose =
-      (gameModeRef.current === MODE.AI && winner === BLACK) ||
-      (gameModeRef.current === MODE.ONLINE &&
-        myColorRef.current &&
-        winner !== (myColorRef.current === 'white' ? RED : BLACK));
-    const coins = winner === 'draw' ? 5 : isLose ? 5 : 10;
-    const exp = winner === 'draw' ? 5 : isLose ? 5 : 10;
-    addGameReward({ coins, exp }).catch(() => {});
+    addGameReward(
+      getResultInfo(winner, gameModeRef.current, myColorRef.current).reward,
+    ).catch(() => {});
   }, [winner]);
 
   const restart = useCallback(() => {
     rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setBoard(initBoard());
+    const freshBoard = initBoard();
+    setBoard(freshBoard);
     setTurn(RED);
     setSelected(null);
     setMoves([]);
@@ -528,41 +729,64 @@ export default function ChineseChessGame() {
     setLastMove(null);
     checkCountRef.current = { [RED]: 0, [BLACK]: 0 };
     moveHistoryRef.current = [];
-    boardHashHistoryRef.current = {};
+    boardHashHistoryRef.current = { [boardHash(freshBoard)]: 1 };
   }, []);
 
   const enterOnline = useCallback(() => {
-    if (onlineStatus === 'idle') {
+    if (onlineStatus === "idle") {
       setShowLanModal(true);
       return;
     }
-    if (onlineStatus === 'playing') {
-      alert('当前已有对局进行中');
+    if (onlineStatus === "playing") {
+      alert("当前已有对局进行中");
       return;
     }
     setGameMode(MODE.ONLINE);
-    joinGame('chinesechess', {
+    joinGame("chinesechess", {
       onMove: (data) => {
-        const curBoard = boardRef.current.map(row => [...row]);
+        const curBoard = boardRef.current;
         const { fromRow, fromCol, toRow, toCol } = data;
-        curBoard[toRow][toCol] = curBoard[fromRow][fromCol];
-        curBoard[fromRow][fromCol] = null;
-        setBoard(curBoard);
+        if (!isValidMove(curBoard, fromRow, fromCol, toRow, toCol)) {
+          Alert.alert("同步异常", "收到了一步非法走法，本局可能已不同步。");
+          return;
+        }
+
+        const { board: nb, captured } = applyMove(
+          curBoard,
+          fromRow,
+          fromCol,
+          toRow,
+          toCol,
+        );
+        if (captured) {
+          captureSoundRef.current?.replayAsync();
+        } else {
+          moveSoundRef.current?.replayAsync();
+        }
+        setBoard(nb);
         setLastMove({ from: [fromRow, fromCol], to: [toRow, toCol] });
         setTurn(turnRef.current === RED ? BLACK : RED);
         setSelected(null);
         setMoves([]);
-        if (data.win) {
-          // Opponent (sender) just won — receiver loses
-          setWinner(myColorRef.current === 'white' ? BLACK : RED);
+
+        if (data.result === "draw") {
+          setWinner("draw");
           return;
+        }
+        if (data.winnerSide) {
+          setWinner(data.winnerSide);
+          return;
+        }
+        if (data.win) {
+          // 兼容旧协议：Opponent (sender) just won — receiver loses
+          setWinner(myColorRef.current === "white" ? BLACK : RED);
         }
       },
       onGameStart: () => {
         restart();
       },
       onGameOver: (data) => {
-        setWinner(data.winner === 'white' ? RED : BLACK);
+        setWinner(data.winner === "white" ? RED : BLACK);
       },
     });
   }, [onlineStatus, joinGame, restart]);
@@ -580,9 +804,16 @@ export default function ChineseChessGame() {
 
   const handleBack = useCallback(() => {
     if (gameMode === MODE.ONLINE) {
-      Alert.alert('退出对战', '确定要退出当前对局吗？', [
-        { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+      Alert.alert("退出对战", "确定要退出当前对局吗？", [
+        { text: "取消", style: "cancel" },
+        {
+          text: "确定退出",
+          style: "destructive",
+          onPress: () => {
+            leaveGame();
+            router.back();
+          },
+        },
       ]);
       return;
     }
@@ -591,8 +822,14 @@ export default function ChineseChessGame() {
 
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
+      Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
+        {
+          text: "确定",
+          onPress: () => {
+            leaveGame();
+            router.back();
+          },
+        },
       ]);
     }
   }, [opponentLeft, leaveGame, gameMode]);
@@ -605,12 +842,19 @@ export default function ChineseChessGame() {
     } else if (!restartSent) {
       offerRestart();
     }
-  }, [gameMode, opponentRestart, restartSent, restart, acceptRestart, offerRestart]);
+  }, [
+    gameMode,
+    opponentRestart,
+    restartSent,
+    restart,
+    acceptRestart,
+    offerRestart,
+  ]);
 
   const sideName = (s) => {
-    if (s === RED) return '红方';
-    if (s === BLACK) return '黑方';
-    return '';
+    if (s === RED) return "红方";
+    if (s === BLACK) return "黑方";
+    return "";
   };
 
   // Auto-start with LOCAL mode when no params (detail page handles mode selection)
@@ -623,7 +867,7 @@ export default function ChineseChessGame() {
   }, [gameMode, restart]);
 
   // Online waiting screen
-  if (gameMode === MODE.ONLINE && onlineStatus === 'matching') {
+  if (gameMode === MODE.ONLINE && onlineStatus === "matching") {
     return (
       <SafeAreaView style={s.container} edges={["bottom"]}>
         <GameHeader title="中国象棋" onBack={cancelMatch} />
@@ -634,30 +878,42 @@ export default function ChineseChessGame() {
 
   return (
     <SafeAreaView style={s.container} edges={["bottom"]}>
-      <GameHeader title="中国象棋" onBack={handleBack} />
-      <View style={s.actionRow}>
-        <TouchableOpacity
-          style={s.restartBtn}
-          onPress={() => {
-            if (gameMode === MODE.ONLINE) { handleOnlineRestart(); } else { restart(); }
-          }}
-        >
-          <Text style={s.restartText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+      <GameHeader
+        title="中国象棋"
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={s.restartBtn}
+            onPress={() => {
+              if (gameMode === MODE.ONLINE) {
+                handleOnlineRestart();
+              } else {
+                restart();
+              }
+            }}
+          >
+            <Text style={s.restartText}>↻</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <View style={s.status}>
         {winner ? (
           <Text style={s.winText}>
-            {winner === 'draw' ? '长将/重复局面 — 和棋' : `${sideName(winner)} 获胜！`}
+            {winner === "draw"
+              ? "长将/重复局面 — 和棋"
+              : `${sideName(winner)} 获胜！`}
           </Text>
         ) : gameMode === MODE.ONLINE ? (
           <View style={s.statusRow}>
             <Text style={s.turnText}>
-              当前：{sideName(turn)} {isMyOnlineTurn ? '(你)' : '(对手)'}
+              当前：{sideName(turn)} {isMyOnlineTurn ? "(你)" : "(对手)"}
             </Text>
             {opponentRestart && (
-              <TouchableOpacity style={s.acceptBtn} onPress={handleOnlineRestart}>
+              <TouchableOpacity
+                style={s.acceptBtn}
+                onPress={handleOnlineRestart}
+              >
                 <Text style={s.acceptBtnText}>同意再来一局</Text>
               </TouchableOpacity>
             )}
@@ -665,7 +921,9 @@ export default function ChineseChessGame() {
         ) : (
           <Text style={s.turnText}>
             {gameMode === MODE.AI
-              ? turn === RED ? '当前：红方（你）' : 'AI 思考中...'
+              ? turn === RED
+                ? "当前：红方（你）"
+                : "AI 思考中..."
               : `当前：${sideName(turn)}`}
           </Text>
         )}
@@ -675,27 +933,81 @@ export default function ChineseChessGame() {
         <View style={s.board}>
           {/* Grid lines */}
           {Array.from({ length: ROWS }, (_, i) => (
-            <View key={`h-${i}`} style={[s.lineH, { top: i * CELL + CELL / 2 }]} />
+            <View
+              key={`h-${i}`}
+              style={[s.lineH, { top: i * CELL + CELL / 2 }]}
+            />
           ))}
           {Array.from({ length: COLS }, (_, i) => (
-            <View key={`v-${i}`} style={[s.lineV, { left: i * CELL + CELL / 2, height: (ROWS - 1) * CELL }]} />
+            <View
+              key={`v-${i}`}
+              style={[
+                s.lineV,
+                { left: i * CELL + CELL / 2, height: (ROWS - 1) * CELL },
+              ]}
+            />
           ))}
           {/* Black palace 米字 diagonals (rows 0-2, cols 3-5) */}
-          <View style={[s.palaceDiag, { left: PCX - D / 2, top: BPCY, width: D, transform: [{ rotate: '45deg' }] }]} />
-          <View style={[s.palaceDiag, { left: PCX - D / 2, top: BPCY, width: D, transform: [{ rotate: '-45deg' }] }]} />
+          <View
+            style={[
+              s.palaceDiag,
+              {
+                left: PCX - D / 2,
+                top: BPCY,
+                width: D,
+                transform: [{ rotate: "45deg" }],
+              },
+            ]}
+          />
+          <View
+            style={[
+              s.palaceDiag,
+              {
+                left: PCX - D / 2,
+                top: BPCY,
+                width: D,
+                transform: [{ rotate: "-45deg" }],
+              },
+            ]}
+          />
           {/* Red palace 米字 diagonals (rows 7-9, cols 3-5) */}
-          <View style={[s.palaceDiag, { left: PCX - D / 2, top: RPCY, width: D, transform: [{ rotate: '45deg' }] }]} />
-          <View style={[s.palaceDiag, { left: PCX - D / 2, top: RPCY, width: D, transform: [{ rotate: '-45deg' }] }]} />
+          <View
+            style={[
+              s.palaceDiag,
+              {
+                left: PCX - D / 2,
+                top: RPCY,
+                width: D,
+                transform: [{ rotate: "45deg" }],
+              },
+            ]}
+          />
+          <View
+            style={[
+              s.palaceDiag,
+              {
+                left: PCX - D / 2,
+                top: RPCY,
+                width: D,
+                transform: [{ rotate: "-45deg" }],
+              },
+            ]}
+          />
           {/* River text */}
-          <Text style={[s.river, { top: 4 * CELL }]}>楚 河　　　　汉 界</Text>
+          <Text style={[s.river, { top: 4.25 * CELL }]}>
+            楚 河　　　　汉 界
+          </Text>
 
           {/* Pieces */}
           {board.map((row, ri) =>
             row.map((piece, ci) => {
               if (!piece) return null;
-              const isSel = selected && selected[0] === ri && selected[1] === ci;
-              const isLastFrom = lastMove && lastMove.from[0] === ri && lastMove.from[1] === ci;
-              const isLastTo = lastMove && lastMove.to[0] === ri && lastMove.to[1] === ci;
+              const isSel =
+                selected && selected[0] === ri && selected[1] === ci;
+              const isLastFrom =
+                lastMove && lastMove.from[0] === ri && lastMove.from[1] === ci;
+              const isLastTo =
+                lastMove && lastMove.to[0] === ri && lastMove.to[1] === ci;
               return (
                 <TouchableOpacity
                   key={`p-${ri}-${ci}`}
@@ -704,29 +1016,41 @@ export default function ChineseChessGame() {
                     {
                       left: ci * CELL + CELL / 2 - PIECE_R,
                       top: ri * CELL + CELL / 2 - PIECE_R,
-                      backgroundColor: isSel ? '#ffe082' : isLastFrom || isLastTo ? '#e8f5e9' : '#fdf6e3',
-                      borderColor: piece.side === RED ? '#d32f2f' : '#212121',
+                      backgroundColor: isSel
+                        ? "#ffe082"
+                        : isLastFrom || isLastTo
+                          ? "#e8f5e9"
+                          : "#fdf6e3",
+                      borderColor: piece.side === RED ? "#d32f2f" : "#212121",
                     },
                   ]}
                   onPress={() => selectPiece(ri, ci)}
                   activeOpacity={0.6}
                 >
-                  <Text style={[s.pieceText, { color: piece.side === RED ? '#c62828' : '#111' }]}>
+                  <Text
+                    style={[
+                      s.pieceText,
+                      { color: piece.side === RED ? "#c62828" : "#111" },
+                    ]}
+                  >
                     {PIECE_CHARS[piece.side][piece.type]}
                   </Text>
                 </TouchableOpacity>
               );
-            })
+            }),
           )}
 
           {/* Move indicators */}
           {moves.map(([mr, mc], i) => (
             <TouchableOpacity
               key={`mv-${i}`}
-              style={[s.moveDot, {
-                left: mc * CELL + CELL / 2 - 8,
-                top: mr * CELL + CELL / 2 - 8,
-              }]}
+              style={[
+                s.moveDot,
+                {
+                  left: mc * CELL + CELL / 2 - 8,
+                  top: mr * CELL + CELL / 2 - 8,
+                },
+              ]}
               onPress={() => selectPiece(mr, mc)}
               activeOpacity={0.5}
             />
@@ -734,60 +1058,47 @@ export default function ChineseChessGame() {
 
           {/* Selected highlight */}
           {selected && (
-            <View style={[s.selRing, {
-              left: selected[1] * CELL + CELL / 2 - PIECE_R - 4,
-              top: selected[0] * CELL + CELL / 2 - PIECE_R - 4,
-              width: PIECE_R * 2 + 8,
-              height: PIECE_R * 2 + 8,
-              borderRadius: PIECE_R + 4,
-            }]} />
+            <View
+              style={[
+                s.selRing,
+                {
+                  left: selected[1] * CELL + CELL / 2 - PIECE_R - 4,
+                  top: selected[0] * CELL + CELL / 2 - PIECE_R - 4,
+                  width: PIECE_R * 2 + 8,
+                  height: PIECE_R * 2 + 8,
+                  borderRadius: PIECE_R + 4,
+                },
+              ]}
+            />
           )}
         </View>
       </View>
 
       <GameResultOverlay
-        visible={!!winner}
-        onClose={() => setWinner(null)}
-        result={
-          winner === 'draw'
-            ? 'draw'
-            : (gameMode === MODE.AI && winner === BLACK) ||
-                (gameMode === MODE.ONLINE &&
-                  myColor &&
-                  winner !== (myColor === 'white' ? RED : BLACK))
-              ? 'lose'
-              : 'win'
+        visible={!!winner && showResult}
+        onClose={() => setShowResult(false)}
+        result={getResultInfo(winner, gameMode, myColor).result}
+        title={
+          winner === "draw"
+            ? "和棋"
+            : winner
+              ? `${sideName(winner)} 获胜！`
+              : ""
         }
-        title={winner === 'draw' ? '和棋' : winner ? `${sideName(winner)} 获胜！` : ''}
-        reward={{
-          coins:
-            winner === 'draw'
-              ? 5
-              : (gameMode === MODE.AI && winner === BLACK) ||
-                  (gameMode === MODE.ONLINE &&
-                    myColor &&
-                    winner !== (myColor === 'white' ? RED : BLACK))
-                ? 5
-                : 10,
-          exp:
-            winner === 'draw'
-              ? 5
-              : (gameMode === MODE.AI && winner === BLACK) ||
-                  (gameMode === MODE.ONLINE &&
-                    myColor &&
-                    winner !== (myColor === 'white' ? RED : BLACK))
-                ? 5
-                : 10,
-        }}
-        message={gameMode === MODE.ONLINE && restartSent && !opponentRestart ? '等待对手同意...' : undefined}
+        reward={getResultInfo(winner, gameMode, myColor).reward}
+        message={
+          gameMode === MODE.ONLINE && restartSent && !opponentRestart
+            ? "等待对手同意..."
+            : undefined
+        }
         primaryLabel={
           gameMode === MODE.ONLINE
             ? opponentRestart
-              ? '同意再来一局'
+              ? "同意再来一局"
               : restartSent
                 ? undefined
-                : '再来一局'
-            : '再来一局'
+                : "再来一局"
+            : "再来一局"
         }
         onPrimaryPress={
           gameMode === MODE.ONLINE
@@ -805,76 +1116,105 @@ export default function ChineseChessGame() {
         onClose={() => setShowLanModal(false)}
         onConnected={() => enterOnline()}
       />
-
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
   container: sharedStyles.container,
-  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actionRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
+  },
+  topRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
-  status: { alignItems: 'center', paddingVertical: 6 },
-  statusRow: { alignItems: 'center', gap: 4 },
-  winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
-  turnText: { fontSize: 15, fontWeight: '600', color: '#d7def6' },
+  status: { alignItems: "center", paddingVertical: 6 },
+  statusRow: { alignItems: "center", gap: 4 },
+  winText: { fontSize: 18, fontWeight: "bold", color: "#ff4578" },
+  turnText: { fontSize: 15, fontWeight: "600", color: "#d7def6" },
   acceptBtn: {
-    backgroundColor: '#ff4f82', paddingHorizontal: 16, paddingVertical: 6,
+    backgroundColor: "#ff4f82",
+    paddingHorizontal: 16,
+    paddingVertical: 6,
     borderRadius: 14,
   },
-  acceptBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  waitingRestart: { fontSize: 14, color: '#d7def6', marginBottom: 16 },
+  acceptBtnText: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  waitingRestart: { fontSize: 14, color: "#d7def6", marginBottom: 16 },
   boardWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     flex: 1,
     paddingVertical: 2,
   },
   board: {
     width: COLS * CELL,
     height: ROWS * CELL,
-    backgroundColor: '#e8d5a0',
+    backgroundColor: "#e8d5a0",
     borderRadius: 4,
-    position: 'relative',
+    position: "relative",
   },
   lineH: {
-    position: 'absolute', left: CELL / 2,
-    width: (COLS - 1) * CELL, height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    position: "absolute",
+    left: CELL / 2,
+    width: (COLS - 1) * CELL,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(0,0,0,0.4)",
   },
   lineV: {
-    position: 'absolute', top: CELL / 2,
-    width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(0,0,0,0.4)',
+    position: "absolute",
+    top: CELL / 2,
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(0,0,0,0.4)",
   },
   palaceDiag: {
-    position: 'absolute',
+    position: "absolute",
     height: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(0,0,0,0.4)',
+    borderStyle: "dashed",
+    borderColor: "rgba(0,0,0,0.4)",
   },
   river: {
-    position: 'absolute', left: 0, width: COLS * CELL,
-    textAlign: 'center', color: 'rgba(0,0,0,0.25)', fontSize: 16,
-    fontWeight: '600', letterSpacing: 8,
+    position: "absolute",
+    left: 0,
+    width: COLS * CELL,
+    textAlign: "center",
+    color: "rgba(0,0,0,0.25)",
+    fontSize: 16,
+    fontWeight: "900",
+    letterSpacing: 8,
   },
   piece: {
-    position: 'absolute', width: PIECE_R * 2, height: PIECE_R * 2,
-    borderRadius: PIECE_R, borderWidth: 2.5,
-    justifyContent: 'center', alignItems: 'center',
-    zIndex: 2, elevation: 2,
-    shadowColor: '#000', shadowOffset: { width: 1, height: 2 },
-    shadowOpacity: 0.2, shadowRadius: 2,
+    position: "absolute",
+    width: PIECE_R * 2,
+    height: PIECE_R * 2,
+    borderRadius: PIECE_R,
+    borderWidth: 2.5,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 2,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 1, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
   },
-  pieceText: { fontSize: PIECE_R * 1.1, fontWeight: 'bold' },
+  pieceText: { fontSize: PIECE_R * 1.1, fontWeight: "bold" },
   moveDot: {
-    position: 'absolute', width: 16, height: 16, borderRadius: 8,
-    backgroundColor: 'rgba(66,165,245,0.5)', zIndex: 3,
+    position: "absolute",
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "rgba(66,165,245,0.5)",
+    zIndex: 3,
   },
   selRing: {
-    position: 'absolute', borderWidth: 3, borderColor: '#ffa726',
+    position: "absolute",
+    borderWidth: 3,
+    borderColor: "#ffa726",
     zIndex: 1,
   },
   waitingContainer: sharedStyles.waitingContainer,

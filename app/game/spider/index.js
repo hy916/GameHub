@@ -1,27 +1,24 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Dimensions,
-  ScrollView,
+  Animated,
+  PanResponder,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
-const { width, height } = Dimensions.get("window");
-const isTablet = width >= 768;
-
-// 难度：1 花色(简单) / 2 花色(中等) / 4 花色(困难)
 const DIFFICULTIES = [
   { label: "1花色", suits: 1, desc: "简单" },
   { label: "2花色", suits: 2, desc: "中等" },
@@ -51,20 +48,69 @@ const COLORS = {
 };
 
 const COLS = 10;
-const COLS_DEAL = [6, 6, 6, 6, 5, 5, 5, 5, 5, 5]; // 总计 54 张初始牌
+const COLS_DEAL = [6, 6, 6, 6, 5, 5, 5, 5, 5, 5];
 const TOTAL_SETS = 8;
+const CARD_GAP = 2;
+const BOARD_PADDING_X = 6;
+const BOTTOM_PANEL_H = 58;
+const SAFE_TOP_PAD = 4;
 
-// 牌尺寸：自适应屏幕，MIN_TOUCH 为最小牌宽确保可点击
-const MIN_TOUCH = 52;
-const cardGap = 2;
-const availW = Math.min(width - 16, isTablet ? 900 : width - 8);
-const CARD_W = Math.max(
-  Math.floor((availW - cardGap * (COLS - 1)) / COLS),
-  MIN_TOUCH,
-);
-const CARD_H = Math.floor(CARD_W * 1.42);
-const FACE_OVERLAP = Math.floor(CARD_H * 0.22);
-const BACK_OVERLAP = Math.floor(CARD_H * 0.16);
+function buildLayoutMetrics(windowWidth, windowHeight) {
+  const screenW = Math.max(windowWidth, windowHeight);
+  const screenH = Math.min(windowWidth, windowHeight);
+  const isTablet = Math.min(windowWidth, windowHeight) >= 600;
+
+  // 横屏手机不额外放大，只保证 10 列能完整放下；平板才自动放大。
+  const boardMaxW = Math.max(320, screenW - 12);
+  const maxPhoneCardW = 54;
+  const maxTabletCardW = 78;
+  const maxCardW = isTablet ? maxTabletCardW : maxPhoneCardW;
+  const fitCardW = Math.floor(
+    (boardMaxW - BOARD_PADDING_X * 2 - CARD_GAP * (COLS - 1) - 4 * COLS) / COLS,
+  );
+  const cardW = Math.max(36, Math.min(fitCardW, maxCardW));
+  const cardH = Math.floor(cardW * 1.42);
+  const colW = cardW + 4;
+  const boardW = COLS * colW + (COLS - 1) * CARD_GAP + BOARD_PADDING_X * 2;
+
+  // 预留底部按钮区，动态压缩叠牌距离，避免顶部/底部超屏。
+  const maxPileH = Math.max(120, screenH - BOTTOM_PANEL_H - SAFE_TOP_PAD - 8);
+  const faceOverlapByHeight = Math.floor((maxPileH - cardH) / 17); // 常见长列 18 张左右
+  const faceOverlap = Math.max(
+    isTablet ? 24 : 18,
+    Math.min(Math.floor(cardH * 0.3), faceOverlapByHeight),
+  );
+  const backOverlap = Math.max(
+    isTablet ? 13 : 8,
+    Math.floor(faceOverlap * 0.72),
+  );
+  const colStep = colW + CARD_GAP;
+  const boardH = maxPileH;
+
+  return {
+    screenW,
+    screenH,
+    isTablet,
+    cardW,
+    cardH,
+    colW,
+    colStep,
+    faceOverlap,
+    backOverlap,
+    boardW,
+    boardH,
+  };
+}
+
+function cloneGame(g) {
+  return {
+    stock: g.stock.map((c) => ({ ...c })),
+    tableau: g.tableau.map((p) => p.map((c) => ({ ...c }))),
+    completed: g.completed,
+    score: g.score,
+    moves: g.moves,
+  };
+}
 
 function createDeck(numSuits) {
   const deck = [];
@@ -99,23 +145,120 @@ function initGame(numSuits) {
   return { stock: deck, tableau, completed: 0, score: 500, moves: 0 };
 }
 
-// 检查牌组是否形成严格降序同花色序列
-function isValidSequence(cards) {
-  if (cards.length === 0) return false;
-  for (let i = cards.length - 1; i > 0; i--) {
-    if (cards[i - 1].rank !== cards[i].rank + 1) return false;
+function isSameSuitSequence(cards) {
+  if (cards.length === 0 || !cards[0].faceUp) return false;
+  const suit = cards[0].suit;
+  for (let i = 0; i < cards.length; i++) {
+    if (!cards[i].faceUp || cards[i].suit !== suit) return false;
+    if (i > 0 && cards[i - 1].rank !== cards[i].rank + 1) return false;
   }
   return true;
 }
 
-// 牌是否可放在目标列
 function canPlaceOn(card, targetPile) {
+  if (!card) return false;
   if (targetPile.length === 0) return true;
   const top = targetPile[targetPile.length - 1];
-  return top.rank === card.rank + 1;
+  return top.faceUp && top.rank === card.rank + 1;
+}
+
+function getCardTop(pile, cardIdx, metrics) {
+  let top = 0;
+  for (let i = 0; i < cardIdx; i++) {
+    top += pile[i].faceUp ? metrics.faceOverlap : metrics.backOverlap;
+  }
+  return top;
+}
+
+function getPileHeight(pile, metrics) {
+  if (pile.length === 0) return metrics.cardH;
+  let h = metrics.cardH;
+  for (let i = 1; i < pile.length; i++) {
+    h += pile[i].faceUp ? metrics.faceOverlap : metrics.backOverlap;
+  }
+  return h;
+}
+
+function removeCompletedSequences(g) {
+  let changed = false;
+  let firstCompletedCol = null;
+
+  for (let i = 0; i < COLS; i++) {
+    let keepChecking = true;
+    while (keepChecking) {
+      keepChecking = false;
+      const pile = g.tableau[i];
+      if (pile.length < 13) continue;
+      const last13 = pile.slice(pile.length - 13);
+      if (last13[0].rank === 12 && isSameSuitSequence(last13)) {
+        pile.splice(pile.length - 13, 13);
+        g.completed += 1;
+        g.score += 100;
+        changed = true;
+        keepChecking = true;
+        if (firstCompletedCol === null) firstCompletedCol = i;
+        if (pile.length > 0 && !pile[pile.length - 1].faceUp) {
+          pile[pile.length - 1].faceUp = true;
+        }
+      }
+    }
+  }
+
+  return { changed, firstCompletedCol };
+}
+
+function tryMove(game, fromCol, fromIdx, toCol) {
+  if (fromCol === toCol) return null;
+  if (toCol < 0 || toCol >= COLS) return null;
+
+  const sourcePile = game.tableau[fromCol];
+  const moving = sourcePile?.slice(fromIdx) ?? [];
+  if (!isSameSuitSequence(moving)) return null;
+  if (!canPlaceOn(moving[0], game.tableau[toCol])) return null;
+
+  const next = cloneGame(game);
+  const src = next.tableau[fromCol];
+  const dst = next.tableau[toCol];
+  const movingCards = src.splice(fromIdx);
+  dst.push(...movingCards);
+
+  if (src.length > 0 && !src[src.length - 1].faceUp) {
+    src[src.length - 1].faceUp = true;
+  }
+
+  next.moves += 1;
+  next.score = Math.max(0, next.score - 1);
+
+  const completeResult = removeCompletedSequences(next);
+  return {
+    game: next,
+    completedCol: completeResult.firstCompletedCol,
+    won: next.completed >= TOTAL_SETS,
+  };
+}
+
+async function lockLandscape() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    );
+  } catch (error) {
+    if (__DEV__) console.warn("蜘蛛纸牌横屏锁定失败", error);
+  }
+}
+
+async function restorePortrait() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    );
+  } catch (error) {
+    if (__DEV__) console.warn("蜘蛛纸牌竖屏恢复失败", error);
+  }
 }
 
 export default function SpiderSolitaireGame() {
+  const { width, height } = useWindowDimensions();
   const { difficulty: difficultyParam } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
@@ -125,25 +268,75 @@ export default function SpiderSolitaireGame() {
   )
     ? Number(requestedDifficulty)
     : 1;
+
   const [difficulty, setDifficulty] = useState(initialDifficulty);
   const [game, setGame] = useState(() => initGame(initialDifficulty));
-  const [selected, setSelected] = useState(null);
-  const [winner, setWinner] = useState(null);
+  const [winner, setWinner] = useState(false);
   const [animCol, setAnimCol] = useState(null);
+  const [dragging, setDragging] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
+
+  const metrics = useMemo(
+    () => buildLayoutMetrics(width, height),
+    [width, height],
+  );
+
   const historyRef = useRef([]);
   const launchHandledRef = useRef(false);
   const soundRef = useRef(null);
+  const boardRef = useRef(null);
+  const boardPageXRef = useRef(0);
+  const gameRef = useRef(game);
+  const winnerRef = useRef(winner);
+  const metricsRef = useRef(metrics);
+  const dragStartRef = useRef({ x: -9999, y: -9999 });
+  const dragPan = useRef(new Animated.ValueXY({ x: -9999, y: -9999 })).current;
+
+  gameRef.current = game;
+  winnerRef.current = winner;
+  metricsRef.current = metrics;
+
+  useEffect(() => {
+    lockLandscape();
+    return () => {
+      restorePortrait();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 }).then(({ sound }) => {
-      if (!cancelled) soundRef.current = sound;
-    });
+    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 })
+      .then(({ sound }) => {
+        if (cancelled) {
+          sound.unloadAsync().catch(() => {});
+          return;
+        }
+        soundRef.current = sound;
+      })
+      .catch((error) => {
+        if (__DEV__) console.warn("蜘蛛纸牌音效加载失败", error);
+      });
+
     return () => {
       cancelled = true;
-      if (soundRef.current) soundRef.current.unloadAsync();
+      const sound = soundRef.current;
+      soundRef.current = null;
+      if (sound) sound.unloadAsync().catch(() => {});
     };
   }, []);
+
+  const refreshBoardMeasure = useCallback(() => {
+    requestAnimationFrame(() => {
+      boardRef.current?.measureInWindow((x) => {
+        boardPageXRef.current = x;
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    refreshBoardMeasure();
+  }, [metrics.boardW, refreshBoardMeasure]);
 
   const playCardSound = useCallback(async () => {
     const sound = soundRef.current;
@@ -151,17 +344,25 @@ export default function SpiderSolitaireGame() {
     try {
       await sound.setPositionAsync(0);
       await sound.playAsync();
-    } catch {}
+    } catch (error) {
+      if (__DEV__) console.warn("蜘蛛纸牌音效播放失败", error);
+    }
   }, []);
 
-  const startGame = useCallback((suits, shouldHaptic = true) => {
-    if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDifficulty(suits);
-    setGame(initGame(suits));
-    setSelected(null);
-    setWinner(null);
-    historyRef.current = [];
-  }, []);
+  const startGame = useCallback(
+    (suits, shouldHaptic = true) => {
+      if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setDifficulty(suits);
+      setGame(initGame(suits));
+      setWinner(false);
+      setAnimCol(null);
+      setDragging(null);
+      setSelected(null);
+      dragPan.setValue({ x: -9999, y: -9999 });
+      historyRef.current = [];
+    },
+    [dragPan],
+  );
 
   useEffect(() => {
     const suits = Number(requestedDifficulty || 1);
@@ -175,442 +376,590 @@ export default function SpiderSolitaireGame() {
     startGame(suits, false);
   }, [requestedDifficulty, startGame]);
 
-  const selectPile = useCallback(
-    (col, cardIdx) => {
-      if (winner || !game) return;
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const getDropColumnCandidates = useCallback((pageX) => {
+    const m = metricsRef.current;
+    const localX = pageX - boardPageXRef.current - BOARD_PADDING_X;
+    const nearest = Math.round((localX - m.colW / 2) / m.colStep);
+    const clamped = Math.max(0, Math.min(COLS - 1, nearest));
+    const candidates = [];
+    for (let offset = 0; offset < COLS; offset++) {
+      const left = clamped - offset;
+      const right = clamped + offset;
+      if (left >= 0 && !candidates.includes(left)) candidates.push(left);
+      if (right < COLS && !candidates.includes(right)) candidates.push(right);
+    }
+    return candidates;
+  }, []);
 
-      const pile = game.tableau[col];
+  const commitMove = useCallback(
+    (fromCol, fromIdx, toCol) => {
+      const current = gameRef.current;
+      if (!current || winnerRef.current) return false;
 
-      if (!selected) {
-        if (pile.length === 0) return;
-        // 只允许选中已翻开的牌
-        const firstFaceUp = pile.findIndex((c) => c.faceUp);
-        if (cardIdx < firstFaceUp) return;
-        // 检查从 cardIdx 到末尾是否构成有效序列
-        const seq = pile.slice(cardIdx);
-        if (!isValidSequence(seq)) return;
-        setSelected({ col, fromIdx: cardIdx });
-        return;
-      }
+      const result = tryMove(current, fromCol, fromIdx, toCol);
+      if (!result) return false;
 
-      // 同列同位置：取消选中
-      if (selected.col === col && selected.fromIdx === cardIdx) {
-        setSelected(null);
-        return;
-      }
-
-      // 保存状态用于撤销
-      const snapshot = JSON.parse(
-        JSON.stringify({
-          tableau: game.tableau,
-          stock: game.stock,
-          completed: game.completed,
-          score: game.score,
-          moves: game.moves,
-        }),
-      );
-
-      const srcPile = game.tableau[selected.col];
-      const seq = srcPile.slice(selected.fromIdx);
-      if (!isValidSequence(seq)) {
-        setSelected(null);
-        return;
-      }
-
-      const newGame = {
-        ...game,
-        stock: [...game.stock],
-        tableau: game.tableau.map((p) => p.map((c) => ({ ...c }))),
-      };
-      const src = newGame.tableau[selected.col];
-      const dst = newGame.tableau[col];
-      const movSeq = src.slice(selected.fromIdx);
-
-      if (!canPlaceOn(movSeq[0], dst)) {
-        // 尝试在目标列重新选择
-        const tFaceUp = dst.findIndex((c) => c.faceUp);
-        if (dst.length > 0 && cardIdx >= tFaceUp && cardIdx < dst.length) {
-          const tSeq = dst.slice(cardIdx);
-          if (isValidSequence(tSeq)) {
-            setSelected({ col, fromIdx: cardIdx });
-            return;
-          }
-        }
-        setSelected(null);
-        return;
-      }
-
-      // 执行移动
-      src.splice(selected.fromIdx, movSeq.length);
-      dst.push(...movSeq);
-
-      // 翻开源列顶部牌
-      if (src.length > 0 && !src[src.length - 1].faceUp) {
-        src[src.length - 1].faceUp = true;
-      }
-
-      newGame.moves++;
-      newGame.score = Math.max(0, newGame.score - 1);
+      historyRef.current.push({
+        ...cloneGame(current),
+        winner: winnerRef.current,
+        animCol: null,
+      });
+      setGame(result.game);
+      setWinner(result.won);
       setSelected(null);
       playCardSound();
-      setGame(newGame);
-      historyRef.current.push(snapshot);
 
-      // 检查完成序列
-      checkComplete(newGame);
+      if (result.completedCol !== null) {
+        setAnimCol(result.completedCol);
+        setTimeout(() => setAnimCol(null), 400);
+      }
+      return true;
     },
-    [game, selected, winner, playCardSound],
+    [playCardSound],
   );
 
-  const checkComplete = (g) => {
-    let changed = false;
-    for (let i = 0; i < COLS; i++) {
-      const pile = g.tableau[i];
-      if (pile.length < 13) continue;
-      const last13 = pile.slice(pile.length - 13);
-      // K to A descending all same suit
-      if (last13[0].rank === 12 && isValidSequence(last13)) {
-        const allSameSuit = last13.every((c) => c.suit === last13[0].suit);
-        if (allSameSuit) {
-          pile.splice(pile.length - 13, 13);
-          g.completed++;
-          g.score += 100;
-          changed = true;
-          if (pile.length > 0 && !pile[pile.length - 1].faceUp) {
-            pile[pile.length - 1].faceUp = true;
-          }
-          setAnimCol(i);
-          setTimeout(() => setAnimCol(null), 400);
-        }
+  const commitDrop = useCallback(
+    (fromCol, fromIdx, releasePageX) => {
+      const candidates = getDropColumnCandidates(releasePageX);
+      for (const toCol of candidates) {
+        if (toCol === fromCol) continue;
+        if (commitMove(fromCol, fromIdx, toCol)) return true;
       }
-    }
-    if (changed) {
-      setGame({ ...g });
-      if (g.completed >= TOTAL_SETS) setWinner(true);
-    }
-  };
+      return false;
+    },
+    [commitMove, getDropColumnCandidates],
+  );
+
+  const tapCard = useCallback(
+    (col, cardIdx) => {
+      const current = gameRef.current;
+      if (!current || winnerRef.current) return;
+      const pile = current.tableau[col];
+      if (!pile || cardIdx < 0 || cardIdx >= pile.length) return;
+
+      if (selected) {
+        if (selected.col === col && selected.fromIdx === cardIdx) {
+          setSelected(null);
+          return;
+        }
+        if (commitMove(selected.col, selected.fromIdx, col)) return;
+      }
+
+      const moving = pile.slice(cardIdx);
+      if (isSameSuitSequence(moving)) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        setSelected({ col, fromIdx: cardIdx });
+      } else {
+        setSelected(null);
+      }
+    },
+    [commitMove, selected],
+  );
+
+  const tapColumn = useCallback(
+    (col) => {
+      if (!selected) return;
+      if (!commitMove(selected.col, selected.fromIdx, col)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
+    },
+    [commitMove, selected],
+  );
+
+  const beginDrag = useCallback(
+    (col, cardIdx, pageX, pageY) => {
+      const current = gameRef.current;
+      if (!current || winnerRef.current) return false;
+      const pile = current.tableau[col];
+      if (!pile || cardIdx < 0 || cardIdx >= pile.length) return false;
+
+      const cards = pile.slice(cardIdx);
+      if (!isSameSuitSequence(cards)) return false;
+
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const startX = pageX - metricsRef.current.cardW / 2;
+      const startY = pageY - Math.min(24, metricsRef.current.cardH * 0.36);
+      dragStartRef.current = { x: startX, y: startY };
+      dragPan.setValue({ x: startX, y: startY });
+      setDragging({
+        col,
+        fromIdx: cardIdx,
+        cards: cards.map((c) => ({ ...c })),
+      });
+      return true;
+    },
+    [dragPan],
+  );
+
+  const moveDrag = useCallback(
+    (dx, dy) => {
+      dragPan.setValue({
+        x: dragStartRef.current.x + dx,
+        y: dragStartRef.current.y + dy,
+      });
+    },
+    [dragPan],
+  );
+
+  const endDrag = useCallback(
+    (fromCol, fromIdx, releasePageX) => {
+      dragPan.setValue({ x: -9999, y: -9999 });
+      setDragging(null);
+      const moved = commitDrop(fromCol, fromIdx, releasePageX);
+      if (!moved)
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    },
+    [commitDrop, dragPan],
+  );
 
   const dealNewRow = useCallback(() => {
-    if (winner || !game || game.stock.length === 0) return;
+    const current = gameRef.current;
+    if (winnerRef.current || !current || current.stock.length === 0) return;
+
+    const hasEmpty = current.tableau.some((p) => p.length === 0);
+    if (hasEmpty) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    historyRef.current.push({
+      ...cloneGame(current),
+      winner: winnerRef.current,
+      animCol: null,
+    });
 
-    const hasEmpty = game.tableau.some((p) => p.length === 0);
-    if (hasEmpty) {
-      alert("所有列必须至少有一张牌才能发牌");
-      return;
-    }
-
-    const snapshot = JSON.parse(
-      JSON.stringify({
-        tableau: game.tableau,
-        stock: game.stock,
-        completed: game.completed,
-        score: game.score,
-        moves: game.moves,
-      }),
-    );
-    historyRef.current.push(snapshot);
-
-    const newGame = {
-      ...game,
-      stock: [...game.stock],
-      tableau: game.tableau.map((p) => p.map((c) => ({ ...c }))),
-    };
+    const next = cloneGame(current);
     for (let col = 0; col < COLS; col++) {
-      if (newGame.stock.length === 0) break;
-      const card = newGame.stock.pop();
+      const card = next.stock.pop();
+      if (!card) break;
       card.faceUp = true;
-      newGame.tableau[col].push(card);
+      next.tableau[col].push(card);
     }
-    newGame.moves++;
-    setGame(newGame);
+    next.moves += 1;
+
+    const completeResult = removeCompletedSequences(next);
+    setGame(next);
+    setWinner(next.completed >= TOTAL_SETS);
     setSelected(null);
-  }, [game, winner]);
+    playCardSound();
+
+    if (completeResult.firstCompletedCol !== null) {
+      setAnimCol(completeResult.firstCompletedCol);
+      setTimeout(() => setAnimCol(null), 400);
+    }
+  }, [playCardSound]);
 
   const undo = useCallback(() => {
     if (historyRef.current.length === 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const prev = historyRef.current.pop();
-    setGame(prev);
+    setGame({
+      stock: prev.stock,
+      tableau: prev.tableau,
+      completed: prev.completed,
+      score: prev.score,
+      moves: prev.moves,
+    });
+    setWinner(!!prev.winner);
+    setAnimCol(prev.animCol ?? null);
+    setDragging(null);
     setSelected(null);
+    dragPan.setValue({ x: -9999, y: -9999 });
+  }, [dragPan]);
+
+  const restart = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    startGame(difficulty || 1, false);
+  }, [difficulty, startGame]);
+
+  const exitGame = useCallback(() => {
+    restorePortrait();
+    router.back();
   }, []);
 
-  const restart = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (difficulty) {
-      setGame(initGame(difficulty));
-      setSelected(null);
-      setWinner(null);
-      historyRef.current = [];
-    }
-  };
-
-  // // 难度选择
-  // if (!difficulty) {
-  //   return (
-  //     <SafeAreaView style={st.container} edges={["bottom"]}>
-  //       <GameHeader title="蜘蛛纸牌" onBack={() => router.back()} />
-  //       <View style={st.modeWrap}>
-  //         <Text style={st.modeTitle}>选择难度</Text>
-  //         {DIFFICULTIES.map((d) => (
-  //           <TouchableOpacity key={d.suits} style={st.modeBtn} onPress={() => startGame(d.suits)} activeOpacity={0.7}>
-  //             <Text style={st.modeLabel}>{d.label}</Text>
-  //             <Text style={st.modeDesc}>{d.desc}</Text>
-  //           </TouchableOpacity>
-  //         ))}
-  //       </View>
-  //     </SafeAreaView>
-  //   );
-  // }
-
-  if (!game) return null;
-
   const stockDeals = Math.floor(game.stock.length / COLS);
+  const hasEmptyColumn = game.tableau.some((p) => p.length === 0);
+  const cannotDeal = game.stock.length === 0 || hasEmptyColumn;
+  const difficultyLabel =
+    DIFFICULTIES.find((d) => d.suits === difficulty)?.label ?? "1花色";
 
   return (
-    <SafeAreaView style={st.container} edges={["bottom"]}>
-      {/* 顶栏 */}
-      <GameHeader
-        title={`蜘蛛 ${DIFFICULTIES.find((d) => d.suits === difficulty)?.label}`}
-        onBack={() => {
-          setDifficulty(null);
-          setGame(null);
-        }}
-        rightContent={
-          <View style={st.topActions}>
-            <TouchableOpacity style={st.smallBtn} onPress={restart}>
-              <Text style={st.smallBtnText}>↻</Text>
+    <SafeAreaView style={st.container} edges={[]}>
+      <View style={st.fullScreen} onLayout={refreshBoardMeasure}>
+        <View
+          ref={boardRef}
+          style={[
+            st.boardInner,
+            {
+              width: metrics.boardW,
+              minHeight: metrics.boardH,
+              marginTop: SAFE_TOP_PAD,
+            },
+          ]}
+          onLayout={refreshBoardMeasure}
+        >
+          {game.tableau.map((pile, pi) => {
+            const pileHeight = getPileHeight(pile, metrics);
+            return (
+              <View
+                key={`col-${pi}`}
+                style={[
+                  st.col,
+                  {
+                    width: metrics.colW,
+                    height: Math.max(pileHeight, metrics.cardH),
+                    marginRight: pi === COLS - 1 ? 0 : CARD_GAP,
+                  },
+                ]}
+              >
+                {pile.length === 0 ? (
+                  <TouchableOpacity
+                    style={[
+                      st.emptyCol,
+                      { width: metrics.cardW, height: metrics.cardH },
+                    ]}
+                    onPress={() => tapColumn(pi)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={st.emptyText}>+</Text>
+                  </TouchableOpacity>
+                ) : (
+                  pile.map((card, ci) => {
+                    const top = getCardTop(pile, ci, metrics);
+                    const nextTop =
+                      ci < pile.length - 1
+                        ? getCardTop(pile, ci + 1, metrics)
+                        : top + metrics.cardH;
+                    const visibleHeight = Math.max(1, nextTop - top);
+                    const isHiddenByDrag =
+                      dragging && dragging.col === pi && ci >= dragging.fromIdx;
+                    const isDraggable = isSameSuitSequence(pile.slice(ci));
+
+                    return (
+                      <DraggableCard
+                        key={card.id}
+                        card={card}
+                        col={pi}
+                        cardIdx={ci}
+                        top={top}
+                        visibleHeight={visibleHeight}
+                        zIndex={ci}
+                        hidden={!!isHiddenByDrag}
+                        glowing={animCol === pi}
+                        selected={
+                          !!(
+                            selected &&
+                            selected.col === pi &&
+                            ci >= selected.fromIdx
+                          )
+                        }
+                        draggable={isDraggable}
+                        metrics={metrics}
+                        beginDrag={beginDrag}
+                        moveDrag={moveDrag}
+                        endDrag={endDrag}
+                        tapCard={tapCard}
+                      />
+                    );
+                  })
+                )}
+              </View>
+            );
+          })}
+        </View>
+
+        <View pointerEvents="box-none" style={st.bottomPanelWrap}>
+          <View style={st.infoPanel}>
+            {!panelCollapsed && (
+              <>
+                {hasEmptyColumn && game.stock.length > 0 && (
+                  <Text style={st.tipText}>空列不可发牌</Text>
+                )}
+                <TouchableOpacity
+                  style={[
+                    st.panelBtn,
+                    historyRef.current.length === 0 && st.disabled,
+                  ]}
+                  onPress={undo}
+                  disabled={historyRef.current.length === 0}
+                >
+                  <Text style={st.panelBtnText}>撤销</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[st.panelBtn, cannotDeal && st.disabled]}
+                  onPress={dealNewRow}
+                  disabled={cannotDeal}
+                >
+                  <Text style={st.panelBtnText}>
+                    发牌{stockDeals > 0 ? ` ${stockDeals}` : ""}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={st.panelBtn} onPress={restart}>
+                  <Text style={st.panelBtnText}>重开</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[st.panelBtn, st.exitBtn]}
+                  onPress={exitGame}
+                >
+                  <Text style={st.panelBtnText}>退出游戏</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity
+              style={[st.panelBtn, st.collapseBtn]}
+              onPress={() => setPanelCollapsed((v) => !v)}
+            >
+              <Text style={st.panelBtnText}>
+                {panelCollapsed ? "展开" : "收起"}
+              </Text>
             </TouchableOpacity>
           </View>
-        }
-      />
-
-      {/* 状态栏 */}
-      <View style={st.statusRow}>
-        <Text style={st.statusText}>
-          ✅ {game.completed}/{TOTAL_SETS}
-        </Text>
-        <Text style={st.statusText}>💰 {game.score}</Text>
-        <TouchableOpacity
-          style={[st.undoBtn, historyRef.current.length === 0 && st.disabled]}
-          onPress={undo}
-          disabled={historyRef.current.length === 0}
-        >
-          <Text style={st.undoText}>↩ 撤销</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[
-            st.dealBtn,
-            (game.stock.length === 0 ||
-              game.tableau.some((p) => p.length === 0)) &&
-              st.disabled,
-          ]}
-          onPress={dealNewRow}
-          disabled={game.stock.length === 0}
-        >
-          <Text style={st.dealBtnText}>
-            发牌 {stockDeals > 0 ? `(${stockDeals})` : ""}
-          </Text>
-        </TouchableOpacity>
+        </View>
       </View>
 
-      {/* 牌列：水平滚动 */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ maxHeight: height * 0.75 }}
-        contentContainerStyle={st.boardScroll}
-      >
-        {game.tableau.map((pile, pi) => {
-          let pileHeight = CARD_H;
-          for (let i = 1; i < pile.length; i++) {
-            pileHeight += pile[i].faceUp ? FACE_OVERLAP : BACK_OVERLAP;
-          }
-          return (
+      {dragging && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            st.dragLayer,
+            {
+              width: metrics.cardW,
+              transform: dragPan.getTranslateTransform(),
+            },
+          ]}
+        >
+          {dragging.cards.map((card, index) => (
             <View
-              key={`col-${pi}`}
-              style={[
-                st.col,
-                { width: CARD_W + 4, height: Math.max(pileHeight, CARD_H) + 8 },
-              ]}
+              key={`drag-${card.id}`}
+              style={[st.dragCardWrap, { top: index * metrics.faceOverlap }]}
             >
-              {pile.length === 0 ? (
-                <TouchableOpacity
-                  style={[st.emptyCol, { width: CARD_W, height: CARD_H }]}
-                  onPress={() => selected && selectPile(pi, 0)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={st.emptyText}>+</Text>
-                </TouchableOpacity>
-              ) : (
-                pile.map((card, ci) => {
-                  const faceUp = card.faceUp;
-                  const isSelected =
-                    selected && selected.col === pi && ci >= selected.fromIdx;
-                  let top = 0;
-                  for (let i = 0; i < ci; i++) {
-                    top += pile[i].faceUp ? FACE_OVERLAP : BACK_OVERLAP;
-                  }
-                  return (
-                    <TouchableOpacity
-                      key={card.id}
-                      onPress={() => selectPile(pi, ci)}
-                      activeOpacity={0.8}
-                      style={[{ position: "absolute", top, left: 0 }]}
-                    >
-                      <View
-                        style={[
-                          st.card,
-                          { width: CARD_W, height: CARD_H },
-                          faceUp ? st.cardFace : st.cardBack,
-                          isSelected && st.cardSelected,
-                          animCol === pi && st.cardGlow,
-                        ]}
-                      >
-                        {faceUp ? (
-                          <>
-                            <View style={[st.cardCorner, { left: 4, top: 3 }]}>
-                              <Text
-                                style={[
-                                  st.cornerRank,
-                                  { color: COLORS[card.suit] },
-                                ]}
-                              >
-                                {RANKS[card.rank]}
-                              </Text>
-                              <Text
-                                style={[
-                                  st.cornerSuit,
-                                  { color: COLORS[card.suit] },
-                                ]}
-                              >
-                                {card.suit}
-                              </Text>
-                            </View>
-                            <Text
-                              style={[
-                                st.cardSuit,
-                                { color: COLORS[card.suit] },
-                              ]}
-                            >
-                              {card.suit}
-                            </Text>
-                            <View
-                              style={[st.cardCorner, { right: 4, bottom: 3 }]}
-                            >
-                              <Text
-                                style={[
-                                  st.cornerRank,
-                                  { color: COLORS[card.suit] },
-                                ]}
-                              >
-                                {RANKS[card.rank]}
-                              </Text>
-                              <Text
-                                style={[
-                                  st.cornerSuit,
-                                  { color: COLORS[card.suit] },
-                                ]}
-                              >
-                                {card.suit}
-                              </Text>
-                            </View>
-                          </>
-                        ) : (
-                          <Text style={st.backPattern}>♠</Text>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })
-              )}
+              <CardView
+                card={card}
+                selected
+                glowing={false}
+                metrics={metrics}
+              />
             </View>
-          );
-        })}
-      </ScrollView>
+          ))}
+        </Animated.View>
+      )}
 
       <GameResultOverlay
         visible={winner}
-        onClose={() => setWinner(null)}
+        onClose={() => setWinner(false)}
         result="win"
         title="恭喜通关！"
         reward={{ coins: 10, exp: 10 }}
         stats={[
           { label: "完成组数", value: TOTAL_SETS },
           { label: "得分", value: game.score },
+          { label: "步数", value: game.moves },
         ]}
         primaryLabel="再来一局"
         onPrimaryPress={restart}
         secondaryLabel="返回列表"
-        onSecondaryPress={() => router.back()}
+        onSecondaryPress={exitGame}
       />
-
     </SafeAreaView>
+  );
+}
+
+function DraggableCard({
+  card,
+  col,
+  cardIdx,
+  top,
+  visibleHeight,
+  zIndex,
+  hidden,
+  glowing,
+  selected,
+  draggable,
+  metrics,
+  beginDrag,
+  moveDrag,
+  endDrag,
+  tapCard,
+}) {
+  const longPressTimerRef = useRef(null);
+  const dragActiveRef = useRef(false);
+  const grantPageRef = useRef({ x: 0, y: 0 });
+  const lastMovePageXRef = useRef(0);
+
+  const clearLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => false,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (evt) => {
+          dragActiveRef.current = false;
+          grantPageRef.current = {
+            x: evt.nativeEvent.pageX,
+            y: evt.nativeEvent.pageY,
+          };
+          lastMovePageXRef.current = evt.nativeEvent.pageX;
+          clearLongPressTimer();
+          if (!draggable) return;
+          longPressTimerRef.current = setTimeout(() => {
+            dragActiveRef.current = beginDrag(
+              col,
+              cardIdx,
+              grantPageRef.current.x,
+              grantPageRef.current.y,
+            );
+            longPressTimerRef.current = null;
+          }, 500);
+        },
+        onPanResponderMove: (evt, gesture) => {
+          lastMovePageXRef.current = evt.nativeEvent.pageX;
+          if (dragActiveRef.current) moveDrag(gesture.dx, gesture.dy);
+        },
+        onPanResponderRelease: (evt) => {
+          clearLongPressTimer();
+          if (dragActiveRef.current) {
+            endDrag(
+              col,
+              cardIdx,
+              evt.nativeEvent.pageX ?? lastMovePageXRef.current,
+            );
+          } else {
+            tapCard(col, cardIdx);
+          }
+          dragActiveRef.current = false;
+        },
+        onPanResponderTerminate: (evt) => {
+          clearLongPressTimer();
+          if (dragActiveRef.current) {
+            endDrag(
+              col,
+              cardIdx,
+              evt?.nativeEvent?.pageX ?? lastMovePageXRef.current,
+            );
+          }
+          dragActiveRef.current = false;
+        },
+        onShouldBlockNativeResponder: () => true,
+      }),
+    [
+      beginDrag,
+      cardIdx,
+      clearLongPressTimer,
+      col,
+      draggable,
+      endDrag,
+      moveDrag,
+      tapCard,
+    ],
+  );
+
+  return (
+    <View
+      {...panResponder.panHandlers}
+      style={[
+        st.cardWrap,
+        {
+          top,
+          opacity: hidden ? 0 : 1,
+          zIndex,
+          width: metrics.cardW,
+          height: metrics.cardH,
+          overflow: "visible",
+        },
+      ]}
+    >
+      <CardView
+        card={card}
+        selected={selected}
+        glowing={glowing}
+        metrics={metrics}
+      />
+    </View>
+  );
+}
+
+function CardView({ card, selected, glowing, metrics }) {
+  const faceUp = card.faceUp;
+  const cornerRankSize = Math.max(10, Math.floor(metrics.cardW * 0.25));
+  const suitSize = Math.max(17, Math.floor(metrics.cardW * 0.4));
+
+  return (
+    <View
+      style={[
+        st.card,
+        { width: metrics.cardW, height: metrics.cardH },
+        faceUp ? st.cardFace : st.cardBack,
+        selected && st.cardSelected,
+        glowing && st.cardGlow,
+      ]}
+    >
+      {faceUp ? (
+        <>
+          <View style={[st.cardCorner, { left: 4, top: 3 }]}>
+            <Text
+              style={[
+                st.cornerRank,
+                { color: COLORS[card.suit], fontSize: cornerRankSize },
+              ]}
+            >
+              {RANKS[card.rank]}
+            </Text>
+            <Text style={[st.cornerSuit, { color: COLORS[card.suit] }]}>
+              {card.suit}
+            </Text>
+          </View>
+          <Text
+            style={[
+              st.cardSuit,
+              { color: COLORS[card.suit], fontSize: suitSize },
+            ]}
+          >
+            {card.suit}
+          </Text>
+          <View style={[st.cardCorner, { right: 4, bottom: 3 }]}>
+            <Text
+              style={[
+                st.cornerRank,
+                { color: COLORS[card.suit], fontSize: cornerRankSize },
+              ]}
+            >
+              {RANKS[card.rank]}
+            </Text>
+            <Text style={[st.cornerSuit, { color: COLORS[card.suit] }]}>
+              {card.suit}
+            </Text>
+          </View>
+        </>
+      ) : (
+        <Text style={st.backPattern}>♠</Text>
+      )}
+    </View>
   );
 }
 
 const st = StyleSheet.create({
   container: sharedStyles.container,
-  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  smallBtn: sharedStyles.refreshBtn,
-  smallBtnText: sharedStyles.refreshBtnText,
-
-  modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 50 },
-  modeTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#fff",
-    textAlign: "center",
-    marginBottom: 30,
-  },
-  modeBtn: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  fullScreen: {
+    flex: 1,
+    justifyContent: "flex-start",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderRadius: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: "rgba(139, 154, 190, 0.3)",
+    overflow: "hidden",
   },
-  modeLabel: { fontSize: 20, fontWeight: "700", color: "#fff" },
-  modeDesc: { fontSize: 15, color: "#d7def6", fontWeight: "500" },
-
-  statusRow: {
+  boardInner: {
     flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  statusText: { color: "#fff", fontSize: 13, fontWeight: "600" },
-  undoBtn: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-  },
-  undoText: { color: "#fff", fontSize: 12, fontWeight: "600" },
-  dealBtn: {
-    backgroundColor: "rgba(255,255,255,0.3)",
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 14,
-  },
-  dealBtnText: { color: "#fff", fontSize: 12, fontWeight: "700" },
-  disabled: { opacity: 0.3 },
-
-  boardScroll: {
-    paddingHorizontal: 4,
-    paddingBottom: 10,
-    paddingTop: 4,
     alignItems: "flex-start",
+    justifyContent: "center",
+    paddingHorizontal: BOARD_PADDING_X,
   },
-  col: { alignItems: "center", marginRight: cardGap },
+  col: { alignItems: "center" },
+  cardWrap: { position: "absolute", left: 0 },
 
   card: {
     borderRadius: 6,
@@ -627,15 +976,13 @@ const st = StyleSheet.create({
   },
   cardFace: { backgroundColor: "#fafafa" },
   cardSelected: {
-    borderColor: "#ffa726",
-    borderWidth: 2.5,
-    transform: [{ translateY: -2 }],
+    borderColor: "#ff8800",
+    borderWidth: 1.5,
     shadowColor: "#ffa726",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
     shadowRadius: 6,
     elevation: 8,
-    zIndex: 10,
   },
   cardGlow: {
     borderColor: "#4caf50",
@@ -643,7 +990,7 @@ const st = StyleSheet.create({
     backgroundColor: "#e8f5e9",
   },
   cardCorner: { position: "absolute", alignItems: "center" },
-  cornerRank: { fontSize: 13, fontWeight: "700", lineHeight: 14 },
+  cornerRank: { fontWeight: "700", lineHeight: 14 },
   cornerSuit: { fontSize: 9 },
   cardSuit: { fontSize: 22 },
 
@@ -660,37 +1007,51 @@ const st = StyleSheet.create({
     fontSize: 22,
     fontWeight: "300",
   },
-
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    justifyContent: "center",
+  bottomPanelWrap: {
+    position: "absolute",
+    right: 10,
+    bottom: 8,
+    zIndex: 50,
+    elevation: 50,
+    alignItems: "flex-end",
+  },
+  infoPanel: {
+    maxWidth: 520,
+    backgroundColor: "rgba(12,18,34,0.78)",
+    borderColor: "rgba(255,255,255,0.14)",
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    flexDirection: "row",
     alignItems: "center",
-    zIndex: 100,
+    justifyContent: "flex-end",
+    gap: 6,
+    flexWrap: "wrap",
   },
-  overlayCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 36,
-    alignItems: "center",
-    minWidth: 260,
+  titleText: { color: "#fff", fontSize: 12, fontWeight: "900" },
+  tipText: { color: "#ffd180", fontSize: 11, fontWeight: "700" },
+  panelBtn: {
+    backgroundColor: "rgba(255,255,255,0.22)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
   },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
+  exitBtn: { backgroundColor: "rgba(255,69,120,0.38)" },
+  collapseBtn: { backgroundColor: "rgba(66,165,245,0.38)" },
+  panelBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  disabled: { opacity: 0.35 },
+  dragLayer: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    zIndex: 999,
+    elevation: 999,
   },
-  overlaySub: { fontSize: 15, color: "#888", marginBottom: 20 },
-  overlayBtn: {
-    backgroundColor: "#42a5f5",
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginBottom: 10,
+  dragCardWrap: {
+    position: "absolute",
+    left: 0,
   },
-  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: "#888", fontSize: 14 },
 });

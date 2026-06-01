@@ -20,7 +20,6 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
-import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 
@@ -342,9 +341,6 @@ export default function TicTacToeGame() {
           setWinLine(wl);
         } else if (isBoardFull(curBoard)) {
           setWinner("draw");
-        } else if (data.win) {
-          // Opponent claims game over — receiver loses
-          setWinner(myColor === "white" ? "O" : "X");
         } else {
           setTurn(turnRef.current === "X" ? "O" : "X");
         }
@@ -430,28 +426,30 @@ export default function TicTacToeGame() {
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
-      <GameHeader title="井字棋" onBack={handleBack} />
-      <View style={st.actionRow}>
-        <TouchableOpacity
-          style={[
-            st.restartBtn,
-            gameMode === MODE.ONLINE &&
-              oppRestart && { backgroundColor: "#4CAF50" },
-          ]}
-          onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
-        >
-          <Text style={st.restartText}>
-            {gameMode === MODE.ONLINE
-              ? oppRestart
-                ? "✓"
-                : restartSent
-                  ? "⏳"
-                  : "↻"
-              : "↻"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
+      <GameHeader
+        title="井字棋"
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={[
+              st.restartBtn,
+              gameMode === MODE.ONLINE &&
+                oppRestart && { backgroundColor: "#4CAF50" },
+            ]}
+            onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+          >
+            <Text style={st.restartText}>
+              {gameMode === MODE.ONLINE
+                ? oppRestart
+                  ? "✓"
+                  : restartSent
+                    ? "⏳"
+                    : "↻"
+                : "↻"}
+            </Text>
+          </TouchableOpacity>
+        }
+      />
       <View style={st.status}>
         {winner ? (
           <Text style={st.winText}>
@@ -514,7 +512,6 @@ export default function TicTacToeGame() {
 
       <GameResultOverlay
         visible={!!winner}
-        onClose={() => setWinner(null)}
         result={
           winner === "draw"
             ? "draw"
