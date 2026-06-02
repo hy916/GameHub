@@ -113,8 +113,8 @@ export function generatePuzzle(size) {
       const [pr, pc] = path[i - 1];
       for (let d = 0; d < 4; d++) {
         if (pr + DR[d] === r && pc + DC[d] === c) {
-          dirs[d] = 1;
-          inDir = d;
+          inDir = OPPOSITE[d];
+          dirs[inDir] = 1;
         }
       }
     }
@@ -138,7 +138,7 @@ export function generatePuzzle(size) {
     }
     // 终点：单一入口方向
     else if (r === endPos[0] && c === endPos[1]) {
-      const connDir = inDir >= 0 ? OPPOSITE[inDir] : 3;
+      const connDir = inDir >= 0 ? inDir : 3;
       const rotation = (connDir + 1) % 4;
       grid[r][c] = { base: 'END', rotation };
     }

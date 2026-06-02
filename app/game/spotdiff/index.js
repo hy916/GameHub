@@ -18,8 +18,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width } = Dimensions.get("window");
@@ -27,6 +27,12 @@ const IMG_WIDTH = width - 30;
 const IMG_HEIGHT = IMG_WIDTH * 0.6;
 const BASE_W = 800;
 const BASE_H = 500;
+const MARK_SIZE = 40;
+
+const getMarkPosition = ({ x, y }) => ({
+  left: (Number(x) / BASE_W) * IMG_WIDTH - MARK_SIZE / 2,
+  top: (Number(y) / BASE_H) * IMG_HEIGHT - MARK_SIZE / 2,
+});
 
 const LEVELS = [
   {
@@ -430,7 +436,9 @@ const getStarRank = (useTime, clickStep, totalDiff) => {
 
 export default function FindDiffGame() {
   const { level: launchLevel } = useLocalSearchParams();
-  const initialLevel = launchLevel ? Math.min(Math.max(parseInt(launchLevel, 10) || 0, 0), LEVELS.length - 1) : 0;
+  const initialLevel = launchLevel
+    ? Math.min(Math.max(parseInt(launchLevel, 10) || 0, 0), LEVELS.length - 1)
+    : 0;
   const [curLevelIdx, setCurLevelIdx] = useState(initialLevel);
   const [foundList, setFoundList] = useState([]);
   const [lifeNum, setLifeNum] = useState(3);
@@ -544,11 +552,6 @@ export default function FindDiffGame() {
     const clickPerX = locationX / IMG_WIDTH;
     const clickPerY = locationY / IMG_HEIGHT;
 
-    console.log(
-      "点位坐标",
-      Math.round(clickPerX * BASE_W),
-      Math.round(clickPerY * BASE_H),
-    );
     setClickCount((c) => c + 1);
 
     const targetDiff = curLevel.diffPoints.find((item) => {
@@ -596,9 +599,7 @@ export default function FindDiffGame() {
     if (remainPoints.length === 0) return;
 
     const tipPoint = remainPoints[0];
-    const tipX = (tipPoint.x / BASE_W) * IMG_WIDTH;
-    const tipY = (tipPoint.y / BASE_H) * IMG_HEIGHT;
-    setHintPos({ x: tipX, y: tipY });
+    setHintPos(tipPoint);
     setUseHintCount((c) => c + 1);
 
     hintFadeAnim.current.setValue(0);
@@ -630,12 +631,11 @@ export default function FindDiffGame() {
   const renderFoundMark = () => {
     return foundList.map((key) => {
       const [x, y] = key.split("-");
-      const markX = (Number(x) / BASE_W) * IMG_WIDTH;
-      const markY = (Number(y) / BASE_H) * IMG_HEIGHT;
       return (
         <View
           key={key}
-          style={[styles.markCircle, { left: markX - 20, top: markY - 20 }]}
+          pointerEvents="none"
+          style={[styles.markCircle, getMarkPosition({ x, y })]}
         />
       );
     });
@@ -656,7 +656,7 @@ export default function FindDiffGame() {
 
   if (showSettingPage) {
     return (
-      <SafeAreaView style={styles.pageWrap}>
+      <SafeAreaView style={styles.pageWrap} edges={["bottom"]}>
         <GameHeader title="游戏设置" onBack={() => setShowSettingPage(false)} />
         <View style={styles.setRow}>
           <Text style={styles.setTxt}>音效开启</Text>
@@ -673,11 +673,8 @@ export default function FindDiffGame() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <GameHeader
-        title={curLevel.title}
-        onBack={() => router.back()}
-      />
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <GameHeader title={curLevel.title} onBack={() => router.back()} />
       <View style={styles.topInfoBar}>
         <Text style={styles.liveTxt}>❤️ {lifeNum}</Text>
         <Text style={styles.timeTxt}>⏱ {formatTime(gameTime)}</Text>
@@ -707,11 +704,11 @@ export default function FindDiffGame() {
         {renderFoundMark()}
         {hintPos && (
           <Animated.View
+            pointerEvents="none"
             style={[
               styles.hintCircle,
+              getMarkPosition(hintPos),
               {
-                left: hintPos.x - 30,
-                top: hintPos.y - 30,
                 opacity: hintFadeAnim.current.interpolate({
                   inputRange: [0, 1],
                   outputRange: [0.2, 1],
@@ -761,7 +758,11 @@ export default function FindDiffGame() {
             label: "下一关",
             onPress: () => resetCurrentLevel(curLevelIdx + 1),
           },
-          { label: "选择关卡", onPress: () => router.back(), variant: "secondary" },
+          {
+            label: "选择关卡",
+            onPress: () => router.back(),
+            variant: "secondary",
+          },
         ].filter(Boolean)}
       />
       <GameResultOverlay
@@ -780,13 +781,13 @@ export default function FindDiffGame() {
 }
 
 const styles = StyleSheet.create({
-  container: { ...sharedStyles.container, paddingHorizontal: 15 },
+  container: sharedStyles.container,
   topInfoBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
-    paddingHorizontal: 4,
+    paddingHorizontal: 19,
     paddingVertical: 6,
   },
   liveTxt: { fontSize: 15, color: "#ff647a" },
@@ -806,8 +807,8 @@ const styles = StyleSheet.create({
   },
   markCircle: {
     position: "absolute",
-    width: 40,
-    height: 40,
+    width: MARK_SIZE,
+    height: MARK_SIZE,
     borderWidth: 5,
     borderColor: "#e63946",
     borderRadius: 999,
@@ -815,8 +816,8 @@ const styles = StyleSheet.create({
   },
   hintCircle: {
     position: "absolute",
-    width: 40,
-    height: 40,
+    width: MARK_SIZE,
+    height: MARK_SIZE,
     borderWidth: 5,
     borderColor: "#ffbe0b",
     borderRadius: 999,
@@ -826,6 +827,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     marginTop: 10,
+    paddingHorizontal: 15,
   },
   tipBtn: {
     backgroundColor: "#ffbe0b",
@@ -922,7 +924,6 @@ const styles = StyleSheet.create({
   pageWrap: {
     flex: 1,
     backgroundColor: "#050611",
-    paddingHorizontal: 20,
   },
   pageTitle: {
     fontSize: 24,
@@ -958,6 +959,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    marginHorizontal: 20,
     paddingVertical: 15,
     borderBottomWidth: 1,
     borderBottomColor: "rgba(139, 154, 190, 0.3)",

@@ -87,4 +87,7 @@ export const LEVELS = [
   { id: 2, size: 5, label: '简单', desc: '5×5 初显身手' },
   { id: 3, size: 6, label: '中等', desc: '6×6 渐入佳境' },
   { id: 4, size: 7, label: '困难', desc: '7×7 高手过招' },
+  { id: 5, size: 8, label: '专家', desc: '8×8 纵横交错' },
+  { id: 6, size: 9, label: '大师', desc: '9×9 步步为营' },
+  { id: 7, size: 10, label: '极限', desc: '10×10 终极考验' },
 ];

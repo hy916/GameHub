@@ -61,7 +61,6 @@ const art = {
   linklink: require("../../assets/images/nexplay/optimized/linklink.jpg"),
   fruitcrush: require("../../assets/images/nexplay/optimized/fruitcrush.jpg"),
   blockclear: require("../../assets/images/nexplay/optimized/blockclear.jpg"),
-  brickclear: require("../../assets/balls/blockclear.png"),
   rps: require("../../assets/images/nexplay/optimized/rps.jpg"),
   guessnum: require("../../assets/images/nexplay/optimized/guessnum.jpg"),
   spotdiff: require("../../assets/images/nexplay/optimized/spotdiff.jpg"),
@@ -69,7 +68,6 @@ const art = {
   codeandcode: require("../../assets/images/nexplay/optimized/codeandcode.jpg"),
   doggodog: require("../../assets/images/nexplay/optimized/doggodog.jpg"),
   wheel: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  sokoban: require("../../assets/balls/sokoban.png"),
 };
 
 const uiIcons = {
@@ -320,17 +318,6 @@ const gameLibrary = [
     route: "/game/memory",
   },
   {
-    id: "sokoban",
-    title: "推箱子",
-    tag: "益智",
-    mode: "单机",
-    score: "4.5",
-    users: "3.4万人在玩",
-    cardImage: art.sokoban,
-    heroImage: art.sokoban,
-    route: "/game/sokoban",
-  },
-  {
     id: "popstar",
     title: "消灭星星",
     tag: "消除",
@@ -384,17 +371,6 @@ const gameLibrary = [
     cardImage: art.blockclear,
     heroImage: art.blockclear,
     route: "/game/blockclear",
-  },
-  {
-    id: "brickclear",
-    title: "砖了个砖",
-    tag: "消除",
-    mode: "单机",
-    score: "4.4",
-    users: "3.3万人在玩",
-    cardImage: art.brickclear,
-    heroImage: art.brickclear,
-    route: "/game/brickclear",
   },
   {
     id: "snake",
@@ -731,6 +707,13 @@ const playOptionConfig = {
       ["online", uiIcons.feature.online, "局域网对战", "同WiFi同桌对战"],
     ],
   },
+  popstar: {
+    title: "选择玩法",
+    options: [
+      ["level", uiIcons.feature.local, "闯关模式", "目标积分 · 道具助力"],
+      ["endless", uiIcons.feature.points, "无限模式", "点击即消 · 顶部补满"],
+    ],
+  },
   chengyu: {
     title: "选择玩法",
     options: [
@@ -826,6 +809,9 @@ const difficultyOptionConfig = {
       ["2", "简单", "5x5 初显身手"],
       ["3", "普通", "6x6 稳扎稳打"],
       ["4", "困难", "7x7 高手过招"],
+      ["5", "专家", "8x8 纵横交错"],
+      ["6", "大师", "9x9 步步为营"],
+      ["7", "极限", "10x10 终极考验"],
     ],
   },
 };
@@ -891,10 +877,8 @@ const gameDescriptions = {
   maze: "进入未知迷宫世界，在复杂地图中寻找出口与隐藏秘密。机关、陷阱与谜题层出不穷，每一步都充满未知挑战。",
   memory:
     "翻开卡牌寻找对应图案，通过最少步数完成所有配对。游戏不仅轻松有趣，还能有效锻炼玩家的记忆力与专注能力。",
-  sokoban:
-    "推动箱子进入指定目标点，在有限空间中规划路线、避免死角。每一步都需要提前思考，是经典耐玩的空间推理挑战。",
   popstar:
-    "点击相同颜色的星星进行消除，触发震撼连锁爆炸效果。随着关卡推进，挑战节奏不断升级，带来超爽解压体验。",
+    "点击相同颜色的星星进行消除，触发震撼连锁爆炸效果。既可挑战目标积分逐关进阶，也可进入无限模式畅快连消。",
   bubble:
     "发射彩色泡泡完成匹配消除，在限定步数内清空所有障碍。丰富道具与炫酷特效让每一次消除都充满成就感。",
   linklink:
@@ -903,8 +887,6 @@ const gameDescriptions = {
     "连接相同水果完成消除挑战，收获丰厚奖励与连击特效。轻松治愈的画风搭配爽快玩法，适合随时随地畅玩。",
   blockclear:
     "通过移动方块完成排列与消除，挑战更高连击与分数纪录。玩法简单易上手，却极具策略性与挑战性。",
-  brickclear:
-    "横向滑动砖块、寻找无遮挡的相同图案完成消除，配合洗牌、提示与复活道具逐层通关。轻松操作背后很考验观察和规划。",
   snake:
     "控制小蛇不断吞噬资源成长进化，灵活躲避敌人并争夺排行榜第一，体验经典贪吃蛇玩法的全新升级。",
   tetris:

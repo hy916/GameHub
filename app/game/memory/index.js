@@ -179,6 +179,7 @@ export default function Game() {
   const startGame = useCallback((key, shouldHaptic = true) => {
     if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const cfg = DIFFICULTIES[key];
+    if (!cfg) return;
     setConfig(cfg);
     setDifficulty(key);
     setCards(generateCards(cfg.cols, cfg.rows));
@@ -275,16 +276,11 @@ export default function Game() {
 
   const backToMenu = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setConfig(null);
-    setCards([]);
-    setWon(false);
-    setGameOver(false);
-    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     router.back();
   };
 
   // Difficulty selection screen
-  if (!difficulty) {
+  if (!difficulty || !config) {
     return (
       <SafeAreaView style={st.container} edges={["bottom"]}>
         <GameHeader

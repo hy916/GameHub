@@ -180,10 +180,6 @@ function processFile(filePath) {
         watchVars.push("gameWon");
         condition = "gameWon && !rewardGivenRef.current";
       }
-      if (!condition && hasStatus && gameName === "brickclear") {
-        watchVars.push("status");
-        condition = '(status === "won" || status === "failed") && !rewardGivenRef.current';
-      }
       if (!condition && gameName === "codeandcode") {
         watchVars.push("state.status");
         condition = '(state.status === "won" || state.status === "lost") && !rewardGivenRef.current';

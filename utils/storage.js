@@ -250,28 +250,6 @@ export async function setEasterEggUnlocked() {
   return saveProgressValue("easter_egg_unlocked", "true");
 }
 
-export async function getBrickclearFloor() {
-  return getProgressNumber("brickclear_floor", 1);
-}
-
-export async function saveBrickclearFloor(floor) {
-  return saveProgressValue("brickclear_floor", floor);
-}
-
-export async function getBrickclearDaily() {
-  const raw = await getProgressValue("brickclear_daily", null);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-export async function saveBrickclearDaily(data) {
-  return saveProgressValue("brickclear_daily", JSON.stringify(data));
-}
-
 export async function getPopstarMaxLevel() {
   return getProgressNumber("popstar_max_level", -1);
 }

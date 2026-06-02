@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -8,18 +8,24 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addGameReward, getPopstarMaxLevel, savePopstarMaxLevel } from '@/utils/storage';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
 
-const { width: SW, height: SH } = Dimensions.get('window');
+const { width: SW } = Dimensions.get('window');
 const GAP = 2;
 const PAD = 12;
+const MODE = { LEVEL: 'level', ENDLESS: 'endless' };
+const ENDLESS_COLS = 10;
+const ENDLESS_COLORS = 5;
+const ENDLESS_SIDE_MARGIN = 10;
+const ENDLESS_VERTICAL_CHROME = 44 + 42 + 44;
 
 const STAR_IMAGES = [
   require('../../../assets/balls/star_red.png'),
@@ -156,6 +162,28 @@ function applyGravity(board) {
   return result;
 }
 
+// 无限模式仅按列下落，并从顶部补满空位。
+function refillFromTop(board, numColors) {
+  const { rows, cols } = getDims(board);
+  const result = Array.from({ length: rows }, () => Array(cols).fill(null));
+  for (let c = 0; c < cols; c++) {
+    let wr = rows - 1;
+    for (let r = rows - 1; r >= 0; r--) {
+      if (board[r][c] !== null) {
+        result[wr][c] = board[r][c];
+        wr--;
+      }
+    }
+    while (wr >= 0) {
+      result[wr][c] = randomStar(numColors);
+      wr--;
+    }
+  }
+  return findAllGroups(result).length > 0
+    ? result
+    : boardWithMoves(rows, cols, numColors);
+}
+
 // ---- 覆盖层组件 ----
 function ResultOverlay({ type, score, bonus, remaining, level, isLast, onNext, onRetry, onBack, onClose }) {
   const won = type === 'won';
@@ -181,9 +209,23 @@ function ResultOverlay({ type, score, bonus, remaining, level, isLast, onNext, o
 
 // ---- 主组件 ----
 export default function PopStarGame() {
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const gameMode = requestedMode === MODE.ENDLESS ? MODE.ENDLESS : MODE.LEVEL;
+  const isEndless = gameMode === MODE.ENDLESS;
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const endlessBoardW = windowWidth - ENDLESS_SIDE_MARGIN * 2;
+  const endlessCell = Math.max(1, endlessBoardW / ENDLESS_COLS);
+  const endlessAvailableH =
+    windowHeight - insets.top - insets.bottom - ENDLESS_VERTICAL_CHROME;
+  const endlessRows = Math.max(1, Math.floor(endlessAvailableH / endlessCell));
+  const endlessBoardH = endlessRows * endlessCell;
   const initialLevel = LEVELS[0];
   const [board, setBoard] = useState(() =>
-    boardWithMoves(initialLevel.rows, initialLevel.cols, initialLevel.colors)
+    isEndless
+      ? boardWithMoves(endlessRows, ENDLESS_COLS, ENDLESS_COLORS)
+      : boardWithMoves(initialLevel.rows, initialLevel.cols, initialLevel.colors)
   );
   const [score, setScore] = useState(0);
   const [levelIdx, setLevelIdx] = useState(0);
@@ -245,6 +287,7 @@ export default function PopStarGame() {
 
   // 加载进度
   useEffect(() => {
+    if (isEndless) return;
     getPopstarMaxLevel().then((maxLv) => {
       const unlocked = Math.min(maxLv + 1, LEVELS.length - 1);
       if (unlocked > 0) {
@@ -253,7 +296,16 @@ export default function PopStarGame() {
       }
       initLevel(unlocked > 0 ? unlocked : 0);
     });
-  }, []);
+  }, [isEndless]);
+
+  useEffect(() => {
+    if (!isEndless) return;
+    setBoard((current) => {
+      const { rows, cols } = getDims(current);
+      if (rows === endlessRows && cols === ENDLESS_COLS) return current;
+      return boardWithMoves(endlessRows, ENDLESS_COLS, ENDLESS_COLORS);
+    });
+  }, [endlessRows, isEndless]);
 
   function initLevel(lv) {
     const l = LEVELS[lv];
@@ -272,8 +324,15 @@ export default function PopStarGame() {
 
   const restart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (isEndless) {
+      setBoard(boardWithMoves(endlessRows, ENDLESS_COLS, ENDLESS_COLORS));
+      setScore(0);
+      setSelected(null);
+      setStatus('playing');
+      return;
+    }
     initLevel(levelIdx);
-  }, [levelIdx]);
+  }, [endlessRows, isEndless, levelIdx]);
 
   const goLevel = useCallback((newLv) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -334,10 +393,27 @@ export default function PopStarGame() {
     }
   }, [selected, board, score, level, unlockNext, playClear]);
 
+  const eliminateEndless = useCallback((group) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    playClear();
+    const newBoard = board.map((row) => [...row]);
+    group.forEach(([r, c]) => {
+      newBoard[r][c] = null;
+    });
+    setBoard(refillFromTop(newBoard, ENDLESS_COLORS));
+    setScore((current) => current + elimScore(group.length));
+  }, [board, playClear]);
+
   // 点击格子
   const handleCell = useCallback((r, c) => {
     if (status !== 'playing') return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (isEndless) {
+      const group = findGroup(board, r, c);
+      if (group.length >= 2) eliminateEndless(group);
+      return;
+    }
 
     // 锤子模式
     if (tool === 'hammer') {
@@ -444,7 +520,7 @@ export default function PopStarGame() {
     setSelected(group);
     setTool(null);
     playSelect();
-  }, [status, tool, board, score, level, hammerN, numColors, selected, eliminate, unlockNext, playSelect, playClear]);
+  }, [status, isEndless, tool, board, score, level, hammerN, numColors, selected, eliminate, eliminateEndless, unlockNext, playSelect, playClear]);
 
   const useHammer = () => {
     if (hammerN <= 0 || status !== 'playing') return;
@@ -476,6 +552,57 @@ export default function PopStarGame() {
   }, [selected]);
 
   const progress = Math.min(score / level.target, 1);
+
+  if (isEndless) {
+    return (
+      <SafeAreaView style={st.container} edges={["bottom"]}>
+        <GameHeader
+          title="消灭星星 · 无限模式"
+          onBack={() => router.back()}
+          rightContent={
+            <TouchableOpacity style={st.rstBtn} onPress={restart}>
+              <Text style={st.rstBtnT}>↻</Text>
+            </TouchableOpacity>
+          }
+        />
+        <View style={st.endlessScoreBar}>
+          <Text style={st.endlessModeText}>点击即消 · 顶部补满</Text>
+          <Text style={st.endlessScoreText}>得分 {score}</Text>
+        </View>
+        <View style={st.endlessBoardWrap}>
+          <View style={[st.endlessBoard, { width: endlessBoardW, height: endlessBoardH }]}>
+            {board.map((row, r) =>
+              row.map((star, c) => (
+                <TouchableOpacity
+                  key={`${r}-${c}`}
+                  onPress={() => handleCell(r, c)}
+                  activeOpacity={0.55}
+                  style={[
+                    st.cell,
+                    {
+                      left: c * endlessCell,
+                      top: r * endlessCell,
+                      width: endlessCell,
+                      height: endlessCell,
+                    },
+                  ]}
+                >
+                  <Image
+                    source={STAR_IMAGES[star]}
+                    style={{ width: endlessCell, height: endlessCell }}
+                    resizeMode="contain"
+                  />
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        </View>
+        <View pointerEvents="none" style={st.endlessHint}>
+          <Text style={st.endlessHintText}>点击 2 个或以上相连星星直接消除</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
@@ -639,6 +766,43 @@ export default function PopStarGame() {
 // ---- 样式 ----
 const st = StyleSheet.create({
   container: sharedStyles.container,
+  endlessScoreBar: {
+    minHeight: 42,
+    paddingHorizontal: ENDLESS_SIDE_MARGIN + 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  endlessBoardWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  endlessBoard: {
+    position: 'relative',
+    backgroundColor: '#050611',
+    overflow: 'hidden',
+  },
+  endlessModeText: {
+    color: '#d7def6',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  endlessScoreText: {
+    color: '#FFD93D',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  endlessHint: {
+    alignItems: 'center',
+    paddingTop: 6,
+    paddingBottom: 10,
+  },
+  endlessHintText: {
+    color: '#d7def6',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   lvText: { fontSize: 12, color: '#d7def6', marginTop: 2, textAlign: 'center' },
   topAct: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rstBtn: sharedStyles.refreshBtn,

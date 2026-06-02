@@ -26,9 +26,15 @@ function GameBoard({
   onNextLevel,
   isWon,
 }) {
-  const cellSize = useMemo(() => {
+  const { boardPadding, cellGap, cellSize } = useMemo(() => {
     const { width } = Dimensions.get('window');
-    return Math.floor((width - PAD * 2 - GAP * (gridSize - 1)) / gridSize);
+    const compact = gridSize >= 9;
+    const boardPadding = compact ? 8 : PAD;
+    const cellGap = compact ? 2 : GAP;
+    const cellSize = Math.floor(
+      (width - boardPadding * 2 - cellGap * (gridSize - 1)) / gridSize
+    );
+    return { boardPadding, cellGap, cellSize };
   }, [gridSize]);
 
   const level = LEVELS[levelIndex];
@@ -52,7 +58,7 @@ function GameBoard({
       </View>
 
       {/* 游戏面板 */}
-      <View style={st.board}>
+      <View style={[st.board, { padding: boardPadding }]}>
         {Array.from({ length: gridSize }, (_, r) => (
           <View key={r} style={st.row}>
             {Array.from({ length: gridSize }, (_, c) => {
@@ -70,8 +76,8 @@ function GameBoard({
                     {
                       width: cellSize,
                       height: cellSize,
-                      marginLeft: c === 0 ? 0 : GAP,
-                      marginTop: r === 0 ? 0 : GAP,
+                      marginLeft: c === 0 ? 0 : cellGap,
+                      marginTop: r === 0 ? 0 : cellGap,
                     },
                     isStart && st.cellStart,
                     isEnd && st.cellEnd,
