@@ -1,44 +1,43 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLan } from '../../../contexts/LanContext';
-import { COLORS, sharedStyles } from '../../../constants/gameStyles';
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
-import GameHeader from '../../../components/game/GameHeader';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
+import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
-import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
+import { sharedStyles } from "../../../constants/gameStyles";
+import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 
-const { width } = Dimensions.get('window');
+const { width } = Dimensions.get("window");
 
 const CHOICES = [
-  { key: 'rock', label: '✊', name: '石头', beats: 'scissors' },
-  { key: 'scissors', label: '✌️', name: '剪刀', beats: 'paper' },
-  { key: 'paper', label: '🖐', name: '布', beats: 'rock' },
+  { key: "rock", label: "✊", name: "石头", beats: "scissors" },
+  { key: "scissors", label: "✌️", name: "剪刀", beats: "paper" },
+  { key: "paper", label: "🖐", name: "布", beats: "rock" },
 ];
 
-const MODE = { LOCAL: 'local', ONLINE: 'online' };
+const MODE = { LOCAL: "local", ONLINE: "online" };
 
 function getResult(player, opponent) {
-  if (player.key === opponent.key) return 'draw';
-  if (player.beats === opponent.key) return 'win';
-  return 'lose';
+  if (player.key === opponent.key) return "draw";
+  if (player.beats === opponent.key) return "win";
+  return "lose";
 }
 
 function OnlineWaiting({ onCancel }) {
@@ -53,12 +52,19 @@ function OnlineWaiting({ onCancel }) {
   );
 }
 
-function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack, onClose }) {
-  const result = title.includes('平局')
-    ? 'draw'
-    : title.includes('赢')
-      ? 'win'
-      : 'lose';
+function Overlay({
+  title,
+  subtitle,
+  onRestart,
+  onRestartLabel,
+  onBack,
+  onClose,
+}) {
+  const result = title.includes("平局")
+    ? "draw"
+    : title.includes("赢")
+      ? "win"
+      : "lose";
 
   return (
     <GameResultOverlay
@@ -66,7 +72,7 @@ function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack, onClose }
       title={title}
       subtitle={subtitle}
       onClose={onClose}
-      primaryLabel={onRestartLabel || '再来一局'}
+      primaryLabel={onRestartLabel || "再来一局"}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
       onSecondaryPress={onBack}
@@ -78,7 +84,7 @@ export default function RockPaperScissors() {
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
-    requestedMode === MODE.LOCAL || requestedMode === 'ai'
+    requestedMode === MODE.LOCAL || requestedMode === "ai"
       ? MODE.LOCAL
       : MODE.LOCAL;
   const [gameMode, setGameMode] = useState(initialMode);
@@ -142,29 +148,32 @@ export default function RockPaperScissors() {
   }, [resetRound]);
 
   const resultText = (r) => {
-    if (r === 'win') return '你赢了！';
-    if (r === 'lose') return '你输了';
-    return '平局';
+    if (r === "win") return "你赢了！";
+    if (r === "lose") return "你输了";
+    return "平局";
   };
 
   const resultColor = (r) => {
-    if (r === 'win') return '#43a047';
-    if (r === 'lose') return '#e53935';
-    return '#ff9800';
+    if (r === "win") return "#43a047";
+    if (r === "lose") return "#e53935";
+    return "#ff9800";
   };
 
   // Determine the result once both choices are known
   const resolveRound = useCallback((myChoice, oppChoice) => {
-    const opp = CHOICES.find(c => c.key === oppChoice);
+    const opp = CHOICES.find((c) => c.key === oppChoice);
     const r = getResult(myChoice, opp);
     setResult(r);
     setScore((s) => ({
-      win: s.win + (r === 'win' ? 1 : 0),
-      lose: s.lose + (r === 'lose' ? 1 : 0),
-      draw: s.draw + (r === 'draw' ? 1 : 0),
+      win: s.win + (r === "win" ? 1 : 0),
+      lose: s.lose + (r === "lose" ? 1 : 0),
+      draw: s.draw + (r === "draw" ? 1 : 0),
     }));
     setHistory((h) =>
-      [{ player: myChoice, ai: opp, result: r, id: Date.now() }, ...h].slice(0, 20)
+      [{ player: myChoice, ai: opp, result: r, id: Date.now() }, ...h].slice(
+        0,
+        20,
+      ),
     );
     setRevealing(false);
   }, []);
@@ -198,11 +207,13 @@ export default function RockPaperScissors() {
       } else if (gameModeRef.current === MODE.ONLINE) {
         // Online mode: send choice to opponent
         myChoiceRef.current = choice;
-        sendMsg({ type: 'move', choice: choice.key });
+        sendMsg({ type: "move", choice: choice.key });
 
         // If opponent already chose, resolve immediately
         if (opponentChoiceRef.current) {
-          const opp = CHOICES.find(c => c.key === opponentChoiceRef.current.key);
+          const opp = CHOICES.find(
+            (c) => c.key === opponentChoiceRef.current.key,
+          );
           setOpponentChoice(opp);
           opponentScale.value = withSequence(
             withTiming(1.3, { duration: 100 }),
@@ -217,20 +228,20 @@ export default function RockPaperScissors() {
 
   // Enter online mode
   const enterOnline = useCallback(() => {
-    if (onlineStatus === 'idle') {
+    if (onlineStatus === "idle") {
       setShowLanModal(true);
       return;
     }
-    if (onlineStatus === 'playing') {
-      alert('当前已有对局进行中');
+    if (onlineStatus === "playing") {
+      alert("当前已有对局进行中");
       return;
     }
     setGameMode(MODE.ONLINE);
     resetAll();
-    joinGame('rps', {
+    joinGame("rps", {
       onMove: (data) => {
         const oppChoice = data.choice;
-        const opp = CHOICES.find(c => c.key === oppChoice);
+        const opp = CHOICES.find((c) => c.key === oppChoice);
         if (!opp) return;
         setOpponentChoice(opp);
         opponentScale.value = withSequence(
@@ -249,7 +260,14 @@ export default function RockPaperScissors() {
         // Server-determined result, but we already resolve locally
       },
     });
-  }, [onlineStatus, joinGame, resetAll, resetRound, opponentScale, resolveRound]);
+  }, [
+    onlineStatus,
+    joinGame,
+    resetAll,
+    resetRound,
+    opponentScale,
+    resolveRound,
+  ]);
 
   useEffect(() => {
     if (launchHandledRef.current || requestedMode !== MODE.ONLINE) return;
@@ -263,9 +281,16 @@ export default function RockPaperScissors() {
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
-      Alert.alert('退出对战', '确定要退出当前对局吗？', [
-        { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
+      Alert.alert("退出对战", "确定要退出当前对局吗？", [
+        { text: "取消", style: "cancel" },
+        {
+          text: "确定退出",
+          style: "destructive",
+          onPress: () => {
+            leaveGame();
+            backWithoutExitConfirm();
+          },
+        },
       ]);
       return;
     }
@@ -283,13 +308,27 @@ export default function RockPaperScissors() {
     } else {
       resetAll();
     }
-  }, [gameMode, opponentRestart, restartSent, acceptRestart, offerRestart, resetRound, resetAll]);
+  }, [
+    gameMode,
+    opponentRestart,
+    restartSent,
+    acceptRestart,
+    offerRestart,
+    resetRound,
+    resetAll,
+  ]);
 
   // Opponent left
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
+      Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
+        {
+          text: "确定",
+          onPress: () => {
+            leaveGame();
+            backWithoutExitConfirm();
+          },
+        },
       ]);
     }
   }, [opponentLeft, leaveGame]);
@@ -304,7 +343,7 @@ export default function RockPaperScissors() {
   }, [gameMode, resetAll]);
 
   // Online waiting
-  if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
+  if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
       <SafeAreaView style={st.container} edges={["bottom"]}>
         <GameHeader title="剪刀石头布" onBack={cancelMatch} />
@@ -313,44 +352,49 @@ export default function RockPaperScissors() {
     );
   }
 
-  const opponentLabel = gameMode === MODE.ONLINE ? '对手' : 'AI';
+  const opponentLabel = gameMode === MODE.ONLINE ? "对手" : "AI";
   const isOnline = gameMode === MODE.ONLINE;
   const showOpponent = opponentChoice && !revealing;
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
-      <GameHeader title={`剪刀石头布${isOnline ? ' · 局域网' : ' · 人机'}`} onBack={handleBack} />
-      <View style={st.actionRow}>
-        <TouchableOpacity
-          style={[
-            st.restartBtn,
-            isOnline && opponentRestart && { backgroundColor: '#4CAF50' },
-          ]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); handleRestart(); }}
-        >
-          <Text style={st.restartText}>
-            {isOnline
-              ? opponentRestart
-                ? '✓'
-                : restartSent
-                  ? '⏳'
-                  : '↻'
-              : '↻'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
+      <GameHeader
+        title={`剪刀石头布${isOnline ? " · 局域网" : " · 人机"}`}
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={[
+              st.restartBtn,
+              isOnline && opponentRestart && { backgroundColor: "#4CAF50" },
+            ]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              handleRestart();
+            }}
+          >
+            <Text style={st.restartText}>
+              {isOnline
+                ? opponentRestart
+                  ? "✓"
+                  : restartSent
+                    ? "⏳"
+                    : "↻"
+                : "↻"}
+            </Text>
+          </TouchableOpacity>
+        }
+      />
       <View style={st.scoreRow}>
         <View style={st.scoreItem}>
-          <Text style={[st.scoreVal, { color: '#43a047' }]}>{score.win}</Text>
+          <Text style={[st.scoreVal, { color: "#43a047" }]}>{score.win}</Text>
           <Text style={st.scoreLabel}>胜</Text>
         </View>
         <View style={st.scoreItem}>
-          <Text style={[st.scoreVal, { color: '#ff9800' }]}>{score.draw}</Text>
+          <Text style={[st.scoreVal, { color: "#ff9800" }]}>{score.draw}</Text>
           <Text style={st.scoreLabel}>平</Text>
         </View>
         <View style={st.scoreItem}>
-          <Text style={[st.scoreVal, { color: '#e53935' }]}>{score.lose}</Text>
+          <Text style={[st.scoreVal, { color: "#e53935" }]}>{score.lose}</Text>
           <Text style={st.scoreLabel}>负</Text>
         </View>
       </View>
@@ -360,10 +404,12 @@ export default function RockPaperScissors() {
           <Text style={st.playerLabel}>你</Text>
           <Animated.View style={[st.choiceCircle, playerAnim]}>
             <Text style={st.choiceEmoji}>
-              {playerChoice ? playerChoice.label : '❓'}
+              {playerChoice ? playerChoice.label : "❓"}
             </Text>
           </Animated.View>
-          {playerChoice && <Text style={st.choiceName}>{playerChoice.name}</Text>}
+          {playerChoice && (
+            <Text style={st.choiceName}>{playerChoice.name}</Text>
+          )}
         </View>
 
         <View style={st.vsWrap}>
@@ -374,14 +420,12 @@ export default function RockPaperScissors() {
           <Text style={st.playerLabel}>{opponentLabel}</Text>
           <Animated.View style={[st.choiceCircle, opponentAnim]}>
             <Text style={st.choiceEmoji}>
-              {revealing
-                ? '🤔'
-                : showOpponent
-                ? opponentChoice.label
-                : '❓'}
+              {revealing ? "🤔" : showOpponent ? opponentChoice.label : "❓"}
             </Text>
           </Animated.View>
-          {showOpponent && <Text style={st.choiceName}>{opponentChoice.name}</Text>}
+          {showOpponent && (
+            <Text style={st.choiceName}>{opponentChoice.name}</Text>
+          )}
           {isOnline && !playerChoice && !result && (
             <Text style={st.onlineHint}>等待双方出拳</Text>
           )}
@@ -403,8 +447,15 @@ export default function RockPaperScissors() {
         {CHOICES.map((c) => (
           <TouchableOpacity
             key={c.key}
-            style={[st.choiceBtn, { minWidth: MIN_BTN, minHeight: MIN_BTN }, (revealing || result) && st.choiceDisabled]}
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); play(c); }}
+            style={[
+              st.choiceBtn,
+              { minWidth: MIN_BTN, minHeight: MIN_BTN },
+              (revealing || result) && st.choiceDisabled,
+            ]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              play(c);
+            }}
             disabled={!!(revealing || result)}
             activeOpacity={0.7}
           >
@@ -422,7 +473,9 @@ export default function RockPaperScissors() {
               <Text style={st.historyEmoji}>
                 {h.player.label} vs {h.ai.label}
               </Text>
-              <Text style={[st.historyResult, { color: resultColor(h.result) }]}>
+              <Text
+                style={[st.historyResult, { color: resultColor(h.result) }]}
+              >
                 {resultText(h.result)}
               </Text>
             </View>
@@ -434,18 +487,28 @@ export default function RockPaperScissors() {
         <Overlay
           title={resultText(result)}
           onClose={() => setResult(null)}
-          subtitle={isOnline
-            ? result === 'win' ? '你战胜了对手！' : result === 'lose' ? '你输给了对手' : '双方打平'
-            : result === 'win' ? '你战胜了 AI！' : result === 'lose' ? '你输给了 AI' : '与 AI 打平'}
+          subtitle={
+            isOnline
+              ? result === "win"
+                ? "你战胜了对手！"
+                : result === "lose"
+                  ? "你输给了对手"
+                  : "双方打平"
+              : result === "win"
+                ? "你战胜了 AI！"
+                : result === "lose"
+                  ? "你输给了 AI"
+                  : "与 AI 打平"
+          }
           onRestart={handleRestart}
           onRestartLabel={
             isOnline
               ? opponentRestart
-                ? '同意重新开始'
+                ? "同意重新开始"
                 : restartSent
-                  ? '已发送重新开始请求'
-                  : '重新开始'
-              : '再来一局'
+                  ? "已发送重新开始请求"
+                  : "重新开始"
+              : "再来一局"
           }
           onBack={handleBack}
         />
@@ -456,69 +519,114 @@ export default function RockPaperScissors() {
         onClose={() => setShowLanModal(false)}
         onConnected={() => enterOnline()}
       />
-
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
   container: sharedStyles.container,
-  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actionRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
+  },
+  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
   scoreRow: {
-    flexDirection: 'row', justifyContent: 'center', gap: 40, paddingVertical: 8,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 40,
+    paddingVertical: 8,
   },
-  scoreItem: { alignItems: 'center' },
-  scoreVal: { fontSize: 28, fontWeight: '800' },
-  scoreLabel: { fontSize: 13, color: '#d7def6', fontWeight: '600' },
+  scoreItem: { alignItems: "center" },
+  scoreVal: { fontSize: 28, fontWeight: "800" },
+  scoreLabel: { fontSize: 13, color: "#d7def6", fontWeight: "600" },
   arena: {
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-    paddingVertical: 20, gap: 20,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 20,
+    gap: 20,
   },
-  playerSection: { alignItems: 'center', gap: 8 },
-  playerLabel: { fontSize: 16, fontWeight: '700', color: '#d7def6' },
+  playerSection: { alignItems: "center", gap: 8 },
+  playerLabel: { fontSize: 16, fontWeight: "700", color: "#d7def6" },
   choiceCircle: {
-    width: 100, height: 100, borderRadius: 50,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)', justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3, shadowRadius: 6, elevation: 4,
-    borderWidth: 2, borderColor: 'rgba(139, 154, 190, 0.5)',
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+    borderWidth: 2,
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
   choiceEmoji: { fontSize: 48 },
-  choiceName: { fontSize: 14, fontWeight: '600', color: '#d7def6' },
-  onlineHint: { fontSize: 12, color: '#d7def6', fontWeight: '500' },
-  vsWrap: { justifyContent: 'center', alignItems: 'center' },
-  vsText: { fontSize: 24, fontWeight: '800', color: '#ff4f82' },
+  choiceName: { fontSize: 14, fontWeight: "600", color: "#d7def6" },
+  onlineHint: { fontSize: 12, color: "#d7def6", fontWeight: "500" },
+  vsWrap: { justifyContent: "center", alignItems: "center" },
+  vsText: { fontSize: 24, fontWeight: "800", color: "#ff4f82" },
   resultBox: {
-    marginHorizontal: 40, borderRadius: 12, borderWidth: 2,
-    paddingHorizontal: 20, paddingVertical: 8, alignItems: 'center',
-    backgroundColor: 'rgba(13, 15, 33, 0.92)', alignSelf: 'center', marginBottom: 8,
+    marginHorizontal: 40,
+    borderRadius: 12,
+    borderWidth: 2,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    alignItems: "center",
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
+    alignSelf: "center",
+    marginBottom: 8,
   },
-  resultText: { fontSize: 20, fontWeight: '800' },
+  resultText: { fontSize: 20, fontWeight: "800" },
   choices: {
-    flexDirection: 'row', justifyContent: 'center', gap: 16, paddingVertical: 16,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    paddingVertical: 16,
   },
   choiceBtn: {
-    width: 80, height: 100, borderRadius: 16,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)', justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3, shadowRadius: 4, elevation: 3,
-    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.5)', gap: 4,
+    width: 80,
+    height: 100,
+    borderRadius: 16,
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(139, 154, 190, 0.5)",
+    gap: 4,
   },
   choiceDisabled: { opacity: 0.5 },
   choiceBtnEmoji: { fontSize: 36 },
-  choiceBtnName: { fontSize: 12, fontWeight: '600', color: '#d7def6' },
+  choiceBtnName: { fontSize: 12, fontWeight: "600", color: "#d7def6" },
   historyWrap: { flex: 1, paddingHorizontal: 16, paddingTop: 4 },
-  historyTitle: { fontSize: 14, fontWeight: '700', color: '#d7def6', marginBottom: 6 },
+  historyTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#d7def6",
+    marginBottom: 6,
+  },
   historyList: { flex: 1 },
   historyItem: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(139, 154, 190, 0.3)',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(139, 154, 190, 0.3)",
   },
   historyEmoji: { fontSize: 16 },
-  historyResult: { fontSize: 14, fontWeight: '700' },
+  historyResult: { fontSize: 14, fontWeight: "700" },
   // 等待匹配
   waitingContainer: sharedStyles.waitingContainer,
   waitingText: sharedStyles.waitingText,

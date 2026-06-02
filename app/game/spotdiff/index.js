@@ -10,7 +10,6 @@ import {
   Easing,
   Image,
   StyleSheet,
-  Switch,
   Text,
   TouchableOpacity,
   Vibration,
@@ -654,27 +653,20 @@ export default function FindDiffGame() {
     return str;
   };
 
-  if (showSettingPage) {
-    return (
-      <SafeAreaView style={styles.pageWrap} edges={["bottom"]}>
-        <GameHeader title="游戏设置" onBack={() => setShowSettingPage(false)} />
-        <View style={styles.setRow}>
-          <Text style={styles.setTxt}>音效开启</Text>
-          <Switch value={soundOpen} onValueChange={setSoundOpen} />
-        </View>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => setShowSettingPage(false)}
-        >
-          <Text style={styles.backTxt}>返回游戏</Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title={curLevel.title} onBack={() => router.back()} />
+      <GameHeader
+        title={curLevel.title}
+        onBack={() => router.back()}
+        rightContent={
+          <TouchableOpacity
+            style={styles.resetBtn}
+            onPress={() => resetCurrentLevel(curLevelIdx)}
+          >
+            <Text style={styles.btnFont}>↻</Text>
+          </TouchableOpacity>
+        }
+      />
       <View style={styles.topInfoBar}>
         <Text style={styles.liveTxt}>❤️ {lifeNum}</Text>
         <Text style={styles.timeTxt}>⏱ {formatTime(gameTime)}</Text>
@@ -722,24 +714,6 @@ export default function FindDiffGame() {
       <View style={styles.btnGroup}>
         <TouchableOpacity style={styles.tipBtn} onPress={openHint}>
           <Text style={styles.btnFont}>提示({MAX_HINT - useHintCount})</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.resetBtn}
-          onPress={() => resetCurrentLevel(curLevelIdx)}
-        >
-          <Text style={styles.btnFont}>重置</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.setBtn}
-          onPress={() => setShowSettingPage(true)}
-        >
-          <Text style={styles.btnFont}>设置</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.selectLevelBtn}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.btnFont}>选关</Text>
         </TouchableOpacity>
       </View>
 
