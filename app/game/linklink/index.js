@@ -849,40 +849,6 @@ export default function Game() {
     );
   };
 
-  // ── Difficulty selection ──
-  if (!difficulty) {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader
-          title="连连看"
-          onBack={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        />
-        <View style={styles.menuContent}>
-          <Text style={styles.menuEmoji}>{"🔗"}</Text>
-          <Text style={[styles.menuTitle, { fontSize: 32 * baseScale }]}>
-            连连看
-          </Text>
-          <Text style={[styles.menuSubtitle, { fontSize: 16 * baseScale }]}>
-            选择难度
-          </Text>
-          {Object.entries(DIFFICULTIES).map(([key, diff]) => (
-            <Pressable
-              key={key}
-              style={styles.diffBtn}
-              onPress={() => startGame(key)}
-            >
-              <Text style={styles.diffLabel}>{diff.label}</Text>
-              <Text style={styles.diffDesc}>{diff.desc}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   // ── Game screen ──
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
@@ -892,16 +858,6 @@ export default function Game() {
         onBack={backToMenu}
         rightContent={
           <View style={styles.topActions}>
-            <Pressable
-              style={[styles.hintBtn, score < 50 && styles.hintBtnDisabled]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                handleHint();
-              }}
-              disabled={score < 50 || !!gameOver}
-            >
-              <Text style={styles.hintText}>{"💡"}</Text>
-            </Pressable>
             <Pressable
               style={styles.restartBtn}
               onPress={() => {
@@ -978,7 +934,16 @@ export default function Game() {
           />
         </View>
       </View>
-
+      <Pressable
+        style={[styles.hintBtn, score < 50 && styles.hintBtnDisabled]}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          handleHint();
+        }}
+        disabled={score < 50 || !!gameOver}
+      >
+        <Text style={styles.hintText}>提示</Text>
+      </Pressable>
       {/* Game-over overlay */}
       {gameOver && (
         <GameOverOverlay
@@ -1054,7 +1019,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   hintBtnDisabled: { opacity: 0.4 },
-  hintText: { fontSize: 18 },
+  hintText: { color: "#fff", fontSize: 18 },
   restartBtn: sharedStyles.refreshBtn,
   restartIcon: sharedStyles.refreshBtnText,
 

@@ -18,8 +18,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
@@ -540,7 +540,21 @@ export default function WhackAMoleGame() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="打地鼠" onBack={handleBack} />
+      <GameHeader
+        title="打地鼠"
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={styles.gameActionBtn}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              restartGame();
+            }}
+          >
+            <Text style={styles.gameActionText}>↻ </Text>
+          </TouchableOpacity>
+        }
+      />
 
       {screen === "select" ? (
         renderSelectScreen()
@@ -553,14 +567,6 @@ export default function WhackAMoleGame() {
           </View>
           <View style={styles.bottomPanel}>{renderBottomPanel()}</View>
         </>
-      )}
-
-      {screen !== "select" && screen === "game" && (
-        <View style={styles.gameActions}>
-          <TouchableOpacity style={styles.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
-            <Text style={styles.gameActionText}>↻ 重新开始</Text>
-          </TouchableOpacity>
-        </View>
       )}
 
       {gameOver && (
@@ -587,7 +593,6 @@ export default function WhackAMoleGame() {
           />
         </Animated.View>
       )}
-
     </SafeAreaView>
   );
 }

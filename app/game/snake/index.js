@@ -3,18 +3,18 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Dimensions,
   PanResponder,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withSpring,
@@ -22,67 +22,114 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_EAT = require("../../../assets/audio/chi.mp3");
 
-const { width, height } = Dimensions.get("window");
 const GRID_SIZE = 20;
 const BOARD_ROWS = 25;
-const BTN = width >= 768 ? 80 : 64;
-const TOP_H = 44 + 42 + 30;
-const BOT_H = 20;
-const DPAD_H = BTN * 3;
-const CELL_SIZE = Math.min(
-  Math.floor((width - 32) / GRID_SIZE),
-  Math.floor((height - TOP_H - BOT_H - DPAD_H) / BOARD_ROWS),
-);
-const GRID_WIDTH = CELL_SIZE * GRID_SIZE;
-const BOARD_HEIGHT = CELL_SIZE * BOARD_ROWS;
+const TOP_H = 44 + 42 + 16;
+const BOT_H = 8;
+const BOARD_SAFE_PADDING = 12;
+const BOARD_BORDER_WIDTH = 3;
 
 const DIR = {
-  UP: { x: 0, y: -1 },
-  DOWN: { x: 0, y: 1 },
-  LEFT: { x: -1, y: 0 },
-  RIGHT: { x: 1, y: 0 },
+  UP: { key: "UP", x: 0, y: -1 },
+  DOWN: { key: "DOWN", x: 0, y: 1 },
+  LEFT: { key: "LEFT", x: -1, y: 0 },
+  RIGHT: { key: "RIGHT", x: 1, y: 0 },
+};
+
+const OPPOSITE_DIR = {
+  UP: "DOWN",
+  DOWN: "UP",
+  LEFT: "RIGHT",
+  RIGHT: "LEFT",
 };
 
 const DIFFICULTY = {
-  easy: { label: "简单", desc: "速度较慢，适合新手", baseSpeed: 300, speedDecrement: 5, minSpeed: 60 },
-  medium: { label: "中等", desc: "速度适中，有一定挑战", baseSpeed: 250, speedDecrement: 10, minSpeed: 40 },
-  hard: { label: "困难", desc: "速度很快，高手来战", baseSpeed: 180, speedDecrement: 15, minSpeed: 30 },
+  easy: {
+    label: "简单",
+    desc: "速度较慢，适合新手",
+    baseSpeed: 300,
+    speedDecrement: 5,
+    minSpeed: 60,
+  },
+  medium: {
+    label: "中等",
+    desc: "速度适中，有一定挑战",
+    baseSpeed: 250,
+    speedDecrement: 10,
+    minSpeed: 40,
+  },
+  hard: {
+    label: "困难",
+    desc: "速度很快，高手来战",
+    baseSpeed: 180,
+    speedDecrement: 15,
+    minSpeed: 30,
+  },
 };
 
-const CONTROL_MODE = [
-  { key: "swipe", label: "滑动控制", desc: "滑动屏幕控制方向" },
-  { key: "buttons", label: "按键控制", desc: "使用方向按钮控制" },
-];
-
-// ---- 颜色方案 ----
 const CLR = {
   head: "#2ecc71",
   body: "#27ae60",
   tail: "#58d68d",
   food: "#e74c3c",
   foodGlow: "#ff4757",
-  boardBg: "#ecf9ec",
-  boardBorder: "#c8e6c9",
   gridLine: "rgba(180,220,180,0.15)",
 };
 
-function randomFood(snake) {
-  const set = new Set(snake.map((p) => `${p.x},${p.y}`));
-  for (let i = 0; i < 1000; i++) {
-    const x = Math.floor(Math.random() * GRID_SIZE);
-    const y = Math.floor(Math.random() * 25);
-    if (!set.has(`${x},${y}`)) return { x, y };
-  }
-  return null;
+function normalizeDifficulty(value) {
+  return DIFFICULTY[value] ? value : "easy";
 }
 
-// ---- 粒子特效 ----
+function createInitialSnake() {
+  return [
+    { x: 10, y: 12 },
+    { x: 10, y: 13 },
+    { x: 10, y: 14 },
+  ];
+}
+
+function createBoardMetrics(width, height) {
+  // 只按“实际可用区域”计算，格子大小必须是整数；棋盘内容宽度永远等于 cellSize * GRID_SIZE。
+  // 外层边框单独包裹，不参与格子布局，避免右侧最后一列被边框/overflow 裁成半格。
+  const availableWidth = Math.max(0, width - BOARD_SAFE_PADDING * 2);
+  const availableHeight = Math.max(0, height - BOARD_SAFE_PADDING * 2);
+  const cellSize = Math.max(
+    8,
+    Math.min(
+      Math.floor(availableWidth / GRID_SIZE),
+      Math.floor(availableHeight / BOARD_ROWS),
+    ),
+  );
+
+  return {
+    cellSize,
+    gridWidth: cellSize * GRID_SIZE,
+    boardHeight: cellSize * BOARD_ROWS,
+    outerWidth: cellSize * GRID_SIZE + BOARD_BORDER_WIDTH * 2,
+    outerHeight: cellSize * BOARD_ROWS + BOARD_BORDER_WIDTH * 2,
+  };
+}
+
+function randomFood(snake) {
+  const occupied = new Set(snake.map((p) => `${p.x},${p.y}`));
+  const emptyCells = [];
+
+  for (let y = 0; y < BOARD_ROWS; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      if (!occupied.has(`${x},${y}`)) emptyCells.push({ x, y });
+    }
+  }
+
+  if (emptyCells.length === 0) return null;
+  return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+}
+
 function DeathParticles({ x, y, size }) {
   const particles = useMemo(
     () =>
@@ -100,30 +147,40 @@ function DeathParticles({ x, y, size }) {
     [size],
   );
 
-  const opacity = useSharedValue(1);
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    opacity.value = withTiming(0, { duration: 600 });
-    scale.value = withTiming(0.3, { duration: 600 });
-  }, [opacity, scale]);
-
   return (
-    <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0, zIndex: 50 }}>
+    <View
+      style={{
+        position: "absolute",
+        left: x,
+        top: y,
+        width: 0,
+        height: 0,
+        zIndex: 50,
+      }}
+    >
       {particles.map((p) => (
-        <DeathParticle key={p.id} particle={p} opacity={opacity} scale={scale} />
+        <DeathParticle key={p.id} particle={p} />
       ))}
     </View>
   );
 }
 
-function DeathParticle({ particle, opacity, scale }) {
+function DeathParticle({ particle }) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withDelay(
+      particle.delay,
+      withTiming(1, { duration: 600 }),
+    );
+  }, [particle.delay, progress]);
+
   const animStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
+    opacity: 1 - progress.value,
     transform: [
-      { translateX: particle.dx * (1 - scale.value) },
-      { translateY: particle.dy * (1 - scale.value) },
-      { scale: scale.value },
+      { translateX: particle.dx * progress.value },
+      { translateY: particle.dy * progress.value },
+      { scale: 1 - 0.7 * progress.value },
     ],
   }));
 
@@ -145,14 +202,13 @@ function DeathParticle({ particle, opacity, scale }) {
   );
 }
 
-// ---- 蛇段样式工具 ----
-function segStyle(i, total) {
+function getSegmentStyle(i, total, cellSize) {
   const isHead = i === 0;
   const isTail = i === total - 1;
   const base = {
     position: "absolute",
-    width: CELL_SIZE - 2,
-    height: CELL_SIZE - 2,
+    width: cellSize - 2,
+    height: cellSize - 2,
     borderRadius: isHead ? 10 : isTail ? 6 : 8,
     backgroundColor: isHead ? CLR.head : isTail ? CLR.tail : CLR.body,
     borderTopColor: "rgba(255,255,255,0.4)",
@@ -176,7 +232,6 @@ function segStyle(i, total) {
     base.opacity = 0.75;
     base.transform = [{ scale: 0.92 }];
   }
-  // 渐变淡化：越靠近尾部越透明
   if (!isHead && !isTail) {
     const fadeRatio = i / total;
     base.opacity = 0.88 + 0.12 * (1 - fadeRatio);
@@ -185,50 +240,100 @@ function segStyle(i, total) {
   return base;
 }
 
-// ---- 主组件 ----
 export default function SnakeGame() {
+  const windowSize = useWindowDimensions();
   const { difficulty: difficultyParam } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
-  const [screen, setScreen] = useState("game");
-  const [difficulty, setDifficulty] = useState(
-    DIFFICULTY[requestedDifficulty] ? requestedDifficulty : "easy",
-  );
-  const [controlMode, setControlMode] = useState("swipe");
-  const [snake, setSnake] = useState([
-    { x: 10, y: 12 }, { x: 10, y: 13 }, { x: 10, y: 14 },
-  ]);
-  const [food, setFood] = useState(() => randomFood([]));
+  const initialDifficulty = normalizeDifficulty(requestedDifficulty);
+
+  const [difficulty, setDifficulty] = useState(initialDifficulty);
+  const [snake, setSnake] = useState(() => createInitialSnake());
+  const [food, setFood] = useState(() => randomFood(createInitialSnake()));
   const [direction, setDirection] = useState(DIR.UP);
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
+  const [gameWon, setGameWon] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
-  const [speed, setSpeed] = useState(DIFFICULTY.medium.baseSpeed);
-  const [deathPos, setDeathPos] = useState(null); // 死亡位置
+  const [speed, setSpeed] = useState(DIFFICULTY[initialDifficulty].baseSpeed);
+  const [deathPos, setDeathPos] = useState(null);
+  const [boardArea, setBoardArea] = useState({
+    width: windowSize.width,
+    height: Math.max(0, windowSize.height - TOP_H - BOT_H),
+  });
 
-  const directionRef = useRef(direction); directionRef.current = direction;
-  const snakeRef = useRef(snake); snakeRef.current = snake;
-  const scoreRef = useRef(score); scoreRef.current = score;
-  const gameOverRef = useRef(gameOver); gameOverRef.current = gameOver;
-  const gameStartedRef = useRef(gameStarted); gameStartedRef.current = gameStarted;
-  const speedRef = useRef(speed); speedRef.current = speed;
-  const difficultyRef = useRef(difficulty); difficultyRef.current = difficulty;
-  const controlModeRef = useRef(controlMode); controlModeRef.current = controlMode;
-  const launchHandledRef = useRef(false);
+  const board = useMemo(
+    () => createBoardMetrics(boardArea.width, boardArea.height),
+    [boardArea],
+  );
+
+  const handleBoardWrapLayout = useCallback((event) => {
+    const { width: layoutWidth, height: layoutHeight } =
+      event.nativeEvent.layout;
+    setBoardArea((prev) => {
+      const nextWidth = Math.floor(layoutWidth);
+      const nextHeight = Math.floor(layoutHeight);
+      if (prev.width === nextWidth && prev.height === nextHeight) return prev;
+      return { width: nextWidth, height: nextHeight };
+    });
+  }, []);
+
+  const directionRef = useRef(direction);
+  const snakeRef = useRef(snake);
+  const foodRef = useRef(food);
+  const scoreRef = useRef(score);
+  const gameOverRef = useRef(gameOver);
+  const gameWonRef = useRef(gameWon);
+  const gameStartedRef = useRef(gameStarted);
+  const difficultyRef = useRef(difficulty);
+
+  useEffect(() => {
+    directionRef.current = direction;
+    snakeRef.current = snake;
+    foodRef.current = food;
+    scoreRef.current = score;
+    gameOverRef.current = gameOver;
+    gameWonRef.current = gameWon;
+    gameStartedRef.current = gameStarted;
+    difficultyRef.current = difficulty;
+  }, [
+    direction,
+    snake,
+    food,
+    score,
+    gameOver,
+    gameWon,
+    gameStarted,
+    difficulty,
+  ]);
 
   const headScale = useSharedValue(1);
   const foodScale = useSharedValue(1);
+  const scorePop = useSharedValue(1);
+  const overlayOpacity = useSharedValue(0);
   const soundRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_EAT, { volume: 0.3 }).then(({ sound }) => {
-      if (!cancelled) soundRef.current = sound;
-    });
+
+    Audio.Sound.createAsync(SOUND_EAT, { volume: 0.3 })
+      .then(({ sound }) => {
+        if (cancelled) {
+          sound.unloadAsync();
+          return;
+        }
+        soundRef.current = sound;
+      })
+      .catch(() => {
+        soundRef.current = null;
+      });
+
     return () => {
       cancelled = true;
-      if (soundRef.current) soundRef.current.unloadAsync();
+      const sound = soundRef.current;
+      soundRef.current = null;
+      if (sound) sound.unloadAsync().catch(() => {});
     };
   }, []);
 
@@ -241,10 +346,6 @@ export default function SnakeGame() {
     } catch {}
   }, []);
 
-  const scorePop = useSharedValue(1);
-  const overlayOpacity = useSharedValue(0);
-
-  // 食物呼吸动画
   useEffect(() => {
     foodScale.value = withRepeat(
       withSequence(
@@ -257,33 +358,79 @@ export default function SnakeGame() {
   }, [foodScale]);
 
   useEffect(() => {
-    if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
-  }, [gameOver, overlayOpacity]);
+    if (gameOver || gameWon)
+      overlayOpacity.value = withTiming(1, { duration: 300 });
+  }, [gameOver, gameWon, overlayOpacity]);
+
+  const resetGame = useCallback(
+    (nextDifficulty = difficultyRef.current) => {
+      const safeDifficulty = normalizeDifficulty(nextDifficulty);
+      const init = createInitialSnake();
+      setDifficulty(safeDifficulty);
+      setSnake(init);
+      setDirection(DIR.UP);
+      setScore(0);
+      setSpeed(DIFFICULTY[safeDifficulty].baseSpeed);
+      setGameOver(false);
+      setGameWon(false);
+      setGameStarted(false);
+      setFood(randomFood(init));
+      setDeathPos(null);
+      overlayOpacity.value = 0;
+      difficultyRef.current = safeDifficulty;
+    },
+    [overlayOpacity],
+  );
+
+  useEffect(() => {
+    resetGame(initialDifficulty);
+  }, [initialDifficulty, resetGame]);
+
+  const finishGame = useCallback(
+    (head, won = false) => {
+      setGameStarted(false);
+      if (won) {
+        setGameWon(true);
+      } else {
+        setGameOver(true);
+        setDeathPos({ x: head.x * board.cellSize, y: head.y * board.cellSize });
+      }
+    },
+    [board.cellSize],
+  );
 
   const tick = useCallback(() => {
-    if (gameOverRef.current || !gameStartedRef.current) return;
+    if (gameOverRef.current || gameWonRef.current || !gameStartedRef.current)
+      return;
+
     const curDir = directionRef.current;
     const curSnake = snakeRef.current;
+    const curFood = foodRef.current;
     const head = curSnake[0];
     const newHead = { x: head.x + curDir.x, y: head.y + curDir.y };
 
-    if (newHead.x < 0 || newHead.x >= GRID_SIZE || newHead.y < 0 || newHead.y >= 25) {
-      setGameOver(true);
-      setDeathPos({ x: head.x * CELL_SIZE, y: head.y * CELL_SIZE });
+    if (
+      newHead.x < 0 ||
+      newHead.x >= GRID_SIZE ||
+      newHead.y < 0 ||
+      newHead.y >= BOARD_ROWS
+    ) {
+      finishGame(head);
       return;
     }
-    for (let i = 0; i < curSnake.length - 1; i++) {
-      if (curSnake[i].x === newHead.x && curSnake[i].y === newHead.y) {
-        setGameOver(true);
-        setDeathPos({ x: head.x * CELL_SIZE, y: head.y * CELL_SIZE });
-        return;
-      }
+
+    const willEat =
+      !!curFood && newHead.x === curFood.x && newHead.y === curFood.y;
+    const bodyToCheck = willEat ? curSnake : curSnake.slice(0, -1);
+    if (bodyToCheck.some((seg) => seg.x === newHead.x && seg.y === newHead.y)) {
+      finishGame(head);
+      return;
     }
 
     const newSnake = [newHead, ...curSnake];
+    if (!willEat) newSnake.pop();
 
-    if (newHead.x === food.x && newHead.y === food.y) {
-      // 吃到食物：蛇头弹跳 + 分数弹跳
+    if (willEat) {
       playEatSound();
       headScale.value = withSpring(1.35, { damping: 8 }, () => {
         headScale.value = withSpring(1);
@@ -291,90 +438,76 @@ export default function SnakeGame() {
       scorePop.value = withSpring(1.4, { damping: 8 }, () => {
         scorePop.value = withSpring(1);
       });
+
       const newScore = scoreRef.current + 10;
+      const nextFood = randomFood(newSnake);
       setScore(newScore);
-      setFood(randomFood(newSnake));
+      setFood(nextFood);
+
+      if (!nextFood) {
+        setSnake(newSnake);
+        finishGame(newHead, true);
+        return;
+      }
+
       if (newScore % 30 === 0) {
         const cfg = DIFFICULTY[difficultyRef.current];
-        setSpeed((s) => Math.max(cfg.minSpeed, s - cfg.speedDecrement));
+        setSpeed((currentSpeed) =>
+          Math.max(cfg.minSpeed, currentSpeed - cfg.speedDecrement),
+        );
       }
-    } else {
-      newSnake.pop();
     }
 
     setSnake(newSnake);
-  }, [food, headScale, scorePop, playEatSound]);
+  }, [finishGame, headScale, playEatSound, scorePop]);
 
   useEffect(() => {
-    if (gameOver || !gameStarted) return;
+    if (gameOver || gameWon || !gameStarted) return undefined;
     const interval = setInterval(tick, speed);
     return () => clearInterval(interval);
-  }, [tick, speed, gameOver, gameStarted]);
+  }, [tick, speed, gameOver, gameWon, gameStarted]);
 
   const changeDirection = useCallback((newDir) => {
     const cur = directionRef.current;
+    if (OPPOSITE_DIR[newDir.key] === cur.key) return;
     if (
-      (newDir === DIR.UP && cur === DIR.DOWN) ||
-      (newDir === DIR.DOWN && cur === DIR.UP) ||
-      (newDir === DIR.LEFT && cur === DIR.RIGHT) ||
-      (newDir === DIR.RIGHT && cur === DIR.LEFT)
-    ) return;
-    if (!gameStartedRef.current) setGameStarted(true);
+      !gameStartedRef.current &&
+      !gameOverRef.current &&
+      !gameWonRef.current
+    ) {
+      setGameStarted(true);
+    }
     setDirection(newDir);
   }, []);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
-      onPanResponderRelease: (_, g) => {
-        const { dx, dy } = g;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          changeDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
-        } else {
-          changeDirection(dy > 0 ? DIR.DOWN : DIR.UP);
-        }
-      },
-    }),
-  ).current;
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) =>
+          Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
+        onPanResponderRelease: (_, g) => {
+          const { dx, dy } = g;
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          if (Math.abs(dx) > Math.abs(dy)) {
+            changeDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
+          } else {
+            changeDirection(dy > 0 ? DIR.DOWN : DIR.UP);
+          }
+        },
+      }),
+    [changeDirection],
+  );
 
   const handleBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.back();
   }, []);
 
-  const startGame = useCallback((diff, ctrl) => {
+  const handleRestart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDifficulty(diff); setControlMode(ctrl); setScreen("game");
-    const cfg = DIFFICULTY[diff];
-    const init = [{ x: 10, y: 12 }, { x: 10, y: 13 }, { x: 10, y: 14 }];
-    setSnake(init); setDirection(DIR.UP); setScore(0);
-    setSpeed(cfg.baseSpeed); setGameOver(false); setGameStarted(false);
-    setFood(randomFood(init)); setDeathPos(null);
-    overlayOpacity.value = 0;
-    difficultyRef.current = diff;
-    controlModeRef.current = ctrl;
-  }, [overlayOpacity]);
-
-  useEffect(() => {
-    if (
-      launchHandledRef.current ||
-      !DIFFICULTY[requestedDifficulty || "easy"]
-    ) {
-      return;
-    }
-    launchHandledRef.current = true;
-    startGame(requestedDifficulty || "easy", controlModeRef.current);
-  }, [requestedDifficulty, startGame]);
-
-  const restartGame = useCallback(() => {
-    const cfg = DIFFICULTY[difficultyRef.current];
-    const init = [{ x: 10, y: 12 }, { x: 10, y: 13 }, { x: 10, y: 14 }];
-    setSnake(init); setDirection(DIR.UP); setScore(0);
-    setSpeed(cfg.baseSpeed); setGameOver(false); setGameStarted(false);
-    setFood(randomFood(init)); setDeathPos(null);
-    overlayOpacity.value = 0;
-  }, [overlayOpacity]);
+    resetGame(difficultyRef.current);
+  }, [resetGame]);
 
   const headAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: headScale.value }],
@@ -388,145 +521,169 @@ export default function SnakeGame() {
     transform: [{ scale: scorePop.value }],
   }));
 
-  // ============ 选择界面 ============
-  if (screen === "select") {
-    const diffBadgeColors = {
-      easy: { bg: "#e8f5e9", text: "#2e7d32" },
-      medium: { bg: "#fff8e1", text: "#e65100" },
-      hard: { bg: "#fce4ec", text: "#c62828" },
-    };
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader title="贪吃蛇" onBack={handleBack} />
-        <ScrollView style={st.selectScroll} contentContainerStyle={st.selectContent}>
-          <Text style={st.selectSectionTitle}>选择操控</Text>
-          <View style={st.modeToggleRow}>
-            {CONTROL_MODE.map((m) => (
-              <TouchableOpacity key={m.key} style={[st.modeToggleBtn, controlMode === m.key && st.modeToggleBtnActive]}
-                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setControlMode(m.key); }} activeOpacity={0.7}>
-                <Text style={[st.modeToggleText, controlMode === m.key && st.modeToggleTextActive]}>
-                  {m.key === "swipe" ? "👆 滑动控制" : "🔘 按键控制"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={st.selectSectionTitle}>选择难度</Text>
-          {Object.entries(DIFFICULTY).map(([key, val]) => {
-            const badge = diffBadgeColors[key];
-            return (
-              <TouchableOpacity key={key} style={[st.selectCard, difficulty === key && st.selectCardActive]}
-                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setDifficulty(key); }} activeOpacity={0.7}>
-                <View style={{ flex: 1 }}>
-                  <Text style={st.selectCardTitle}>{val.label}</Text>
-                  <Text style={st.selectCardDesc}>{val.desc}</Text>
-                </View>
-                <View style={[st.diffBadge, { backgroundColor: badge.bg }]}>
-                  <Text style={[st.diffBadgeText, { color: badge.text }]}>{val.label}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity style={st.startGameBtn} onPress={() => startGame(difficulty, controlMode)} activeOpacity={0.7}>
-            <Text style={st.startGameBtnText}>确认选择</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  // ============ 游戏界面 ============
   const cfg = DIFFICULTY[difficulty];
+  const speedLevel = Math.max(
+    1,
+    Math.round((cfg.baseSpeed - speed) / cfg.speedDecrement + 1),
+  );
+  const dynamicStyles = useMemo(() => createDynamicStyles(board), [board]);
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="贪吃蛇" onBack={handleBack} />
+      <GameHeader
+        title="贪吃蛇"
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={styles.gameActionBtn}
+            onPress={handleRestart}
+          >
+            <Text style={styles.gameActionText}>↻</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <View style={styles.scoreRow}>
-        <Animated.Text style={[styles.scoreText, scorePopStyle]}>得分：{score}</Animated.Text>
-        <View style={[styles.diffChip, { backgroundColor: difficulty === "easy" ? "#e8f5e9" : difficulty === "medium" ? "#fff8e1" : "#fce4ec" }]}>
-          <Text style={[styles.diffChipText, { color: difficulty === "easy" ? "#2e7d32" : difficulty === "medium" ? "#e65100" : "#c62828" }]}>{cfg.label}</Text>
+        <Animated.Text style={[styles.scoreText, scorePopStyle]}>
+          得分：{score}
+        </Animated.Text>
+        <View
+          style={[
+            styles.diffChip,
+            {
+              backgroundColor:
+                difficulty === "easy"
+                  ? "#e8f5e9"
+                  : difficulty === "medium"
+                    ? "#fff8e1"
+                    : "#fce4ec",
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.diffChipText,
+              {
+                color:
+                  difficulty === "easy"
+                    ? "#2e7d32"
+                    : difficulty === "medium"
+                      ? "#e65100"
+                      : "#c62828",
+              },
+            ]}
+          >
+            {cfg.label}
+          </Text>
         </View>
-        <Text style={styles.speedText}>速度：{Math.round((cfg.baseSpeed - speed) / cfg.speedDecrement + 1)}</Text>
+        <Text style={styles.speedText}>速度：{speedLevel}</Text>
       </View>
 
-      <View style={styles.boardWrap} {...(controlMode === "swipe" ? panResponder.panHandlers : {})}>
-        <View style={styles.board}>
-          {/* 浅网格线 */}
-          {Array.from({ length: GRID_SIZE + 1 }, (_, i) => (
-            <View key={`gv-${i}`} style={[styles.gridV, { left: i * CELL_SIZE }]} />
-          ))}
-          {Array.from({ length: BOARD_ROWS + 1 }, (_, i) => (
-            <View key={`gh-${i}`} style={[styles.gridH, { top: i * CELL_SIZE }]} />
-          ))}
-
-          {/* 食物 */}
-          <Animated.View style={[styles.food, foodAnimStyle, { left: food.x * CELL_SIZE + 2, top: food.y * CELL_SIZE + 2 }]} />
-
-          {/* 蛇身 */}
-          {snake.map((seg, i) => {
-            const isHead = i === 0;
-            return (
-              <Animated.View
-                key={`${seg.x}-${seg.y}-${i}`}
+      <View
+        style={styles.boardWrap}
+        onLayout={handleBoardWrapLayout}
+        {...panResponder.panHandlers}
+      >
+        <View style={[styles.boardFrame, dynamicStyles.boardFrame]}>
+          <View style={[styles.board, dynamicStyles.board]}>
+            {Array.from({ length: GRID_SIZE - 1 }, (_, i) => (
+              <View
+                key={`gv-${i}`}
                 style={[
-                  segStyle(i, snake.length),
-                  isHead && headAnimStyle,
-                  { left: seg.x * CELL_SIZE + 1, top: seg.y * CELL_SIZE + 1 },
+                  styles.gridV,
+                  dynamicStyles.gridV,
+                  { left: (i + 1) * board.cellSize },
                 ]}
-              >
-                {isHead && (
-                  <>
-                    <View style={[styles.eye, { left: CELL_SIZE * 0.22, top: CELL_SIZE * 0.22 }]} />
-                    <View style={[styles.eye, { right: CELL_SIZE * 0.22, top: CELL_SIZE * 0.22 }]} />
-                  </>
-                )}
-              </Animated.View>
-            );
-          })}
+              />
+            ))}
+            {Array.from({ length: BOARD_ROWS - 1 }, (_, i) => (
+              <View
+                key={`gh-${i}`}
+                style={[
+                  styles.gridH,
+                  dynamicStyles.gridH,
+                  { top: (i + 1) * board.cellSize },
+                ]}
+              />
+            ))}
 
-          {/* 死亡粒子 */}
-          {gameOver && deathPos && <DeathParticles x={deathPos.x + CELL_SIZE / 2} y={deathPos.y + CELL_SIZE / 2} size={CELL_SIZE} />}
+            {food && (
+              <Animated.View
+                style={[
+                  styles.food,
+                  dynamicStyles.food,
+                  foodAnimStyle,
+                  {
+                    left: food.x * board.cellSize + 2,
+                    top: food.y * board.cellSize + 2,
+                  },
+                ]}
+              />
+            )}
+
+            {snake.map((seg, i) => {
+              const isHead = i === 0;
+              return (
+                <Animated.View
+                  key={`${seg.x}-${seg.y}-${i}`}
+                  style={[
+                    getSegmentStyle(i, snake.length, board.cellSize),
+                    isHead && headAnimStyle,
+                    {
+                      left: seg.x * board.cellSize + 1,
+                      top: seg.y * board.cellSize + 1,
+                    },
+                  ]}
+                >
+                  {isHead && (
+                    <>
+                      <View
+                        style={[
+                          styles.eye,
+                          dynamicStyles.eye,
+                          {
+                            left: board.cellSize * 0.22,
+                            top: board.cellSize * 0.22,
+                          },
+                        ]}
+                      />
+                      <View
+                        style={[
+                          styles.eye,
+                          dynamicStyles.eye,
+                          {
+                            right: board.cellSize * 0.22,
+                            top: board.cellSize * 0.22,
+                          },
+                        ]}
+                      />
+                    </>
+                  )}
+                </Animated.View>
+              );
+            })}
+
+            {gameOver && deathPos && (
+              <DeathParticles
+                x={deathPos.x + board.cellSize / 2}
+                y={deathPos.y + board.cellSize / 2}
+                size={board.cellSize}
+              />
+            )}
+          </View>
         </View>
       </View>
 
-      {/* 方向键 -> 拟态风格 */}
-      {controlMode === "buttons" && (
-        <View style={styles.dpad}>
-          <TouchableOpacity style={[styles.dpadBtn, styles.dpadUp]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.UP); }}>
-            <Text style={styles.dpadText}>▲</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.dpadBtn, styles.dpadLeft]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.LEFT); }}>
-            <Text style={styles.dpadText}>◀</Text>
-          </TouchableOpacity>
-          <View style={styles.dpadCenter} />
-          <TouchableOpacity style={[styles.dpadBtn, styles.dpadRight]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.RIGHT); }}>
-            <Text style={styles.dpadText}>▶</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.dpadBtn, styles.dpadDown]} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); changeDirection(DIR.DOWN); }}>
-            <Text style={styles.dpadText}>▼</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      <View style={styles.gameActions}>
-        <TouchableOpacity style={styles.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
-          <Text style={styles.gameActionText}>↻ 重新开始</Text>
-        </TouchableOpacity>
-      </View>
-
-      {gameOver && (
+      {(gameOver || gameWon) && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
           <GameResultOverlay
-            result="lose"
-            title="游戏结束"
-            onClose={() => setGameOver(false)}
-            reward={{ coins: 5, exp: 5 }}
+            result={gameWon ? "win" : "lose"}
+            title={gameWon ? "通关成功" : "游戏结束"}
+            onClose={handleRestart}
+            reward={{ coins: gameWon ? 20 : 5, exp: gameWon ? 20 : 5 }}
             stats={[{ label: "最终得分", value: score }]}
             primaryLabel="再来一局"
-            onPrimaryPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              restartGame();
-            }}
+            onPrimaryPress={handleRestart}
             secondaryLabel="返回首页"
             onSecondaryPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -535,77 +692,117 @@ export default function SnakeGame() {
           />
         </Animated.View>
       )}
-
     </SafeAreaView>
   );
 }
 
-// ---- 样式 ----
+function createDynamicStyles({
+  cellSize,
+  gridWidth,
+  boardHeight,
+  outerWidth,
+  outerHeight,
+}) {
+  return StyleSheet.create({
+    boardFrame: {
+      width: outerWidth,
+      height: outerHeight,
+    },
+    board: {
+      width: gridWidth,
+      height: boardHeight,
+    },
+    gridV: {
+      height: boardHeight,
+    },
+    gridH: {
+      width: gridWidth,
+    },
+    food: {
+      width: cellSize - 4,
+      height: cellSize - 4,
+      borderRadius: Math.max(6, cellSize / 2),
+    },
+    eye: {
+      width: cellSize * 0.16,
+      height: cellSize * 0.16,
+    },
+  });
+}
+
 const styles = StyleSheet.create({
   container: sharedStyles.container,
-  scoreRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 20, paddingVertical: 8 },
+  scoreRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 20,
+    paddingVertical: 8,
+  },
   scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff647a" },
   speedText: { fontSize: 14, color: "#d7def6" },
-  boardWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
+  boardWrap: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: BOARD_SAFE_PADDING,
+  },
+  boardFrame: {
+    borderRadius: 1,
+    borderWidth: BOARD_BORDER_WIDTH,
+    borderColor: "rgba(139,154,190,0.3)",
+    overflow: "hidden",
+    backgroundColor: "#0a0a1a",
+  },
   board: {
-    width: GRID_WIDTH, height: BOARD_HEIGHT,
-    backgroundColor: "#0a0a1a", borderRadius: 14,
-    overflow: "hidden", borderWidth: 3, borderColor: "rgba(139,154,190,0.3)",
+    position: "absolute",
+    left: BOARD_BORDER_WIDTH - 3,
+    top: BOARD_BORDER_WIDTH,
+    backgroundColor: "#0a0a1a",
+    overflow: "hidden",
   },
   gridV: {
-    position: "absolute", top: 0, width: StyleSheet.hairlineWidth,
-    height: BOARD_HEIGHT, backgroundColor: CLR.gridLine,
+    position: "absolute",
+    top: 0,
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: CLR.gridLine,
   },
   gridH: {
-    position: "absolute", left: 0, height: StyleSheet.hairlineWidth,
-    width: GRID_WIDTH, backgroundColor: CLR.gridLine,
+    position: "absolute",
+    left: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: CLR.gridLine,
   },
   food: {
-    position: "absolute", width: CELL_SIZE - 4, height: CELL_SIZE - 4,
-    backgroundColor: CLR.food, borderRadius: 12,
-    borderTopWidth: 3, borderTopColor: "rgba(255,255,255,0.5)",
-    borderBottomWidth: 2, borderBottomColor: "rgba(180,0,0,0.3)",
-    shadowColor: CLR.foodGlow, shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6, shadowRadius: 6, elevation: 4,
+    position: "absolute",
+    backgroundColor: CLR.food,
+    borderTopWidth: 3,
+    borderTopColor: "rgba(255,255,255,0.5)",
+    borderBottomWidth: 2,
+    borderBottomColor: "rgba(180,0,0,0.3)",
+    shadowColor: CLR.foodGlow,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.6,
+    shadowRadius: 6,
+    elevation: 4,
   },
   eye: {
-    position: "absolute", width: CELL_SIZE * 0.16, height: CELL_SIZE * 0.16,
-    borderRadius: 99, backgroundColor: "#fff",
-    shadowColor: "#000", shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3, shadowRadius: 1,
-  },
-  dpad: { width: BTN * 3, height: BTN * 3, alignSelf: "center", marginBottom: 20 },
-  dpadBtn: {
-    position: "absolute", width: BTN - 8, height: BTN - 8,
-    borderRadius: (BTN - 8) / 2,
-    backgroundColor: "rgba(13,15,33,0.92)",
-    justifyContent: "center", alignItems: "center",
+    position: "absolute",
+    borderRadius: 99,
+    backgroundColor: "#fff",
     shadowColor: "#000",
-    shadowOffset: { width: -2, height: -2 },
-    shadowOpacity: 0.6, shadowRadius: 4,
-    elevation: 6,
-    borderWidth: 1.5, borderColor: "rgba(139,154,190,0.5)",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.3,
+    shadowRadius: 1,
   },
-  dpadUp: { top: 4, left: BTN + 4 - (BTN - 8) / 2 },
-  dpadLeft: { top: BTN + 4 - (BTN - 8) / 2, left: 4 },
-  dpadRight: { top: BTN + 4 - (BTN - 8) / 2, left: BTN * 2 + 4 - (BTN - 8) / 2 },
-  dpadDown: { top: BTN * 2 + 4 - (BTN - 8) / 2, left: BTN + 4 - (BTN - 8) / 2 },
-  dpadCenter: {
-    position: "absolute", top: BTN + 4 - (BTN - 8) / 2, left: BTN + 4 - (BTN - 8) / 2,
-    width: BTN - 8, height: BTN - 8, borderRadius: (BTN - 8) / 2,
-    backgroundColor: "rgba(17,18,42,0.94)",
-    shadowColor: "#000", shadowOffset: { width: 1, height: 1 },
-    shadowOpacity: 0.3, shadowRadius: 2, elevation: 2,
-  },
-  dpadText: { fontSize: BTN >= 72 ? 26 : 22, color: "#d7def6", fontWeight: "bold" },
   gameActions: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 16,
+    gap: 8,
     paddingBottom: 16,
   },
   gameActionBtn: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 18,
     borderWidth: 1,
@@ -613,29 +810,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
   },
   gameActionText: {
-    color: COLORS.textMuted,
+    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "600",
   },
   diffChip: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },
   diffChipText: { fontSize: 11, fontWeight: "700" },
-});
-
-const st = StyleSheet.create({
-  selectScroll: { flex: 1 },
-  selectContent: { padding: 20, paddingBottom: 40 },
-  selectSectionTitle: { fontSize: 18, fontWeight: "700", color: "#fff", textAlign: "center", marginBottom: 14, marginTop: 4 },
-  modeToggleRow: { flexDirection: "row", marginBottom: 28, backgroundColor: "rgba(13,15,33,0.92)", borderRadius: 14, padding: 4, marginHorizontal: 20, borderWidth: 1, borderColor: "rgba(139,154,190,0.3)" },
-  modeToggleBtn: { flex: 1, paddingVertical: 12, borderRadius: 11, alignItems: "center" },
-  modeToggleBtnActive: { backgroundColor: "rgba(17,18,42,0.94)", borderWidth: 1, borderColor: "rgba(139,154,190,0.5)" },
-  modeToggleText: { fontSize: 15, fontWeight: "600", color: "#888" },
-  modeToggleTextActive: { color: "#fff" },
-  selectCard: { flexDirection: "row", alignItems: "center", backgroundColor: "rgba(13,15,33,0.92)", borderRadius: 16, padding: 18, marginBottom: 12, borderWidth: 1, borderColor: "rgba(139,154,190,0.5)" },
-  selectCardActive: { borderColor: "#39e7ff", backgroundColor: "rgba(17,18,42,0.94)" },
-  selectCardTitle: { fontSize: 18, fontWeight: "700", color: "#fff" },
-  selectCardDesc: { fontSize: 13, color: "#d7def6", marginTop: 4 },
-  diffBadge: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 6 },
-  diffBadgeText: { fontSize: 12, fontWeight: "700" },
-  startGameBtn: { backgroundColor: "#39e7ff", marginHorizontal: 20, paddingVertical: 16, borderRadius: 24, alignItems: "center", marginTop: 20 },
-  startGameBtnText: { color: "#050611", fontSize: 18, fontWeight: "bold" },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 100,
+  },
 });

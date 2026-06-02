@@ -1,93 +1,389 @@
-import { Audio } from 'expo-av';
-import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
+  PanResponder,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
-import { addGameReward } from '../../../utils/storage';
+import { addGameReward } from "../../../utils/storage";
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get("window");
 const ROWS = 8;
 const COLS = 8;
-const FRUITS = ['🍎', '🍊', '🍋', '🍇', '🍓', '🍑'];
+const FRUITS = ["🍎", "🍊", "🍋", "🍇", "🍓", "🍑"];
+const FRUIT_BACKGROUNDS = [
+  "rgba(255, 87, 105, 0.35)",
+  "rgba(255, 166, 64, 0.35)",
+  "rgba(255, 225, 80, 0.35)",
+  "rgba(151, 107, 255, 0.35)",
+  "rgba(255, 82, 150, 0.35)",
+  "rgba(255, 145, 112, 0.35)",
+];
+const SPECIAL_BACKGROUNDS = {
+  bomb: "rgba(255, 73, 73, 0.48)",
+  lineH: "rgba(57, 231, 255, 0.45)",
+  lineV: "rgba(78, 255, 166, 0.45)",
+  rainbow: "rgba(255, 255, 255, 0.42)",
+};
 const F_COUNT = FRUITS.length;
 const CELL = Math.floor((width - 32) / COLS);
 const BOARD_S = CELL * COLS;
-const SOUND_POP = require('../../../assets/audio/pop.mp3');
+const SOUND_POP = require("../../../assets/audio/pop.mp3");
+const REWARD = { coins: 5, exp: 5 };
+const SCORE_PER_FRUIT = 15;
+const SWIPE_THRESHOLD = 18;
+const INVALID_SWAP_DELAY = 160;
+const MATCH_DELAY = 130;
+const DROP_DELAY = 150;
 
-function randomFruit() { return Math.floor(Math.random() * F_COUNT); }
+const LEVELS = [
+  { level: 1, target: 500, moves: 24 },
+  { level: 2, target: 900, moves: 24 },
+  { level: 3, target: 1400, moves: 25 },
+  { level: 4, target: 2000, moves: 26 },
+  { level: 5, target: 2800, moves: 28 },
+];
 
-function createBoard() {
-  const b = [];
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function randomFruit() {
+  return Math.floor(Math.random() * F_COUNT);
+}
+
+function makeTile(fruit = randomFruit(), special = null) {
+  return {
+    id: `${Date.now()}-${Math.random()}`,
+    fruit,
+    special,
+  };
+}
+
+function cloneBoard(board) {
+  return board.map((row) => row.map((tile) => (tile ? { ...tile } : null)));
+}
+
+function keyOf(r, c) {
+  return `${r},${c}`;
+}
+
+function parseKey(key) {
+  const [r, c] = key.split(",").map(Number);
+  return { r, c };
+}
+
+function isInsideBoard(r, c) {
+  return r >= 0 && r < ROWS && c >= 0 && c < COLS;
+}
+
+function createBoardWithoutInitialMatches() {
+  const board = [];
+
   for (let r = 0; r < ROWS; r++) {
-    b.push([]);
+    board.push([]);
     for (let c = 0; c < COLS; c++) {
-      let f;
-      do { f = randomFruit(); }
-      while (
-        (c >= 2 && b[r][c - 1] === f && b[r][c - 2] === f) ||
-        (r >= 2 && b[r - 1][c] === f && b[r - 2][c] === f)
+      let fruit;
+      do {
+        fruit = randomFruit();
+      } while (
+        (c >= 2 &&
+          board[r][c - 1].fruit === fruit &&
+          board[r][c - 2].fruit === fruit) ||
+        (r >= 2 &&
+          board[r - 1][c].fruit === fruit &&
+          board[r - 2][c].fruit === fruit)
       );
-      b[r].push(f);
+      board[r].push(makeTile(fruit));
     }
   }
-  return b;
+
+  return board;
 }
 
-function findMatches(board) {
-  const matched = new Set();
+function swapCells(board, a, b) {
+  const next = cloneBoard(board);
+  [next[a.r][a.c], next[b.r][b.c]] = [next[b.r][b.c], next[a.r][a.c]];
+  return next;
+}
+
+function getMatchGroups(board) {
+  const groups = [];
+
+  for (let r = 0; r < ROWS; r++) {
+    let c = 0;
+    while (c < COLS) {
+      const tile = board[r][c];
+      if (!tile) {
+        c++;
+        continue;
+      }
+      let end = c + 1;
+      while (end < COLS && board[r][end]?.fruit === tile.fruit) end++;
+      if (end - c >= 3) {
+        const cells = [];
+        for (let i = c; i < end; i++) cells.push({ r, c: i });
+        groups.push({ direction: "H", fruit: tile.fruit, cells });
+      }
+      c = end;
+    }
+  }
+
+  for (let c = 0; c < COLS; c++) {
+    let r = 0;
+    while (r < ROWS) {
+      const tile = board[r][c];
+      if (!tile) {
+        r++;
+        continue;
+      }
+      let end = r + 1;
+      while (end < ROWS && board[end][c]?.fruit === tile.fruit) end++;
+      if (end - r >= 3) {
+        const cells = [];
+        for (let i = r; i < end; i++) cells.push({ r: i, c });
+        groups.push({ direction: "V", fruit: tile.fruit, cells });
+      }
+      r = end;
+    }
+  }
+
+  return groups;
+}
+
+function getMatchedKeys(groups) {
+  const keys = new Set();
+  groups.forEach((group) =>
+    group.cells.forEach((cell) => keys.add(keyOf(cell.r, cell.c))),
+  );
+  return keys;
+}
+
+function getSpecialToCreate(groups, preferredCell) {
+  const byCell = new Map();
+  groups.forEach((group) => {
+    group.cells.forEach((cell) => {
+      const key = keyOf(cell.r, cell.c);
+      const list = byCell.get(key) || [];
+      list.push(group);
+      byCell.set(key, list);
+    });
+  });
+
+  let comboCell = null;
+  byCell.forEach((list, key) => {
+    if (!comboCell && list.length >= 2) comboCell = parseKey(key);
+  });
+
+  if (comboCell) {
+    const group = byCell.get(keyOf(comboCell.r, comboCell.c))[0];
+    return {
+      cell: preferredCell || comboCell,
+      fruit: group.fruit,
+      special: "bomb",
+    };
+  }
+
+  const longest = groups.reduce(
+    (best, group) =>
+      !best || group.cells.length > best.cells.length ? group : best,
+    null,
+  );
+
+  if (!longest || longest.cells.length < 4) return null;
+
+  const containsPreferred =
+    preferredCell &&
+    longest.cells.some(
+      (cell) => cell.r === preferredCell.r && cell.c === preferredCell.c,
+    );
+  const cell = containsPreferred
+    ? preferredCell
+    : longest.cells[Math.floor(longest.cells.length / 2)];
+
+  if (longest.cells.length >= 5) {
+    return { cell, fruit: longest.fruit, special: "rainbow" };
+  }
+
+  return {
+    cell,
+    fruit: longest.fruit,
+    special: longest.direction === "H" ? "lineH" : "lineV",
+  };
+}
+
+function addSpecialEffectKeys(board, keys) {
+  const expanded = new Set(keys);
+
+  keys.forEach((key) => {
+    const { r, c } = parseKey(key);
+    const tile = board[r][c];
+    if (!tile?.special) return;
+
+    if (tile.special === "lineH") {
+      for (let i = 0; i < COLS; i++) expanded.add(keyOf(r, i));
+    } else if (tile.special === "lineV") {
+      for (let i = 0; i < ROWS; i++) expanded.add(keyOf(i, c));
+    } else if (tile.special === "bomb") {
+      for (let rr = r - 1; rr <= r + 1; rr++) {
+        for (let cc = c - 1; cc <= c + 1; cc++) {
+          if (isInsideBoard(rr, cc)) expanded.add(keyOf(rr, cc));
+        }
+      }
+    }
+  });
+
+  return expanded;
+}
+
+function clearAndApplyGravity(board, keys, specialToCreate) {
+  const next = cloneBoard(board);
+
+  keys.forEach((key) => {
+    const { r, c } = parseKey(key);
+    next[r][c] = null;
+  });
+
+  if (
+    specialToCreate &&
+    isInsideBoard(specialToCreate.cell.r, specialToCreate.cell.c)
+  ) {
+    const { r, c } = specialToCreate.cell;
+    next[r][c] = makeTile(specialToCreate.fruit, specialToCreate.special);
+  }
+
+  for (let c = 0; c < COLS; c++) {
+    let writeRow = ROWS - 1;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (next[r][c]) {
+        next[writeRow][c] = next[r][c];
+        if (writeRow !== r) next[r][c] = null;
+        writeRow--;
+      }
+    }
+    while (writeRow >= 0) {
+      next[writeRow][c] = makeTile();
+      writeRow--;
+    }
+  }
+
+  return next;
+}
+
+function canSwapCreateMatch(board, a, b) {
+  if (!isInsideBoard(a.r, a.c) || !isInsideBoard(b.r, b.c)) return false;
+  const dr = Math.abs(a.r - b.r);
+  const dc = Math.abs(a.c - b.c);
+  if (!((dr === 1 && dc === 0) || (dr === 0 && dc === 1))) return false;
+
+  const tileA = board[a.r][a.c];
+  const tileB = board[b.r][b.c];
+  if (tileA?.special === "rainbow" || tileB?.special === "rainbow") return true;
+
+  return getMatchGroups(swapCells(board, a, b)).length > 0;
+}
+
+function hasValidMove(board) {
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      if (board[r][c] === null) continue;
-      const f = board[r][c];
-      let len = 1;
-      while (c + len < COLS && board[r][c + len] === f) len++;
-      if (len >= 3) for (let i = 0; i < len; i++) matched.add(`${r},${c + i}`);
-      len = 1;
-      while (r + len < ROWS && board[r + len] && board[r + len][c] === f) len++;
-      if (len >= 3) for (let i = 0; i < len; i++) matched.add(`${r + i},${c}`);
+      if (
+        canSwapCreateMatch(board, { r, c }, { r, c: c + 1 }) ||
+        canSwapCreateMatch(board, { r, c }, { r: r + 1, c })
+      ) {
+        return true;
+      }
     }
   }
-  return matched;
+  return false;
 }
 
-function applyGravity(board) {
-  const b = board.map(r => [...r]);
-  for (let c = 0; c < COLS; c++) {
-    let w = ROWS - 1;
-    for (let r = ROWS - 1; r >= 0; r--) {
-      if (b[r][c] !== null) b[w--][c] = b[r][c];
-    }
-    while (w >= 0) b[w--][c] = randomFruit();
+function createPlayableBoard() {
+  for (let i = 0; i < 100; i++) {
+    const board = createBoardWithoutInitialMatches();
+    if (hasValidMove(board)) return board;
   }
-  return b;
+  return createBoardWithoutInitialMatches();
 }
 
-function Overlay({ score, maxChain, onRestart, onBack, onClose }) {
+function getStars(score, target) {
+  if (score >= target * 1.5) return 3;
+  if (score >= target * 1.2) return 2;
+  if (score >= target) return 1;
+  return 0;
+}
+
+function getCellFromLocation(x, y) {
+  const c = Math.floor(x / CELL);
+  const r = Math.floor(y / CELL);
+  if (!isInsideBoard(r, c)) return null;
+  return { r, c };
+}
+
+function getTargetBySwipe(start, dx, dy) {
+  if (!start || Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD)
+    return null;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    return { r: start.r, c: start.c + (dx > 0 ? 1 : -1) };
+  }
+  return { r: start.r + (dy > 0 ? 1 : -1), c: start.c };
+}
+
+function getTileLabel(tile) {
+  if (!tile) return "";
+  if (tile.special === "rainbow") return "🌈";
+  if (tile.special === "bomb") return "💣";
+  if (tile.special === "lineH") return `${FRUITS[tile.fruit]}↔`;
+  if (tile.special === "lineV") return `${FRUITS[tile.fruit]}↕`;
+  return FRUITS[tile.fruit];
+}
+
+function getTileBackground(tile) {
+  if (!tile) return "rgba(13, 15, 33, 0.92)";
+  return tile.special
+    ? SPECIAL_BACKGROUNDS[tile.special]
+    : FRUIT_BACKGROUNDS[tile.fruit];
+}
+
+function ResultOverlay({
+  result,
+  score,
+  target,
+  level,
+  maxChain,
+  movesLeft,
+  onRestart,
+  onNextLevel,
+  onBack,
+}) {
+  const won = result === "win";
+  const stars = getStars(score, target);
+
   return (
     <GameResultOverlay
-      result="lose"
-      title="游戏结束"
-      onClose={onClose}
-      reward={{ coins: 5, exp: 5 }}
+      result={won ? "win" : "lose"}
+      title={won ? `第 ${level} 关完成` : "挑战失败"}
+      onClose={won ? onNextLevel : onRestart}
+      reward={won ? REWARD : { coins: 0, exp: 0 }}
       stats={[
-        { label: '得分', value: score },
-        { label: '最长消除链', value: maxChain },
+        { label: "得分", value: `${score}/${target}` },
+        { label: "星级", value: won ? "⭐".repeat(stars) : "0" },
+        { label: "剩余步数", value: movesLeft },
+        { label: "最长连锁", value: maxChain },
       ]}
-      primaryLabel="再来一局"
+      primaryLabel={won ? "下一关" : "重试本关"}
       onPrimaryPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onRestart();
+        won ? onNextLevel() : onRestart();
       }}
       secondaryLabel="返回首页"
       onSecondaryPress={() => {
@@ -99,220 +395,533 @@ function Overlay({ score, maxChain, onRestart, onBack, onClose }) {
 }
 
 export default function FruitCrushGame() {
-  const [board, setBoard] = useState(() => createBoard());
+  const [levelIndex, setLevelIndex] = useState(0);
+  const levelConfig = LEVELS[Math.min(levelIndex, LEVELS.length - 1)];
+  const [board, setBoard] = useState(() => createPlayableBoard());
   const [selected, setSelected] = useState(null);
   const [score, setScore] = useState(0);
-  const [targetScore, setTargetScore] = useState(500);
+  const [movesLeft, setMovesLeft] = useState(levelConfig.moves);
   const [maxChain, setMaxChain] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [matchedKeys, setMatchedKeys] = useState(new Set());
+  const [hintText, setHintText] = useState("");
   const [animating, setAnimating] = useState(false);
-  const [gameOver, setGameOver] = useState(false);
+  const [gameResult, setGameResult] = useState(null);
+
+  const boardRef = useRef(board);
+  const scoreRef = useRef(score);
+  const movesRef = useRef(movesLeft);
+  const animatingRef = useRef(animating);
+  const gameResultRef = useRef(gameResult);
   const rewardGivenRef = useRef(false);
   const soundRef = useRef(null);
+  const swipeStartRef = useRef(null);
 
   useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+  useEffect(() => {
+    scoreRef.current = score;
+  }, [score]);
+  useEffect(() => {
+    movesRef.current = movesLeft;
+  }, [movesLeft]);
+  useEffect(() => {
+    animatingRef.current = animating;
+  }, [animating]);
+  useEffect(() => {
+    gameResultRef.current = gameResult;
+  }, [gameResult]);
+
+  useEffect(() => {
+    let mounted = true;
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_POP, { volume: 0.3 });
-        soundRef.current = sound;
-      } catch {}
+        const { sound } = await Audio.Sound.createAsync(SOUND_POP, {
+          volume: 0.35,
+        });
+        if (mounted) soundRef.current = sound;
+        else await sound.unloadAsync();
+      } catch (error) {
+        console.warn("Failed to load pop sound:", error);
+      }
     })();
-    return () => { if (soundRef.current) soundRef.current.unloadAsync(); };
+
+    return () => {
+      mounted = false;
+      if (soundRef.current) {
+        soundRef.current.unloadAsync().catch(() => {});
+        soundRef.current = null;
+      }
+    };
   }, []);
 
   const playSound = useCallback(async () => {
-    if (soundRef.current) {
-      try { await soundRef.current.replayAsync(); } catch {}
+    try {
+      await soundRef.current?.replayAsync();
+    } catch (error) {
+      console.warn("Failed to play pop sound:", error);
     }
   }, []);
 
-  const processBoard = useCallback((b) => {
-    let board = b.map(r => [...r]);
-    let chainLen = 0;
-    let totalCleared = 0;
-
-    while (true) {
-      const matches = findMatches(board);
-      if (matches.size === 0) break;
-      chainLen++;
-      totalCleared += matches.size;
-      matches.forEach(key => {
-        const [r, c] = key.split(',').map(Number);
-        board[r][c] = null;
-      });
-      board = applyGravity(board);
-    }
-
-    return { board, chainLen, totalCleared };
-  }, []);
-
-  const handlePress = useCallback((r, c) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (animating || gameOver) return;
-
-    if (!selected) {
-      setSelected({ r, c });
-      return;
-    }
-
-    const { r: sr, c: sc } = selected;
-    const dr = Math.abs(r - sr);
-    const dc = Math.abs(c - sc);
-
-    if (!((dr === 1 && dc === 0) || (dr === 0 && dc === 1))) {
-      setSelected({ r, c });
-      return;
-    }
-
-    setAnimating(true);
-    const newBoard = board.map(row => [...row]);
-    [newBoard[sr][sc], newBoard[r][c]] = [newBoard[r][c], newBoard[sr][sc]];
-
-    const afterSwap = findMatches(newBoard);
-    if (afterSwap.size === 0) {
-      setTimeout(() => {
-        setBoard(board.map(row => [...row]));
-        setAnimating(false);
-      }, 150);
-      setSelected(null);
-      return;
-    }
-
-    setSelected(null);
-    setTimeout(() => {
-      playSound();
-      const result = processBoard(newBoard);
-      setBoard(result.board);
-      const newScore = score + result.totalCleared * 15;
-      setScore(newScore);
-      setMaxChain(prev => Math.max(prev, result.chainLen));
-
-      if (newScore >= targetScore) {
-        setGameOver(true);
+  const finishLevel = useCallback(
+    (finalScore, finalMoves) => {
+      if (gameResultRef.current) return;
+      if (finalScore >= levelConfig.target) {
+        setGameResult("win");
+        return;
       }
+      if (finalMoves <= 0) {
+        setGameResult("lose");
+      }
+    },
+    [levelConfig.target],
+  );
+
+  const resolveBoard = useCallback(
+    async (startBoard, preferredCell = null) => {
+      let current = cloneBoard(startBoard);
+      let chain = 0;
+      let gained = 0;
+
+      while (true) {
+        const groups = getMatchGroups(current);
+        if (groups.length === 0) break;
+
+        chain++;
+        setCombo(chain);
+
+        let keys = getMatchedKeys(groups);
+        keys = addSpecialEffectKeys(current, keys);
+        const specialToCreate =
+          chain === 1 ? getSpecialToCreate(groups, preferredCell) : null;
+        const clearCount = Math.max(0, keys.size - (specialToCreate ? 1 : 0));
+        gained += clearCount * SCORE_PER_FRUIT * chain;
+
+        setMatchedKeys(keys);
+        await playSound();
+        await delay(MATCH_DELAY);
+        current = clearAndApplyGravity(current, keys, specialToCreate);
+        setBoard(current);
+        boardRef.current = current;
+        setMatchedKeys(new Set());
+        await delay(DROP_DELAY);
+      }
+
+      setCombo(0);
+
+      if (!hasValidMove(current)) {
+        setHintText("没有可走步，已自动洗牌");
+        await delay(350);
+        current = createPlayableBoard();
+        setBoard(current);
+        boardRef.current = current;
+        await delay(250);
+        setHintText("");
+      }
+
+      if (chain > 0) {
+        setMaxChain((prev) => Math.max(prev, chain));
+        let finalScore = scoreRef.current;
+        setScore((prev) => {
+          finalScore = prev + gained;
+          scoreRef.current = finalScore;
+          return finalScore;
+        });
+        return { chain, gained, finalScore };
+      }
+
+      return { chain: 0, gained: 0, finalScore: scoreRef.current };
+    },
+    [playSound],
+  );
+
+  const triggerRainbow = useCallback(
+    async (swappedBoard, rainbowCell, targetCell) => {
+      const targetTile = swappedBoard[targetCell.r]?.[targetCell.c];
+      const fruitToClear = targetTile?.fruit;
+      if (fruitToClear === undefined) return { finalScore: scoreRef.current };
+
+      let keys = new Set([keyOf(rainbowCell.r, rainbowCell.c)]);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (swappedBoard[r][c]?.fruit === fruitToClear) keys.add(keyOf(r, c));
+        }
+      }
+
+      setCombo(1);
+      setMatchedKeys(keys);
+      await playSound();
+      await delay(MATCH_DELAY);
+      let current = clearAndApplyGravity(swappedBoard, keys, null);
+      setBoard(current);
+      boardRef.current = current;
+      setMatchedKeys(new Set());
+      await delay(DROP_DELAY);
+
+      const gained = keys.size * SCORE_PER_FRUIT;
+      let finalScore = scoreRef.current;
+      setScore((prev) => {
+        finalScore = prev + gained;
+        scoreRef.current = finalScore;
+        return finalScore;
+      });
+      setMaxChain((prev) => Math.max(prev, 1));
+      const result = await resolveBoard(current);
+      return { finalScore: result.finalScore };
+    },
+    [playSound, resolveBoard],
+  );
+
+  const tryMove = useCallback(
+    async (from, to) => {
+      if (animatingRef.current || gameResultRef.current) return;
+      if (!from || !to || !isInsideBoard(to.r, to.c)) return;
+      const dr = Math.abs(from.r - to.r);
+      const dc = Math.abs(from.c - to.c);
+      if (!((dr === 1 && dc === 0) || (dr === 0 && dc === 1))) return;
+
+      const current = boardRef.current;
+      const swapped = swapCells(current, from, to);
+      const fromTile = current[from.r][from.c];
+      const toTile = current[to.r][to.c];
+      const valid =
+        fromTile?.special === "rainbow" ||
+        toTile?.special === "rainbow" ||
+        getMatchGroups(swapped).length > 0;
+
+      setSelected(null);
+      setAnimating(true);
+      animatingRef.current = true;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setBoard(swapped);
+      boardRef.current = swapped;
+
+      if (!valid) {
+        await delay(INVALID_SWAP_DELAY);
+        setBoard(current);
+        boardRef.current = current;
+        setAnimating(false);
+        animatingRef.current = false;
+        return;
+      }
+
+      let finalMoves = movesRef.current;
+      setMovesLeft((prev) => {
+        finalMoves = Math.max(0, prev - 1);
+        movesRef.current = finalMoves;
+        return finalMoves;
+      });
+
+      let result;
+      if (fromTile?.special === "rainbow") {
+        result = await triggerRainbow(swapped, to, from);
+      } else if (toTile?.special === "rainbow") {
+        result = await triggerRainbow(swapped, from, to);
+      } else {
+        result = await resolveBoard(swapped, to);
+      }
+
       setAnimating(false);
-    }, 100);
-  }, [board, selected, animating, gameOver, score, targetScore, playSound, processBoard]);
+      animatingRef.current = false;
+      finishLevel(result.finalScore, finalMoves);
+    },
+    [finishLevel, resolveBoard, triggerRainbow],
+  );
 
-  // 发放奖励
+  const handleTap = useCallback(
+    (cell) => {
+      if (animatingRef.current || gameResultRef.current || !cell) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      if (!selected) {
+        setSelected(cell);
+        return;
+      }
+
+      if (selected.r === cell.r && selected.c === cell.c) {
+        setSelected(null);
+        return;
+      }
+
+      const dr = Math.abs(selected.r - cell.r);
+      const dc = Math.abs(selected.c - cell.c);
+      if ((dr === 1 && dc === 0) || (dr === 0 && dc === 1)) {
+        tryMove(selected, cell);
+      } else {
+        setSelected(cell);
+      }
+    },
+    [selected, tryMove],
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
+        onPanResponderGrant: (event) => {
+          const { locationX, locationY } = event.nativeEvent;
+          swipeStartRef.current = getCellFromLocation(locationX, locationY);
+        },
+        onPanResponderRelease: (event, gestureState) => {
+          const start = swipeStartRef.current;
+          swipeStartRef.current = null;
+          if (!start) return;
+
+          const target = getTargetBySwipe(
+            start,
+            gestureState.dx,
+            gestureState.dy,
+          );
+          if (target && isInsideBoard(target.r, target.c)) {
+            tryMove(start, target);
+            return;
+          }
+
+          const { locationX, locationY } = event.nativeEvent;
+          handleTap(getCellFromLocation(locationX, locationY));
+        },
+        onPanResponderTerminate: () => {
+          swipeStartRef.current = null;
+        },
+      }),
+    [handleTap, tryMove],
+  );
+
   useEffect(() => {
-    if (!gameOver || rewardGivenRef.current) return;
+    if (gameResult !== "win" || rewardGivenRef.current) return;
     rewardGivenRef.current = true;
-    addGameReward({ coins: 5, exp: 5 }).catch(() => {});
-  }, [gameOver]);
+    addGameReward(REWARD).catch(() => {});
+  }, [gameResult]);
 
-  const restart = useCallback(() => {
-    rewardGivenRef.current = false;
-    setBoard(createBoard());
-    setSelected(null);
-    setScore(0);
-    setTargetScore(500 + Math.floor(Math.random() * 300));
-    setMaxChain(0);
-    setAnimating(false);
-    setGameOver(false);
-  }, []);
+  const resetLevel = useCallback(
+    (nextLevelIndex = levelIndex) => {
+      const config = LEVELS[Math.min(nextLevelIndex, LEVELS.length - 1)];
+      rewardGivenRef.current = false;
+      const freshBoard = createPlayableBoard();
+      setLevelIndex(nextLevelIndex);
+      setBoard(freshBoard);
+      boardRef.current = freshBoard;
+      setSelected(null);
+      setScore(0);
+      scoreRef.current = 0;
+      setMovesLeft(config.moves);
+      movesRef.current = config.moves;
+      setMaxChain(0);
+      setCombo(0);
+      setMatchedKeys(new Set());
+      setHintText("");
+      setAnimating(false);
+      animatingRef.current = false;
+      setGameResult(null);
+      gameResultRef.current = null;
+    },
+    [levelIndex],
+  );
 
-  const isSelected = (r, c) => selected && selected.r === r && selected.c === c;
+  const nextLevel = useCallback(() => {
+    resetLevel(Math.min(levelIndex + 1, LEVELS.length - 1));
+  }, [levelIndex, resetLevel]);
+
+  const progress = Math.min(100, (score / levelConfig.target) * 100);
+  const stars = getStars(score, levelConfig.target);
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <GameHeader
-        title="水果大乱斗"
-        onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
+        title="水果大乱斗 Pro"
+        onBack={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.back();
+        }}
         rightContent={
           <View style={styles.topActions}>
-            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}>
+            <TouchableOpacity
+              style={styles.restartBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                resetLevel();
+              }}
+            >
               <Text style={styles.restartIcon}>↻</Text>
             </TouchableOpacity>
           </View>
         }
       />
-      <View style={{ alignItems: 'center', paddingVertical: 4 }}>
-        <Text style={styles.scoreText}>{score}/{targetScore}</Text>
-        <View style={styles.progressBar}>
-          <View style={[styles.progress, { width: `${Math.min(100, score / targetScore * 100)}%` }]} />
+
+      <View style={styles.statusWrap}>
+        <View style={styles.statusRow}>
+          <Text style={styles.levelText}>第 {levelConfig.level} 关</Text>
+          <Text style={styles.movesText}>剩余 {movesLeft} 步</Text>
         </View>
+        <Text style={styles.scoreText}>
+          {score}/{levelConfig.target}
+        </Text>
+        <View style={styles.progressBar}>
+          <View style={[styles.progress, { width: `${progress}%` }]} />
+        </View>
+        <Text style={styles.starText}>
+          {stars > 0 ? "⭐".repeat(stars) : "冲击三星"}
+        </Text>
       </View>
 
       <View style={styles.boardWrap}>
-        <View style={styles.board}>
+        {!!hintText && <Text style={styles.hintText}>{hintText}</Text>}
+        {combo > 1 && <Text style={styles.comboText}>COMBO ×{combo}</Text>}
+
+        <View style={styles.board} {...panResponder.panHandlers}>
           {board.map((row, r) =>
-            row.map((fruit, c) =>
-              fruit !== null ? (
-                <TouchableOpacity
-                  key={`${r}-${c}`}
-                  onPress={() => handlePress(r, c)}
-                  activeOpacity={0.7}
+            row.map((tile, c) => {
+              if (!tile) return null;
+              const selectedCell = selected?.r === r && selected?.c === c;
+              const matched = matchedKeys.has(keyOf(r, c));
+              return (
+                <View
+                  key={tile.id}
+                  pointerEvents="none"
                   style={[
                     styles.cell,
-                    { left: c * CELL + 3, top: r * CELL + 3 },
-                    isSelected(r, c) && styles.cellSel,
+                    {
+                      left: c * CELL + 3,
+                      top: r * CELL + 3,
+                      backgroundColor: getTileBackground(tile),
+                      opacity: matched ? 0.25 : 1,
+                      transform: [{ scale: matched ? 0.72 : 1 }],
+                    },
+                    selectedCell && styles.cellSelected,
+                    tile.special && styles.specialCell,
                   ]}
                 >
-                  <Text style={styles.fruitText}>{FRUITS[fruit]}</Text>
-                </TouchableOpacity>
-              ) : null
-            )
+                  <Text
+                    style={[
+                      styles.fruitText,
+                      tile.special && styles.specialText,
+                    ]}
+                  >
+                    {getTileLabel(tile)}
+                  </Text>
+                </View>
+              );
+            }),
           )}
         </View>
       </View>
 
-      {gameOver && (
-        <Overlay score={score} maxChain={maxChain}
-          onRestart={restart} onBack={() => router.back()}
-          onClose={() => setGameOver(false)} />
+      {gameResult && (
+        <ResultOverlay
+          result={gameResult}
+          score={score}
+          target={levelConfig.target}
+          level={levelConfig.level}
+          maxChain={maxChain}
+          movesLeft={movesLeft}
+          onRestart={() => resetLevel()}
+          onNextLevel={nextLevel}
+          onBack={() => router.back()}
+        />
       )}
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: sharedStyles.container,
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  scoreText: { fontSize: 16, fontWeight: 'bold', color: '#39e7ff', textAlign: 'center' },
-  progressBar: {
-    width: 100, height: 6, backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 3, marginTop: 4, alignSelf: 'center',
-  },
-  progress: { height: '100%', backgroundColor: '#39e7ff', borderRadius: 3 },
+  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   restartBtn: sharedStyles.refreshBtn,
   restartIcon: sharedStyles.refreshBtnText,
-  boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  statusWrap: {
+    alignItems: "center",
+    paddingTop: 4,
+    paddingBottom: 8,
+    paddingHorizontal: 18,
+  },
+  statusRow: {
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  levelText: { fontSize: 15, fontWeight: "800", color: "#fff" },
+  movesText: { fontSize: 14, fontWeight: "700", color: "#ffcf5c" },
+  scoreText: {
+    fontSize: 17,
+    fontWeight: "bold",
+    color: "#39e7ff",
+    textAlign: "center",
+    marginTop: 2,
+  },
+  progressBar: {
+    width: 150,
+    height: 7,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderRadius: 4,
+    marginTop: 5,
+    overflow: "hidden",
+  },
+  progress: { height: "100%", backgroundColor: "#39e7ff", borderRadius: 4 },
+  starText: { color: "#ffd35a", fontSize: 12, fontWeight: "700", marginTop: 4 },
+  boardWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
+  hintText: {
+    position: "absolute",
+    top: 20,
+    zIndex: 10,
+    color: "#fff",
+    fontWeight: "800",
+    backgroundColor: "rgba(0,0,0,0.38)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  comboText: {
+    position: "absolute",
+    top: 58,
+    zIndex: 10,
+    color: "#ffec7a",
+    fontSize: 24,
+    fontWeight: "900",
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 6,
+  },
   board: {
-    width: BOARD_S, height: BOARD_S, borderRadius: 12,
-    backgroundColor: 'rgba(13, 18, 43, 0.5)', position: 'relative',
-    borderWidth: 1, borderColor: 'rgba(74, 91, 152, 0.3)',
+    width: BOARD_S,
+    height: BOARD_S,
+    borderRadius: 14,
+    backgroundColor: "rgba(13, 18, 43, 0.5)",
+    position: "relative",
+    borderWidth: 1,
+    borderColor: "rgba(74, 91, 152, 0.3)",
+    overflow: "hidden",
   },
   cell: {
-    position: 'absolute',
-    width: CELL - 6, height: CELL - 6,
-    borderRadius: 10, backgroundColor: 'rgba(13, 15, 33, 0.92)',
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 1, borderColor: 'rgba(139, 154, 190, 0.2)',
+    position: "absolute",
+    width: CELL - 6,
+    height: CELL - 6,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.16)",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 5,
+    elevation: 2,
   },
-  cellSel: {
-    backgroundColor: 'rgba(255,100,122,0.15)',
-    borderWidth: 2, borderColor: '#ff647a',
+  cellSelected: {
+    borderWidth: 2,
+    borderColor: "#fff",
+    shadowColor: "#39e7ff",
+    shadowOpacity: 0.55,
+    shadowRadius: 8,
+    elevation: 5,
   },
-  fruitText: { fontSize: CELL * 0.5 },
-  overlay: {
-    ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', zIndex: 100,
+  specialCell: {
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.65)",
   },
-  overlayCard: {
-    backgroundColor: '#fff', borderRadius: 24, padding: 36, alignItems: 'center',
-    minWidth: 260, shadowColor: '#000', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 10,
-  },
-  overlayEmoji: { fontSize: 48, marginBottom: 12 },
-  overlayTitle: { fontSize: 24, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-  overlayScore: { fontSize: 18, color: '#ff4578', fontWeight: '600', marginBottom: 4 },
-  overlayChain: { fontSize: 14, color: '#666', marginBottom: 20 },
-  overlayBtn: {
-    backgroundColor: '#42a5f5', paddingHorizontal: 32, paddingVertical: 12,
-    borderRadius: 24, marginBottom: 10,
-  },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#888', fontSize: 14 },
+  fruitText: { fontSize: CELL * 0.46 },
+  specialText: { fontSize: CELL * 0.38, fontWeight: "900" },
 });

@@ -18,8 +18,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -39,6 +39,10 @@ const BRICK_LEFT_OFFSET = (width - BRICK_W * BRICK_COLS) / 2;
 const BRICK_H = 22;
 const BRICK_TOP = 70;
 const GAME_FPS = 90;
+const GAME_STEP_MS = 1000 / GAME_FPS;
+const MAX_FRAME_DELTA_MS = 50;
+const MAX_PHYSICS_STEP = Math.max(3, BALL_SIZE / 2);
+const MAX_BALL_SPEED = Math.max(8, 11 * scale);
 
 const DIFFICULTIES = [
   { label: "简单", rows: 4, speed: 3, desc: "砖块较少 · 球速慢" },
@@ -56,9 +60,18 @@ const BRICK_COLORS = [
   "#ff4578",
 ];
 
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function getSpeed(vx, vy) {
+  return Math.sqrt(vx * vx + vy * vy);
+}
+
 function createBricks(level, rows) {
   const bricks = [];
   const hpMax = Math.min(3, 1 + Math.floor(level / 2));
+
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < BRICK_COLS; c++) {
       const hp = Math.floor(Math.random() * hpMax) + 1;
@@ -72,6 +85,7 @@ function createBricks(level, rows) {
       });
     }
   }
+
   return bricks;
 }
 
@@ -84,8 +98,10 @@ export default function BreakoutGame() {
     DIFFICULTY_KEYS.indexOf(requestedDifficulty || "easy"),
     0,
   );
-  const [difficulty, setDifficulty] = useState(DIFFICULTIES[initialDifficultyIndex]);
-  const [paddleX, setPaddleX] = useState(width / 2 - PADDLE_WIDTH / 2);
+
+  const [difficulty, setDifficulty] = useState(
+    DIFFICULTIES[initialDifficultyIndex],
+  );
   const [bricks, setBricks] = useState([]);
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
@@ -93,11 +109,16 @@ export default function BreakoutGame() {
   const [gameOver, setGameOver] = useState(false);
   const [gameWon, setGameWon] = useState(false);
   const [running, setRunning] = useState(false);
-  const rewardGivenRef = useRef(false);
 
-  const diffRef = useRef(difficulty);
-  diffRef.current = difficulty;
   const launchHandledRef = useRef(false);
+  const animationFrameRef = useRef(null);
+  const lastFrameTimeRef = useRef(null);
+  const clearSoundRef = useRef(null);
+  const rewardedLevelsRef = useRef(new Set());
+  const gameOverRewardGivenRef = useRef(false);
+  const lastHapticTimeRef = useRef(0);
+  const scoreUpdateFrameRef = useRef(null);
+  const aliveBricksRef = useRef(0);
 
   const ballRef = useRef({
     x: width / 2,
@@ -105,35 +126,104 @@ export default function BreakoutGame() {
     vx: 0,
     vy: 0,
   });
+
+  const diffRef = useRef(difficulty);
+  const bricksRef = useRef(bricks);
+  const scoreRef = useRef(score);
+  const livesRef = useRef(lives);
+  const levelRef = useRef(level);
+  const runningRef = useRef(running);
+  const gameOverRef = useRef(gameOver);
+  const gameWonRef = useRef(gameWon);
+  const paddleXRef = useRef(width / 2 - PADDLE_WIDTH / 2);
+
+  diffRef.current = difficulty;
+  bricksRef.current = bricks;
+  livesRef.current = lives;
+  levelRef.current = level;
+  runningRef.current = running;
+  gameOverRef.current = gameOver;
+  gameWonRef.current = gameWon;
+
   const ballX = useSharedValue(width / 2);
   const ballY = useSharedValue(height * PADDLE_Y_RATIO - 30);
+  const paddleX = useSharedValue(width / 2 - PADDLE_WIDTH / 2);
   const overlayOpacity = useSharedValue(0);
   const paddleScale = useSharedValue(1);
   const ballScale = useSharedValue(1);
 
-  const initBall = useCallback((speed) => {
-    ballRef.current.x = width / 2;
-    ballRef.current.y = height * PADDLE_Y_RATIO - 30;
-    ballRef.current.vx = speed * (Math.random() > 0.5 ? 1 : -1);
-    ballRef.current.vy = -speed;
-    ballX.value = width / 2;
-    ballY.value = height * PADDLE_Y_RATIO - 30;
-  }, [ballX, ballY]);
+  const triggerHaptic = useCallback(() => {
+    const now = Date.now();
+    if (now - lastHapticTimeRef.current < 100) return;
 
-  const startGame = useCallback((diff) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDifficulty(diff);
-    setScore(0);
-    setLives(3);
-    setLevel(1);
-    setGameOver(false);
-    setGameWon(false);
-    setRunning(false);
-    setBricks(createBricks(1, diff.rows));
-    setPaddleX(width / 2 - PADDLE_WIDTH / 2);
-    initBall(diff.speed);
-    overlayOpacity.value = 0;
-  }, [initBall, overlayOpacity]);
+    lastHapticTimeRef.current = now;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }, []);
+
+  const scheduleScoreUpdate = useCallback(() => {
+    if (scoreUpdateFrameRef.current != null) return;
+
+    scoreUpdateFrameRef.current = requestAnimationFrame(() => {
+      scoreUpdateFrameRef.current = null;
+      setScore(scoreRef.current);
+    });
+  }, []);
+
+  const setPaddlePosition = useCallback(
+    (x) => {
+      const clampedX = clamp(x, 0, width - PADDLE_WIDTH);
+      paddleXRef.current = clampedX;
+      paddleX.value = clampedX;
+    },
+    [paddleX],
+  );
+
+  const initBall = useCallback(
+    (speed) => {
+      const safeSpeed = clamp(speed, 1, MAX_BALL_SPEED);
+      ballRef.current.x = width / 2;
+      ballRef.current.y = height * PADDLE_Y_RATIO - 30;
+      ballRef.current.vx = safeSpeed * (Math.random() > 0.5 ? 1 : -1);
+      ballRef.current.vy = -safeSpeed;
+      ballX.value = ballRef.current.x;
+      ballY.value = ballRef.current.y;
+    },
+    [ballX, ballY],
+  );
+
+  const resetRound = useCallback(
+    (diff, nextLevel = 1) => {
+      setRunning(false);
+      setGameOver(false);
+      setGameWon(false);
+      const nextBricks = createBricks(nextLevel, diff.rows);
+      aliveBricksRef.current = nextBricks.length;
+      bricksRef.current = nextBricks;
+      setBricks(nextBricks);
+      setPaddlePosition(width / 2 - PADDLE_WIDTH / 2);
+      initBall(diff.speed);
+      overlayOpacity.value = 0;
+      lastFrameTimeRef.current = null;
+    },
+    [initBall, overlayOpacity, setPaddlePosition],
+  );
+
+  const startGame = useCallback(
+    (diff) => {
+      triggerHaptic();
+      rewardedLevelsRef.current = new Set();
+      gameOverRewardGivenRef.current = false;
+      setDifficulty(diff);
+      setScore(0);
+      scoreRef.current = 0;
+      setLives(3);
+      livesRef.current = 3;
+      setLevel(1);
+      levelRef.current = 1;
+      resetRound(diff, 1);
+    },
+    [resetRound, triggerHaptic],
+  );
 
   useEffect(() => {
     if (launchHandledRef.current) return;
@@ -143,169 +233,236 @@ export default function BreakoutGame() {
     startGame(DIFFICULTIES[index]);
   }, [requestedDifficulty, startGame]);
 
-  const paddleXRef = useRef(paddleX);
-  paddleXRef.current = paddleX;
-  const bricksRef = useRef(bricks);
-  bricksRef.current = bricks;
-  const livesRef = useRef(lives);
-  livesRef.current = lives;
-  const scoreRef = useRef(score);
-  scoreRef.current = score;
-  const levelRef = useRef(level);
-  levelRef.current = level;
-  const runningRef = useRef(running);
-  runningRef.current = running;
-  const gameOverRef = useRef(gameOver);
-  gameOverRef.current = gameOver;
-
-  const loopRef = useRef(null);
-  const clearSoundRef = useRef(null);
-
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_CLEAR, { volume: 0.3 }).then(({ sound }) => {
-      if (!cancelled) clearSoundRef.current = sound;
-    });
-    return () => { cancelled = true; if (clearSoundRef.current) clearSoundRef.current.unloadAsync(); };
+
+    Audio.Sound.createAsync(SOUND_CLEAR, { volume: 0.3 })
+      .then(({ sound }) => {
+        if (!cancelled) clearSoundRef.current = sound;
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (clearSoundRef.current) clearSoundRef.current.unloadAsync();
+    };
   }, []);
 
   const playClearSound = useCallback(() => {
-    if (clearSoundRef.current) {
-      try { clearSoundRef.current.setPositionAsync(0); clearSoundRef.current.playAsync(); } catch {}
-    }
+    if (!clearSoundRef.current) return;
+
+    try {
+      clearSoundRef.current.setPositionAsync(0);
+      clearSoundRef.current.playAsync();
+    } catch {}
   }, []);
 
   useEffect(() => {
-    if (gameOver || gameWon)
+    if (gameOver || gameWon) {
       overlayOpacity.value = withTiming(1, { duration: 300 });
+    }
   }, [gameOver, gameWon, overlayOpacity]);
 
-  const gameLoop = useCallback(() => {
-    if (!runningRef.current) return;
+  const finishLevel = useCallback(() => {
+    setRunning(false);
+    runningRef.current = false;
+    setGameWon(true);
+    gameWonRef.current = true;
+    initBall(diffRef.current.speed);
+    setPaddlePosition(width / 2 - PADDLE_WIDTH / 2);
+  }, [initBall, setPaddlePosition]);
 
-    const ball = ballRef.current;
-    const curPaddleX = paddleXRef.current;
-    const curBricks = bricksRef.current;
-    const paddleY = height * PADDLE_Y_RATIO;
+  const loseLife = useCallback(() => {
+    const newLives = livesRef.current - 1;
+    livesRef.current = newLives;
+    setLives(newLives);
+    setRunning(false);
+    runningRef.current = false;
 
-    // Move ball
-    ball.x += ball.vx;
-    ball.y += ball.vy;
-
-    // Wall bounces
-    if (ball.x <= BALL_SIZE / 2) {
-      ball.x = BALL_SIZE / 2;
-      ball.vx = Math.abs(ball.vx);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (ball.x >= width - BALL_SIZE / 2) {
-      ball.x = width - BALL_SIZE / 2;
-      ball.vx = -Math.abs(ball.vx);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (ball.y <= BALL_SIZE / 2) {
-      ball.y = BALL_SIZE / 2;
-      ball.vy = Math.abs(ball.vy);
+    if (newLives <= 0) {
+      setGameOver(true);
+      gameOverRef.current = true;
+      return;
     }
 
-    // Paddle collision
-    if (
-      ball.vy > 0 &&
-      ball.y + BALL_SIZE / 2 >= paddleY &&
-      ball.y + BALL_SIZE / 2 <= paddleY + PADDLE_HEIGHT + 5 &&
-      ball.x >= curPaddleX &&
-      ball.x <= curPaddleX + PADDLE_WIDTH
-    ) {
-      const hitPos = (ball.x - curPaddleX) / PADDLE_WIDTH;
-      const angle = (hitPos - 0.5) * Math.PI * 0.7;
-      const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-      ball.vx = Math.sin(angle) * speed;
-      ball.vy = -Math.cos(angle) * speed;
-      ball.y = paddleY - BALL_SIZE / 2;
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      paddleScale.value = withSpring(1.1, { damping: 10 }, () => {
-        paddleScale.value = withSpring(1);
-      });
-    }
+    initBall(diffRef.current.speed);
+  }, [initBall]);
 
-    // Brick collision
-    let brickHit = false;
-    const newBricks = curBricks.map((b) => ({ ...b }));
-    for (let i = 0; i < newBricks.length; i++) {
-      const b = newBricks[i];
-      if (!b.alive) continue;
-      const bx = BRICK_LEFT_OFFSET + b.col * BRICK_W;
-      const by = BRICK_TOP + b.row * BRICK_H;
+  const runPhysicsStep = useCallback(
+    (dtScale) => {
+      if (!runningRef.current || gameOverRef.current || gameWonRef.current) {
+        return;
+      }
+
+      const ball = ballRef.current;
+      const paddleY = height * PADDLE_Y_RATIO;
+
+      ball.x += ball.vx * dtScale;
+      ball.y += ball.vy * dtScale;
+
+      if (ball.x <= BALL_SIZE / 2) {
+        ball.x = BALL_SIZE / 2;
+        ball.vx = Math.abs(ball.vx);
+        triggerHaptic();
+      } else if (ball.x >= width - BALL_SIZE / 2) {
+        ball.x = width - BALL_SIZE / 2;
+        ball.vx = -Math.abs(ball.vx);
+        triggerHaptic();
+      }
+
+      if (ball.y <= BALL_SIZE / 2) {
+        ball.y = BALL_SIZE / 2;
+        ball.vy = Math.abs(ball.vy);
+      }
 
       if (
-        ball.x + BALL_SIZE / 2 > bx &&
-        ball.x - BALL_SIZE / 2 < bx + BRICK_W &&
-        ball.y + BALL_SIZE / 2 > by &&
-        ball.y - BALL_SIZE / 2 < by + BRICK_H
+        ball.vy > 0 &&
+        ball.y + BALL_SIZE / 2 >= paddleY &&
+        ball.y - BALL_SIZE / 2 <= paddleY + PADDLE_HEIGHT &&
+        ball.x + BALL_SIZE / 2 >= paddleXRef.current &&
+        ball.x - BALL_SIZE / 2 <= paddleXRef.current + PADDLE_WIDTH
       ) {
-        b.hp--;
-        if (b.hp <= 0) { b.alive = false; playClearSound(); }
-        brickHit = true;
+        const hitPos = clamp(
+          (ball.x - paddleXRef.current) / PADDLE_WIDTH,
+          0,
+          1,
+        );
+        const angle = (hitPos - 0.5) * Math.PI * 0.7;
+        const speed = clamp(getSpeed(ball.vx, ball.vy), 1, MAX_BALL_SPEED);
 
-        // Determine bounce direction
-        const overlapLeft = ball.x + BALL_SIZE / 2 - bx;
-        const overlapRight = bx + BRICK_W - (ball.x - BALL_SIZE / 2);
-        const overlapTop = ball.y + BALL_SIZE / 2 - by;
-        const overlapBottom = by + BRICK_H - (ball.y - BALL_SIZE / 2);
-        const minH = Math.min(overlapLeft, overlapRight);
-        const minV = Math.min(overlapTop, overlapBottom);
+        ball.vx = Math.sin(angle) * speed;
+        ball.vy = -Math.cos(angle) * speed;
+        ball.y = paddleY - BALL_SIZE / 2;
 
-        if (minH < minV) {
-          ball.vx = -ball.vx;
-        } else {
-          ball.vy = -ball.vy;
-        }
-
-        const newScore = scoreRef.current + 10;
-        setScore(newScore);
-        ballScale.value = withSpring(1.3, { damping: 10 }, () => {
-          ballScale.value = withSpring(1);
+        triggerHaptic();
+        paddleScale.value = withSpring(1.1, { damping: 10 }, () => {
+          paddleScale.value = withSpring(1);
         });
-        break;
       }
-    }
-    if (brickHit) {
-      setBricks(newBricks);
-      const remaining = newBricks.filter((b) => b.alive);
-      if (remaining.length === 0) {
-        const curDiff = diffRef.current;
-        setLevel((l) => l + 1);
-        const newBrickSet = createBricks(levelRef.current + 1, curDiff.rows);
-        setBricks(newBrickSet);
-        setRunning(false);
-        initBall(curDiff.speed);
-        setPaddleX(width / 2 - PADDLE_WIDTH / 2);
-        setGameWon(true);
-      }
-    }
 
-    // Miss ball
-    if (ball.y > height) {
-      const newLives = livesRef.current - 1;
-      setLives(newLives);
-      if (newLives <= 0) {
-        setGameOver(true);
-        setRunning(false);
-      } else {
-        setRunning(false);
-        initBall(diffRef.current.speed);
-      }
-    }
+      const currentBricks = bricksRef.current;
+      let nextBricks = null;
 
-    ballX.value = ball.x;
-    ballY.value = ball.y;
-  }, [ballScale, ballX, ballY, initBall, paddleScale, playClearSound]);
+      for (let i = 0; i < currentBricks.length; i++) {
+        const brick = currentBricks[i];
+        if (!brick.alive) continue;
+
+        const bx = BRICK_LEFT_OFFSET + brick.col * BRICK_W;
+        const by = BRICK_TOP + brick.row * BRICK_H;
+
+        if (
+          ball.x + BALL_SIZE / 2 > bx &&
+          ball.x - BALL_SIZE / 2 < bx + BRICK_W &&
+          ball.y + BALL_SIZE / 2 > by &&
+          ball.y - BALL_SIZE / 2 < by + BRICK_H
+        ) {
+          nextBricks = [...currentBricks];
+          const updatedBrick = { ...brick, hp: brick.hp - 1 };
+
+          if (updatedBrick.hp <= 0) {
+            updatedBrick.alive = false;
+            aliveBricksRef.current = Math.max(0, aliveBricksRef.current - 1);
+            playClearSound();
+          }
+
+          nextBricks[i] = updatedBrick;
+
+          const overlapLeft = ball.x + BALL_SIZE / 2 - bx;
+          const overlapRight = bx + BRICK_W - (ball.x - BALL_SIZE / 2);
+          const overlapTop = ball.y + BALL_SIZE / 2 - by;
+          const overlapBottom = by + BRICK_H - (ball.y - BALL_SIZE / 2);
+          const minH = Math.min(overlapLeft, overlapRight);
+          const minV = Math.min(overlapTop, overlapBottom);
+
+          if (minH < minV) {
+            ball.vx = -ball.vx;
+            ball.x += Math.sign(ball.vx) * Math.max(1, minH);
+          } else {
+            ball.vy = -ball.vy;
+            ball.y += Math.sign(ball.vy) * Math.max(1, minV);
+          }
+
+          scoreRef.current += 10;
+          scheduleScoreUpdate();
+
+          ballScale.value = withSpring(1.2, { damping: 12 }, () => {
+            ballScale.value = withSpring(1);
+          });
+          break;
+        }
+      }
+
+      if (nextBricks) {
+        bricksRef.current = nextBricks;
+        setBricks(nextBricks);
+
+        if (aliveBricksRef.current <= 0) {
+          finishLevel();
+        }
+      }
+
+      if (ball.y - BALL_SIZE / 2 > height) {
+        loseLife();
+      }
+
+      ballX.value = ball.x;
+      ballY.value = ball.y;
+    },
+    [
+      ballScale,
+      ballX,
+      ballY,
+      finishLevel,
+      loseLife,
+      paddleScale,
+      playClearSound,
+      scheduleScoreUpdate,
+      triggerHaptic,
+    ],
+  );
+
+  const gameLoop = useCallback(
+    (timestamp) => {
+      if (lastFrameTimeRef.current == null) {
+        lastFrameTimeRef.current = timestamp;
+      }
+
+      const rawDelta = timestamp - lastFrameTimeRef.current;
+      const deltaMs = clamp(rawDelta, 0, MAX_FRAME_DELTA_MS);
+      lastFrameTimeRef.current = timestamp;
+
+      if (runningRef.current) {
+        const ball = ballRef.current;
+        const moveDistance =
+          getSpeed(ball.vx, ball.vy) * (deltaMs / GAME_STEP_MS);
+        const subSteps = Math.max(
+          1,
+          Math.ceil(moveDistance / MAX_PHYSICS_STEP),
+        );
+        const stepScale = deltaMs / GAME_STEP_MS / subSteps;
+
+        for (let i = 0; i < subSteps; i++) {
+          runPhysicsStep(stepScale);
+          if (!runningRef.current) break;
+        }
+      }
+
+      animationFrameRef.current = requestAnimationFrame(gameLoop);
+    },
+    [runPhysicsStep],
+  );
 
   useEffect(() => {
-    const interval = 1000 / GAME_FPS;
-    loopRef.current = setInterval(gameLoop, interval);
+    animationFrameRef.current = requestAnimationFrame(gameLoop);
+
     return () => {
-      if (loopRef.current) clearInterval(loopRef.current);
+      if (animationFrameRef.current != null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      if (scoreUpdateFrameRef.current != null) {
+        cancelAnimationFrame(scoreUpdateFrameRef.current);
+        scoreUpdateFrameRef.current = null;
+      }
     };
   }, [gameLoop]);
 
@@ -314,14 +471,17 @@ export default function BreakoutGame() {
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderMove: (_, g) => {
-        const newX = Math.max(
-          0,
-          Math.min(width - PADDLE_WIDTH, g.moveX - PADDLE_WIDTH / 2),
-        );
-        setPaddleX(newX);
+        setPaddlePosition(g.moveX - PADDLE_WIDTH / 2);
       },
       onPanResponderRelease: () => {
-        if (!running && !gameOver && lives > 0) {
+        if (
+          !runningRef.current &&
+          !gameOverRef.current &&
+          !gameWonRef.current &&
+          livesRef.current > 0
+        ) {
+          lastFrameTimeRef.current = null;
+          runningRef.current = true;
           setRunning(true);
         }
       },
@@ -329,44 +489,47 @@ export default function BreakoutGame() {
   ).current;
 
   const handleBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     router.back();
-  }, []);
+  }, [triggerHaptic]);
 
-  // 发放奖励
   useEffect(() => {
-    if ((!gameOver && !gameWon) || rewardGivenRef.current) return;
-    rewardGivenRef.current = true;
-    const coins = gameWon ? 10 : 5;
-    const exp = gameWon ? 10 : 5;
-    addGameReward({ coins, exp }).catch(() => {});
-  }, [gameOver, gameWon]);
+    if (gameWon && !rewardedLevelsRef.current.has(level)) {
+      rewardedLevelsRef.current.add(level);
+      addGameReward({ coins: 10, exp: 10 }).catch(() => {});
+      return;
+    }
+
+    if (gameOver && !gameOverRewardGivenRef.current) {
+      gameOverRewardGivenRef.current = true;
+      addGameReward({ coins: 5, exp: 5 }).catch(() => {});
+    }
+  }, [gameOver, gameWon, level]);
 
   const restartGame = useCallback(() => {
-    rewardGivenRef.current = false;
-    const curDiff = difficulty;
+    const curDiff = diffRef.current;
     if (!curDiff) return;
+
+    rewardedLevelsRef.current = new Set();
+    gameOverRewardGivenRef.current = false;
     setScore(0);
+    scoreRef.current = 0;
     setLives(3);
+    livesRef.current = 3;
     setLevel(1);
-    setGameOver(false);
-    setGameWon(false);
-    setRunning(false);
-    setBricks(createBricks(1, curDiff.rows));
-    setPaddleX(width / 2 - PADDLE_WIDTH / 2);
-    initBall(curDiff.speed);
-    overlayOpacity.value = 0;
-  }, [difficulty, initBall, overlayOpacity]);
+    levelRef.current = 1;
+    resetRound(curDiff, 1);
+  }, [resetRound]);
 
   const nextLevel = useCallback(() => {
-    const curDiff = difficulty;
+    const curDiff = diffRef.current;
     if (!curDiff) return;
-    setGameWon(false);
-    setRunning(false);
-    setPaddleX(width / 2 - PADDLE_WIDTH / 2);
-    initBall(curDiff.speed);
-    overlayOpacity.value = 0;
-  }, [difficulty, initBall, overlayOpacity]);
+
+    const upcomingLevel = levelRef.current + 1;
+    setLevel(upcomingLevel);
+    levelRef.current = upcomingLevel;
+    resetRound(curDiff, upcomingLevel);
+  }, [resetRound]);
 
   const ballAnimStyle = useAnimatedStyle(() => ({
     position: "absolute",
@@ -378,6 +541,8 @@ export default function BreakoutGame() {
   }));
 
   const paddleAnimStyle = useAnimatedStyle(() => ({
+    left: paddleX.value,
+    top: height * PADDLE_Y_RATIO,
     transform: [{ scaleX: paddleScale.value }],
   }));
 
@@ -385,52 +550,37 @@ export default function BreakoutGame() {
     transform: [{ scale: ballScale.value === 1 ? 1 : ballScale.value }],
   }));
 
-  // 难度选择界面
-  if (!difficulty) {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader title="打砖块" onBack={handleBack} />
-        <View style={s.modeWrap}>
-          <Text style={s.modeTitle}>选择难度</Text>
-          {DIFFICULTIES.map((d) => (
-            <TouchableOpacity
-              key={d.label}
-              style={s.modeBtn}
-              onPress={() => startGame(d)}
-              activeOpacity={0.7}
-            >
-              <Text style={s.modeLabel}>{d.label}</Text>
-              <Text style={s.modeDesc}>{d.desc}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title={`打砖块 ${difficulty.label}`} onBack={handleBack} />
+      <GameHeader
+        title={`打砖块 ${difficulty.label}`}
+        onBack={handleBack}
+        rightContent={
+          <TouchableOpacity
+            style={styles.gameActionBtn}
+            onPress={() => {
+              triggerHaptic();
+              restartGame();
+            }}
+          >
+            <Text style={styles.gameActionText}>↻</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <View style={styles.infoRow}>
         <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
           得分：{score}
         </Animated.Text>
-        <Text style={styles.levelText}>Lv.{level}</Text>
+        <Text style={styles.levelText}>第{level}关</Text>
         <Text style={styles.livesText}>{"❤️".repeat(Math.max(0, lives))}</Text>
-        <View style={styles.infoActions}>
-          <TouchableOpacity style={s.gameActionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restartGame(); }}>
-            <Text style={s.gameActionText}>↻</Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       <View style={styles.gameArea} {...panResponder.panHandlers}>
-        {/* Bricks */}
         {bricks.map((b, i) =>
           b.alive ? (
             <View
-              key={i}
+              key={`${b.row}-${b.col}-${i}`}
               style={[
                 styles.brick,
                 {
@@ -448,17 +598,8 @@ export default function BreakoutGame() {
           ) : null,
         )}
 
-        {/* Ball */}
         <Animated.View style={[styles.ball, ballAnimStyle]} />
-
-        {/* Paddle */}
-        <Animated.View
-          style={[
-            styles.paddle,
-            paddleAnimStyle,
-            { left: paddleX, top: height * PADDLE_Y_RATIO },
-          ]}
-        />
+        <Animated.View style={[styles.paddle, paddleAnimStyle]} />
       </View>
 
       {!running && !gameOver && !gameWon && (
@@ -477,12 +618,12 @@ export default function BreakoutGame() {
             stats={[{ label: "最终得分", value: score }]}
             primaryLabel="再来一局"
             onPrimaryPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              triggerHaptic();
               restartGame();
             }}
             secondaryLabel="返回首页"
             onSecondaryPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              triggerHaptic();
               router.back();
             }}
           />
@@ -499,12 +640,12 @@ export default function BreakoutGame() {
             stats={[{ label: "得分", value: score }]}
             primaryLabel="下一关"
             onPrimaryPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              triggerHaptic();
               nextLevel();
             }}
             secondaryLabel="返回首页"
             onSecondaryPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              triggerHaptic();
               router.back();
             }}
           />
@@ -514,44 +655,6 @@ export default function BreakoutGame() {
   );
 }
 
-const s = StyleSheet.create({
-  modeWrap: { flex: 1, paddingHorizontal: 24, paddingTop: 50 },
-  modeTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#fff",
-    textAlign: "center",
-    marginBottom: 30,
-  },
-  modeBtn: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: COLORS.card,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderRadius: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  modeLabel: { fontSize: 20, fontWeight: "700", color: "#fff" },
-  modeDesc: { fontSize: 14, color: "#d7def6", fontWeight: "500" },
-  gameActionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(139,154,190,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  gameActionText: {
-    color: COLORS.textMuted,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-});
-
 const styles = StyleSheet.create({
   container: sharedStyles.container,
   infoRow: {
@@ -560,11 +663,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 16,
     paddingVertical: 6,
-  },
-  infoActions: {
-    flexDirection: "row",
-    gap: 8,
-    marginLeft: 8,
   },
   scoreText: { fontSize: 18, fontWeight: "bold", color: "#ff647a" },
   levelText: { fontSize: 14, fontWeight: "600", color: "#39e7ff" },
@@ -584,11 +682,6 @@ const styles = StyleSheet.create({
     borderRadius: BALL_SIZE / 2,
     borderWidth: 2,
     borderColor: "#ff4578",
-    shadowColor: "#ff4578",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 4,
-    elevation: 5,
   },
   paddle: {
     position: "absolute",
@@ -596,11 +689,6 @@ const styles = StyleSheet.create({
     height: PADDLE_HEIGHT,
     backgroundColor: "#42a5f5",
     borderRadius: PADDLE_HEIGHT / 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
   },
   tapHint: {
     position: "absolute",
@@ -612,4 +700,22 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   tapHintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  gameActionBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(139,154,190,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  gameActionText: {
+    color: COLORS.textMuted,
+    fontSize: 26,
+    fontWeight: "800",
+  },
 });
