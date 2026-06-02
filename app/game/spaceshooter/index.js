@@ -1,7 +1,7 @@
-import * as Haptics from 'expo-haptics';
-import { Audio } from 'expo-av';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Image,
@@ -11,20 +11,20 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 
@@ -57,39 +57,39 @@ const ENEMY_CONFIG = {
     hp: 1,
     speed: 138,
     score: 10,
-    assetKey: 'enemyBasicFighter',
+    assetKey: "enemyBasicFighter",
   },
   fast: {
     hp: 1,
     speed: 210,
     score: 15,
-    assetKey: 'enemyFastFighter',
+    assetKey: "enemyFastFighter",
   },
   red: {
     hp: 3,
     speed: 118,
     score: 30,
-    assetKey: 'enemyRedFighter',
+    assetKey: "enemyRedFighter",
   },
 };
 
 const SPACE_ASSET_SLOTS = {
-  background: require('../../../assets/images/spaceshooter/background.png'),
-  playerFighter: require('../../../assets/images/spaceshooter/player.png'),
-  playerShieldFighter: require('../../../assets/images/spaceshooter/player-shield.png'),
-  playerSpreadFighter: require('../../../assets/images/spaceshooter/player-spread.png'),
-  enemyBasicFighter: require('../../../assets/images/spaceshooter/enemy.png'),
-  enemyFastFighter: require('../../../assets/images/spaceshooter/enemy.png'),
-  enemyRedFighter: require('../../../assets/images/spaceshooter/enemy.png'),
-  playerBullet: require('../../../assets/images/spaceshooter/bullet.png'),
+  background: require("../../../assets/images/spaceshooter/background.png"),
+  playerFighter: require("../../../assets/images/spaceshooter/player.png"),
+  playerShieldFighter: require("../../../assets/images/spaceshooter/player-shield.png"),
+  playerSpreadFighter: require("../../../assets/images/spaceshooter/player-spread.png"),
+  enemyBasicFighter: require("../../../assets/images/spaceshooter/enemy.png"),
+  enemyFastFighter: require("../../../assets/images/spaceshooter/enemy.png"),
+  enemyRedFighter: require("../../../assets/images/spaceshooter/enemy.png"),
+  playerBullet: require("../../../assets/images/spaceshooter/bullet.png"),
   enemyExplosion: null,
-  spreadPowerup: require('../../../assets/images/spaceshooter/powerup-spread.png'),
-  shieldPowerup: require('../../../assets/images/spaceshooter/powerup-shield.png'),
+  spreadPowerup: require("../../../assets/images/spaceshooter/powerup-spread.png"),
+  shieldPowerup: require("../../../assets/images/spaceshooter/powerup-shield.png"),
 };
 
-const SOUND_EXPLOSION = require('../../../assets/audio/feijibaozha.mp3');
-const SOUND_POWERUP = require('../../../assets/audio/huodedaoju.mp3');
-const SOUND_HIT = require('../../../assets/audio/weidazhong.mp3');
+const SOUND_EXPLOSION = require("../../../assets/audio/feijibaozha.mp3");
+const SOUND_POWERUP = require("../../../assets/audio/huodedaoju.mp3");
+const SOUND_HIT = require("../../../assets/audio/weidazhong.mp3");
 
 const STAR_FIELD = Array.from({ length: 48 }, (_, index) => ({
   id: `star-${index}`,
@@ -110,9 +110,10 @@ const rectsOverlap = (a, b) =>
   a.y < b.y + b.height &&
   a.y + a.height > b.y;
 
-const getPlayerTop = (arenaHeight) => arenaHeight - PLAYER_BOTTOM - PLAYER_HEIGHT;
+const getPlayerTop = (arenaHeight) =>
+  arenaHeight - PLAYER_BOTTOM - PLAYER_HEIGHT;
 
-function AssetImage({ source, style, resizeMode = 'contain', children }) {
+function AssetImage({ source, style, resizeMode = "contain", children }) {
   if (!source) return children;
 
   return <Image source={source} style={style} resizeMode={resizeMode} />;
@@ -170,7 +171,9 @@ function PlayerShip({ shieldActive, spreadActive }) {
 
   return (
     <View style={styles.playerFrame}>
-      {shieldActive && !SPACE_ASSET_SLOTS.playerShieldFighter && <View style={styles.shieldBubble} />}
+      {shieldActive && !SPACE_ASSET_SLOTS.playerShieldFighter && (
+        <View style={styles.shieldBubble} />
+      )}
       <AssetImage source={assetSource} style={assetStyle}>
         <View style={styles.playerPlaceholder}>
           <View style={styles.playerNose} />
@@ -188,12 +191,20 @@ function PlayerShip({ shieldActive, spreadActive }) {
 }
 
 function BulletSprite({ bullet }) {
-  const angle = bullet.vx === 0 ? '0deg' : bullet.vx < 0 ? '-13deg' : '13deg';
-  const bulletAssetStyle = [styles.assetFill, { transform: [{ rotate: angle }] }];
+  const angle = bullet.vx === 0 ? "0deg" : bullet.vx < 0 ? "-13deg" : "13deg";
+  const bulletAssetStyle = [
+    styles.assetFill,
+    { transform: [{ rotate: angle }] },
+  ];
 
   return (
-    <AssetImage source={SPACE_ASSET_SLOTS.playerBullet} style={bulletAssetStyle}>
-      <View style={[styles.bulletFallback, { transform: [{ rotate: angle }] }]} />
+    <AssetImage
+      source={SPACE_ASSET_SLOTS.playerBullet}
+      style={bulletAssetStyle}
+    >
+      <View
+        style={[styles.bulletFallback, { transform: [{ rotate: angle }] }]}
+      />
     </AssetImage>
   );
 }
@@ -205,14 +216,17 @@ function EnemyFighter({ enemy }) {
 
   return (
     <View style={styles.enemyFrame}>
-      {enemy.enemyType === 'fast' && <View style={styles.fastEnemyAura} />}
-      {enemy.enemyType === 'red' && <View style={styles.redEnemyAura} />}
-      <AssetImage source={assetSource} style={[styles.assetFill, styles.enemyAsset]}>
+      {enemy.enemyType === "fast" && <View style={styles.fastEnemyAura} />}
+      {enemy.enemyType === "red" && <View style={styles.redEnemyAura} />}
+      <AssetImage
+        source={assetSource}
+        style={[styles.assetFill, styles.enemyAsset]}
+      >
         <View
           style={[
             styles.enemyPlaceholder,
-            enemy.enemyType === 'fast' && styles.fastEnemy,
-            enemy.enemyType === 'red' && styles.redEnemy,
+            enemy.enemyType === "fast" && styles.fastEnemy,
+            enemy.enemyType === "red" && styles.redEnemy,
           ]}
         >
           <View style={styles.enemyCockpit} />
@@ -234,31 +248,53 @@ function EnemyFighter({ enemy }) {
 }
 
 function PowerupSprite({ type }) {
-  const isSpread = type === 'spread';
+  const isSpread = type === "spread";
   const assetSource = isSpread
     ? SPACE_ASSET_SLOTS.spreadPowerup
     : SPACE_ASSET_SLOTS.shieldPowerup;
 
   return (
     <AssetImage source={assetSource} style={styles.assetFill}>
-      <View style={[styles.powerupFallback, isSpread ? styles.spreadPowerup : styles.shieldPowerup]}>
-        <Text style={styles.powerupText}>{isSpread ? 'S' : '盾'}</Text>
+      <View
+        style={[
+          styles.powerupFallback,
+          isSpread ? styles.spreadPowerup : styles.shieldPowerup,
+        ]}
+      >
+        <Text style={styles.powerupText}>{isSpread ? "S" : "盾"}</Text>
       </View>
     </AssetImage>
   );
 }
 
 function ExplosionSprite({ explosion }) {
-  const progress = clamp((Date.now() - explosion.createdAt) / EXPLOSION_DURATION_MS, 0, 1);
+  const progress = clamp(
+    (Date.now() - explosion.createdAt) / EXPLOSION_DURATION_MS,
+    0,
+    1,
+  );
   const scaleValue = 0.65 + progress * 0.65;
   const opacity = 1 - progress;
 
   return (
-    <View style={[styles.explosionFrame, { opacity, transform: [{ scale: scaleValue }] }]}>
-      <AssetImage source={SPACE_ASSET_SLOTS.enemyExplosion} style={styles.assetFill}>
+    <View
+      style={[
+        styles.explosionFrame,
+        { opacity, transform: [{ scale: scaleValue }] },
+      ]}
+    >
+      <AssetImage
+        source={SPACE_ASSET_SLOTS.enemyExplosion}
+        style={styles.assetFill}
+      >
         <View style={styles.explosionFallback}>
           <View style={styles.explosionCore} />
-          <View style={[styles.explosionRing, explosion.kind === 'shield' && styles.shieldExplosionRing]} />
+          <View
+            style={[
+              styles.explosionRing,
+              explosion.kind === "shield" && styles.shieldExplosionRing,
+            ]}
+          />
         </View>
       </AssetImage>
     </View>
@@ -326,9 +362,24 @@ export default function SpaceShooterGame() {
 
   useEffect(() => {
     (async () => {
-      try { const { sound } = await Audio.Sound.createAsync(SOUND_EXPLOSION, { volume: 0.45 }); explosionSoundRef.current = sound; } catch {}
-      try { const { sound } = await Audio.Sound.createAsync(SOUND_POWERUP, { volume: 0.5 }); powerupSoundRef.current = sound; } catch {}
-      try { const { sound } = await Audio.Sound.createAsync(SOUND_HIT, { volume: 0.5 }); hitSoundRef.current = sound; } catch {}
+      try {
+        const { sound } = await Audio.Sound.createAsync(SOUND_EXPLOSION, {
+          volume: 0.45,
+        });
+        explosionSoundRef.current = sound;
+      } catch {}
+      try {
+        const { sound } = await Audio.Sound.createAsync(SOUND_POWERUP, {
+          volume: 0.5,
+        });
+        powerupSoundRef.current = sound;
+      } catch {}
+      try {
+        const { sound } = await Audio.Sound.createAsync(SOUND_HIT, {
+          volume: 0.5,
+        });
+        hitSoundRef.current = sound;
+      } catch {}
     })();
     return () => {
       if (explosionSoundRef.current) explosionSoundRef.current.unloadAsync();
@@ -338,13 +389,25 @@ export default function SpaceShooterGame() {
   }, []);
 
   const playExplosion = useCallback(() => {
-    if (explosionSoundRef.current) { try { explosionSoundRef.current.replayAsync(); } catch {} }
+    if (explosionSoundRef.current) {
+      try {
+        explosionSoundRef.current.replayAsync();
+      } catch {}
+    }
   }, []);
   const playPowerup = useCallback(() => {
-    if (powerupSoundRef.current) { try { powerupSoundRef.current.replayAsync(); } catch {} }
+    if (powerupSoundRef.current) {
+      try {
+        powerupSoundRef.current.replayAsync();
+      } catch {}
+    }
   }, []);
   const playHit = useCallback(() => {
-    if (hitSoundRef.current) { try { hitSoundRef.current.replayAsync(); } catch {} }
+    if (hitSoundRef.current) {
+      try {
+        hitSoundRef.current.replayAsync();
+      } catch {}
+    }
   }, []);
 
   useEffect(() => {
@@ -358,12 +421,12 @@ export default function SpaceShooterGame() {
     }
   }, []);
 
-  const addExplosion = useCallback((x, y, kind = 'enemy') => {
+  const addExplosion = useCallback((x, y, kind = "enemy") => {
     const now = Date.now();
     setExplosions((prev) => [
       ...prev,
       {
-        id: makeId('explosion'),
+        id: makeId("explosion"),
         x,
         y,
         kind,
@@ -375,8 +438,14 @@ export default function SpaceShooterGame() {
 
   const updatePowerClock = useCallback((now) => {
     const nextTimers = {
-      spread: Math.max(0, Math.ceil((powerEndsRef.current.spread - now) / 1000)),
-      shield: Math.max(0, Math.ceil((powerEndsRef.current.shield - now) / 1000)),
+      spread: Math.max(
+        0,
+        Math.ceil((powerEndsRef.current.spread - now) / 1000),
+      ),
+      shield: Math.max(
+        0,
+        Math.ceil((powerEndsRef.current.shield - now) / 1000),
+      ),
     };
 
     if (
@@ -395,8 +464,14 @@ export default function SpaceShooterGame() {
       [type]: now + POWER_DURATION_MS,
     };
     const nextTimers = {
-      spread: Math.max(0, Math.ceil((powerEndsRef.current.spread - now) / 1000)),
-      shield: Math.max(0, Math.ceil((powerEndsRef.current.shield - now) / 1000)),
+      spread: Math.max(
+        0,
+        Math.ceil((powerEndsRef.current.spread - now) / 1000),
+      ),
+      shield: Math.max(
+        0,
+        Math.ceil((powerEndsRef.current.shield - now) / 1000),
+      ),
     };
     powerTimerRef.current = nextTimers;
     setPowerTimers(nextTimers);
@@ -436,7 +511,7 @@ export default function SpaceShooterGame() {
     const spreadActive = powerEndsRef.current.spread > Date.now();
     const nextBullets = [
       {
-        id: makeId('bullet'),
+        id: makeId("bullet"),
         x: playerCenterX - BULLET_W / 2,
         y: startY,
         vx: 0,
@@ -447,14 +522,14 @@ export default function SpaceShooterGame() {
     if (spreadActive) {
       nextBullets.push(
         {
-          id: makeId('bullet'),
+          id: makeId("bullet"),
           x: playerCenterX - BULLET_W / 2,
           y: startY + 4,
           vx: -SPREAD_BULLET_X_SPEED,
           vy: -BULLET_SPEED * 0.95,
         },
         {
-          id: makeId('bullet'),
+          id: makeId("bullet"),
           x: playerCenterX - BULLET_W / 2,
           y: startY + 4,
           vx: SPREAD_BULLET_X_SPEED,
@@ -469,11 +544,11 @@ export default function SpaceShooterGame() {
   const createEnemyDrop = useCallback(() => {
     const arenaWidth = arenaRef.current.width;
     const roll = Math.random();
-    const enemyType = roll > 0.78 ? 'red' : roll > 0.58 ? 'fast' : 'basic';
+    const enemyType = roll > 0.78 ? "red" : roll > 0.58 ? "fast" : "basic";
     const config = ENEMY_CONFIG[enemyType];
 
     const enemy = {
-      id: makeId('enemy'),
+      id: makeId("enemy"),
       x: Math.random() * Math.max(0, arenaWidth - ENEMY_SIZE),
       y: -ENEMY_SIZE,
       enemyType,
@@ -485,9 +560,9 @@ export default function SpaceShooterGame() {
     let powerup = null;
 
     if (Math.random() < POWERUP_SPAWN_CHANCE) {
-      const type = Math.random() > 0.5 ? 'spread' : 'shield';
+      const type = Math.random() > 0.5 ? "spread" : "shield";
       powerup = {
-        id: makeId('powerup'),
+        id: makeId("powerup"),
         x: Math.random() * Math.max(0, arenaWidth - POWERUP_SIZE),
         y: -POWERUP_SIZE,
         type,
@@ -497,209 +572,225 @@ export default function SpaceShooterGame() {
     return { enemy, powerup };
   }, []);
 
-  const gameLoopFn = useCallback((frameTime = 0) => {
-    if (gameOverRef.current || !gameStartedRef.current) return;
+  const gameLoopFn = useCallback(
+    (frameTime = 0) => {
+      if (gameOverRef.current || !gameStartedRef.current) return;
 
-    const now = Date.now();
-    const lastFrameTime = lastFrameTimeRef.current || frameTime;
-    const dt = clamp((frameTime - lastFrameTime) / 1000, 0.001, 0.034);
-    const currentArena = arenaRef.current;
-    lastFrameTimeRef.current = frameTime;
+      const now = Date.now();
+      const lastFrameTime = lastFrameTimeRef.current || frameTime;
+      const dt = clamp((frameTime - lastFrameTime) / 1000, 0.001, 0.034);
+      const currentArena = arenaRef.current;
+      lastFrameTimeRef.current = frameTime;
 
-    updatePowerClock(now);
+      updatePowerClock(now);
 
-    driftRef.current = (driftRef.current + dt * 34) % Math.max(1, currentArena.height);
-    if (frameTime - driftPublishRef.current > 80) {
-      driftPublishRef.current = frameTime;
-      setSpaceDrift(driftRef.current);
-    }
+      driftRef.current =
+        (driftRef.current + dt * 34) % Math.max(1, currentArena.height);
+      if (frameTime - driftPublishRef.current > 80) {
+        driftPublishRef.current = frameTime;
+        setSpaceDrift(driftRef.current);
+      }
 
-    const playerRect = {
-      x: playerXRef.current + PLAYER_WIDTH * 0.16,
-      y: getPlayerTop(currentArena.height) + PLAYER_HEIGHT * 0.08,
-      width: PLAYER_WIDTH * 0.68,
-      height: PLAYER_HEIGHT * 0.82,
-    };
+      const playerRect = {
+        x: playerXRef.current + PLAYER_WIDTH * 0.16,
+        y: getPlayerTop(currentArena.height) + PLAYER_HEIGHT * 0.08,
+        width: PLAYER_WIDTH * 0.68,
+        height: PLAYER_HEIGHT * 0.82,
+      };
 
-    let nextBullets = bulletsRef.current
-      .map((bullet) => ({
-        ...bullet,
-        x: bullet.x + bullet.vx * dt,
-        y: bullet.y + bullet.vy * dt,
-      }))
-      .filter(
-        (bullet) =>
-          bullet.y > -BULLET_H &&
-          bullet.x > -BULLET_W * 3 &&
-          bullet.x < currentArena.width + BULLET_W * 3,
+      let nextBullets = bulletsRef.current
+        .map((bullet) => ({
+          ...bullet,
+          x: bullet.x + bullet.vx * dt,
+          y: bullet.y + bullet.vy * dt,
+        }))
+        .filter(
+          (bullet) =>
+            bullet.y > -BULLET_H &&
+            bullet.x > -BULLET_W * 3 &&
+            bullet.x < currentArena.width + BULLET_W * 3,
+        );
+
+      let nextEnemies = enemiesRef.current
+        .map((enemy) => ({
+          ...enemy,
+          y: enemy.y + enemy.speed * dt,
+        }))
+        .filter((enemy) => enemy.y < currentArena.height + ENEMY_SIZE);
+
+      let nextPowerups = powerupsRef.current
+        .map((powerup) => ({
+          ...powerup,
+          y: powerup.y + POWERUP_SPEED * dt,
+        }))
+        .filter((powerup) => powerup.y < currentArena.height + POWERUP_SIZE);
+
+      if (now >= nextFireAtRef.current) {
+        nextBullets = [...nextBullets, ...createPlayerBullets()];
+        nextFireAtRef.current = now + FIRE_INTERVAL;
+      }
+
+      if (now >= nextSpawnAtRef.current) {
+        const { enemy, powerup } = createEnemyDrop();
+        nextEnemies = [...nextEnemies, enemy];
+        if (powerup) nextPowerups = [...nextPowerups, powerup];
+        nextSpawnAtRef.current = now + ENEMY_SPAWN_INTERVAL;
+      }
+
+      const keptBullets = [];
+      const destroyedEnemyIds = new Set();
+      const explosionQueue = [];
+      let scoreGain = 0;
+
+      for (const bullet of nextBullets) {
+        let hitEnemy = null;
+        for (const enemy of nextEnemies) {
+          if (destroyedEnemyIds.has(enemy.id)) continue;
+          const enemyRect = {
+            x: enemy.x + ENEMY_SIZE * 0.08,
+            y: enemy.y + ENEMY_SIZE * 0.08,
+            width: ENEMY_SIZE * 0.84,
+            height: ENEMY_SIZE * 0.84,
+          };
+          const bulletRect = {
+            x: bullet.x,
+            y: bullet.y,
+            width: BULLET_W,
+            height: BULLET_H,
+          };
+
+          if (rectsOverlap(bulletRect, enemyRect)) {
+            hitEnemy = enemy;
+            break;
+          }
+        }
+
+        if (!hitEnemy) {
+          keptBullets.push(bullet);
+          continue;
+        }
+
+        hitEnemy.hp -= 1;
+        if (hitEnemy.hp <= 0) {
+          destroyedEnemyIds.add(hitEnemy.id);
+          scoreGain += ENEMY_CONFIG[hitEnemy.enemyType].score;
+          explosionQueue.push({
+            x: hitEnemy.x + ENEMY_SIZE / 2,
+            y: hitEnemy.y + ENEMY_SIZE / 2,
+            kind: "enemy",
+          });
+          playExplosion();
+        }
+      }
+
+      nextBullets = keptBullets;
+      nextEnemies = nextEnemies.filter(
+        (enemy) => !destroyedEnemyIds.has(enemy.id),
       );
 
-    let nextEnemies = enemiesRef.current
-      .map((enemy) => ({
-        ...enemy,
-        y: enemy.y + enemy.speed * dt,
-      }))
-      .filter((enemy) => enemy.y < currentArena.height + ENEMY_SIZE);
+      if (scoreGain > 0) {
+        const nextScore = scoreRef.current + scoreGain;
+        scoreRef.current = nextScore;
+        setScore(nextScore);
+        scoreScale.value = withSpring(1.16, { damping: 10 }, () => {
+          scoreScale.value = withSpring(1);
+        });
+      }
 
-    let nextPowerups = powerupsRef.current
-      .map((powerup) => ({
-        ...powerup,
-        y: powerup.y + POWERUP_SPEED * dt,
-      }))
-      .filter((powerup) => powerup.y < currentArena.height + POWERUP_SIZE);
+      const collectedPowerupIds = new Set();
+      for (const powerup of nextPowerups) {
+        const powerupRect = {
+          x: powerup.x + POWERUP_SIZE * 0.12,
+          y: powerup.y + POWERUP_SIZE * 0.12,
+          width: POWERUP_SIZE * 0.76,
+          height: POWERUP_SIZE * 0.76,
+        };
 
-    if (now >= nextFireAtRef.current) {
-      nextBullets = [...nextBullets, ...createPlayerBullets()];
-      nextFireAtRef.current = now + FIRE_INTERVAL;
-    }
+        if (rectsOverlap(powerupRect, playerRect)) {
+          collectedPowerupIds.add(powerup.id);
+          activatePower(powerup.type);
+          playPowerup();
+        }
+      }
+      nextPowerups = nextPowerups.filter(
+        (powerup) => !collectedPowerupIds.has(powerup.id),
+      );
 
-    if (now >= nextSpawnAtRef.current) {
-      const { enemy, powerup } = createEnemyDrop();
-      nextEnemies = [...nextEnemies, enemy];
-      if (powerup) nextPowerups = [...nextPowerups, powerup];
-      nextSpawnAtRef.current = now + ENEMY_SPAWN_INTERVAL;
-    }
+      const shieldActive = powerEndsRef.current.shield > now;
+      const collidedEnemyIds = new Set();
+      let tookDamage = false;
 
-    const keptBullets = [];
-    const destroyedEnemyIds = new Set();
-    const explosionQueue = [];
-    let scoreGain = 0;
-
-    for (const bullet of nextBullets) {
-      let hitEnemy = null;
       for (const enemy of nextEnemies) {
-        if (destroyedEnemyIds.has(enemy.id)) continue;
         const enemyRect = {
           x: enemy.x + ENEMY_SIZE * 0.08,
           y: enemy.y + ENEMY_SIZE * 0.08,
           width: ENEMY_SIZE * 0.84,
           height: ENEMY_SIZE * 0.84,
         };
-        const bulletRect = {
-          x: bullet.x,
-          y: bullet.y,
-          width: BULLET_W,
-          height: BULLET_H,
-        };
 
-        if (rectsOverlap(bulletRect, enemyRect)) {
-          hitEnemy = enemy;
-          break;
+        if (rectsOverlap(enemyRect, playerRect)) {
+          collidedEnemyIds.add(enemy.id);
+          explosionQueue.push({
+            x: enemy.x + ENEMY_SIZE / 2,
+            y: enemy.y + ENEMY_SIZE / 2,
+            kind: shieldActive ? "shield" : "enemy",
+          });
+          playExplosion();
+          if (!shieldActive) tookDamage = true;
         }
       }
 
-      if (!hitEnemy) {
-        keptBullets.push(bullet);
-        continue;
+      if (collidedEnemyIds.size > 0) {
+        nextEnemies = nextEnemies.filter(
+          (enemy) => !collidedEnemyIds.has(enemy.id),
+        );
       }
 
-      hitEnemy.hp -= 1;
-      if (hitEnemy.hp <= 0) {
-        destroyedEnemyIds.add(hitEnemy.id);
-        scoreGain += ENEMY_CONFIG[hitEnemy.enemyType].score;
-        explosionQueue.push({
-          x: hitEnemy.x + ENEMY_SIZE / 2,
-          y: hitEnemy.y + ENEMY_SIZE / 2,
-          kind: 'enemy',
-        });
-        playExplosion();
+      if (tookDamage) {
+        addExplosion(
+          playerXRef.current + PLAYER_WIDTH / 2,
+          getPlayerTop(currentArena.height) + PLAYER_HEIGHT / 2,
+          "enemy",
+        );
+        loseLife();
       }
-    }
 
-    nextBullets = keptBullets;
-    nextEnemies = nextEnemies.filter((enemy) => !destroyedEnemyIds.has(enemy.id));
-
-    if (scoreGain > 0) {
-      const nextScore = scoreRef.current + scoreGain;
-      scoreRef.current = nextScore;
-      setScore(nextScore);
-      scoreScale.value = withSpring(1.16, { damping: 10 }, () => {
-        scoreScale.value = withSpring(1);
-      });
-    }
-
-    const collectedPowerupIds = new Set();
-    for (const powerup of nextPowerups) {
-      const powerupRect = {
-        x: powerup.x + POWERUP_SIZE * 0.12,
-        y: powerup.y + POWERUP_SIZE * 0.12,
-        width: POWERUP_SIZE * 0.76,
-        height: POWERUP_SIZE * 0.76,
-      };
-
-      if (rectsOverlap(powerupRect, playerRect)) {
-        collectedPowerupIds.add(powerup.id);
-        activatePower(powerup.type);
-        playPowerup();
+      if (explosionQueue.length > 0) {
+        const queuedExplosions = explosionQueue.map((explosion) => ({
+          ...explosion,
+          id: makeId("explosion"),
+          createdAt: now,
+          expiresAt: now + EXPLOSION_DURATION_MS,
+        }));
+        setExplosions((prev) =>
+          [...prev, ...queuedExplosions].filter(
+            (explosion) => explosion.expiresAt > now,
+          ),
+        );
+      } else if (explosionsRef.current.length > 0) {
+        setExplosions((prev) =>
+          prev.filter((explosion) => explosion.expiresAt > now),
+        );
       }
-    }
-    nextPowerups = nextPowerups.filter((powerup) => !collectedPowerupIds.has(powerup.id));
 
-    const shieldActive = powerEndsRef.current.shield > now;
-    const collidedEnemyIds = new Set();
-    let tookDamage = false;
+      setBullets(nextBullets);
+      setEnemies(nextEnemies);
+      setPowerups(nextPowerups);
 
-    for (const enemy of nextEnemies) {
-      const enemyRect = {
-        x: enemy.x + ENEMY_SIZE * 0.08,
-        y: enemy.y + ENEMY_SIZE * 0.08,
-        width: ENEMY_SIZE * 0.84,
-        height: ENEMY_SIZE * 0.84,
-      };
-
-      if (rectsOverlap(enemyRect, playerRect)) {
-        collidedEnemyIds.add(enemy.id);
-        explosionQueue.push({
-          x: enemy.x + ENEMY_SIZE / 2,
-          y: enemy.y + ENEMY_SIZE / 2,
-          kind: shieldActive ? 'shield' : 'enemy',
-        });
-        playExplosion();
-        if (!shieldActive) tookDamage = true;
-      }
-    }
-
-    if (collidedEnemyIds.size > 0) {
-      nextEnemies = nextEnemies.filter((enemy) => !collidedEnemyIds.has(enemy.id));
-    }
-
-    if (tookDamage) {
-      addExplosion(
-        playerXRef.current + PLAYER_WIDTH / 2,
-        getPlayerTop(currentArena.height) + PLAYER_HEIGHT / 2,
-        'enemy',
-      );
-      loseLife();
-    }
-
-    if (explosionQueue.length > 0) {
-      const queuedExplosions = explosionQueue.map((explosion) => ({
-        ...explosion,
-        id: makeId('explosion'),
-        createdAt: now,
-        expiresAt: now + EXPLOSION_DURATION_MS,
-      }));
-      setExplosions((prev) => [...prev, ...queuedExplosions].filter((explosion) => explosion.expiresAt > now));
-    } else if (explosionsRef.current.length > 0) {
-      setExplosions((prev) => prev.filter((explosion) => explosion.expiresAt > now));
-    }
-
-    setBullets(nextBullets);
-    setEnemies(nextEnemies);
-    setPowerups(nextPowerups);
-
-    gameLoopRef.current = requestAnimationFrame(gameLoopFn);
-  }, [
-    activatePower,
-    addExplosion,
-    createEnemyDrop,
-    createPlayerBullets,
-    loseLife,
-    playExplosion,
-    playPowerup,
-    scoreScale,
-    updatePowerClock,
-  ]);
+      gameLoopRef.current = requestAnimationFrame(gameLoopFn);
+    },
+    [
+      activatePower,
+      addExplosion,
+      createEnemyDrop,
+      createPlayerBullets,
+      loseLife,
+      playExplosion,
+      playPowerup,
+      scoreScale,
+      updatePowerClock,
+    ],
+  );
 
   const startGame = useCallback(() => {
     stopTimers();
@@ -741,15 +832,21 @@ export default function SpaceShooterGame() {
   }, [startGame]);
 
   const movePlayerTo = useCallback((screenX) => {
-    const nextX = clamp(screenX - PLAYER_WIDTH / 2, 0, arenaRef.current.width - PLAYER_WIDTH);
+    const nextX = clamp(
+      screenX - PLAYER_WIDTH / 2,
+      0,
+      arenaRef.current.width - PLAYER_WIDTH,
+    );
     playerXRef.current = nextX;
     setPlayerX(nextX);
   }, []);
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => gameStartedRef.current && !gameOverRef.current,
-      onMoveShouldSetPanResponder: () => gameStartedRef.current && !gameOverRef.current,
+      onStartShouldSetPanResponder: () =>
+        gameStartedRef.current && !gameOverRef.current,
+      onMoveShouldSetPanResponder: () =>
+        gameStartedRef.current && !gameOverRef.current,
       onPanResponderGrant: (_, gesture) => movePlayerTo(gesture.x0),
       onPanResponderMove: (_, gesture) => movePlayerTo(gesture.moveX),
     }),
@@ -762,10 +859,13 @@ export default function SpaceShooterGame() {
     };
     arenaRef.current = nextArena;
     setArena((prev) => {
-      if (prev.width === nextArena.width && prev.height === nextArena.height) return prev;
+      if (prev.width === nextArena.width && prev.height === nextArena.height)
+        return prev;
       return nextArena;
     });
-    setPlayerX((currentX) => clamp(currentX, 0, nextArena.width - PLAYER_WIDTH));
+    setPlayerX((currentX) =>
+      clamp(currentX, 0, nextArena.width - PLAYER_WIDTH),
+    );
   }, []);
 
   useEffect(() => stopTimers, [stopTimers]);
@@ -783,15 +883,22 @@ export default function SpaceShooterGame() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="太空射击" onBack={handleBack} />
+      <GameHeader
+        title="太空射击"
+        onBack={handleBack}
+        rightContent={
+          <View style={styles.infoActions}>
+            <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
+              <Text style={styles.restartText}>↻</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <View style={styles.infoRow}>
-        <View style={styles.infoActions}>
-          <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
-            <Text style={styles.restartText}>↻</Text>
-          </TouchableOpacity>
-        </View>
-        <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>得分 {score}</Animated.Text>
+        <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
+          得分 {score}
+        </Animated.Text>
         <Text style={styles.livesText}>生命 {lives}/3</Text>
         {spreadActive && (
           <View style={[styles.powerBadge, styles.spreadBadge]}>
@@ -805,7 +912,11 @@ export default function SpaceShooterGame() {
         )}
       </View>
 
-      <View style={styles.gameArea} onLayout={handleArenaLayout} {...panResponder.panHandlers}>
+      <View
+        style={styles.gameArea}
+        onLayout={handleArenaLayout}
+        {...panResponder.panHandlers}
+      >
         <SpaceBackdrop arena={arena} drift={spaceDrift} />
 
         {bullets.map((bullet) => (
@@ -906,8 +1017,8 @@ export default function SpaceShooterGame() {
             onClose={() => setGameOver(false)}
             reward={{ coins: 5, exp: 5 }}
             stats={[
-              { label: '最终得分', value: score },
-              bestScore > 0 && { label: '最高分', value: bestScore },
+              { label: "最终得分", value: score },
+              bestScore > 0 && { label: "最高分", value: bestScore },
             ].filter(Boolean)}
             primaryLabel="再来一局"
             onPrimaryPress={restartGame}
@@ -919,7 +1030,6 @@ export default function SpaceShooterGame() {
           />
         </Animated.View>
       )}
-
     </SafeAreaView>
   );
 }
@@ -927,7 +1037,7 @@ export default function SpaceShooterGame() {
 const styles = StyleSheet.create({
   container: sharedStyles.container,
   infoActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 8,
     marginRight: 8,
   },
@@ -935,82 +1045,82 @@ const styles = StyleSheet.create({
   restartText: sharedStyles.refreshBtnText,
   infoRow: {
     minHeight: 42,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    flexWrap: "wrap",
     gap: 9,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   scoreText: {
     fontSize: 17,
-    fontWeight: '900',
-    color: '#ffd166',
+    fontWeight: "900",
+    color: "#ffd166",
   },
   livesText: {
     fontSize: 14,
-    color: '#e7f6ff',
-    fontWeight: '800',
+    color: "#e7f6ff",
+    fontWeight: "800",
   },
   powerBadge: {
     minHeight: 24,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   spreadBadge: {
-    backgroundColor: '#e7a22a',
+    backgroundColor: "#e7a22a",
   },
   shieldBadge: {
-    backgroundColor: '#2f8fd3',
+    backgroundColor: "#2f8fd3",
   },
   powerText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: "900",
   },
   gameArea: {
     flex: 1,
-    overflow: 'hidden',
-    backgroundColor: '#08111f',
+    overflow: "hidden",
+    backgroundColor: "#08111f",
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#08111f',
+    backgroundColor: "#08111f",
   },
   spaceTint: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#07101f',
+    backgroundColor: "#07101f",
   },
   deepBand: {
-    position: 'absolute',
-    left: '-10%',
-    right: '-10%',
-    top: '24%',
-    height: '22%',
-    backgroundColor: 'rgba(20, 72, 112, 0.16)',
-    transform: [{ rotate: '-9deg' }],
+    position: "absolute",
+    left: "-10%",
+    right: "-10%",
+    top: "24%",
+    height: "22%",
+    backgroundColor: "rgba(20, 72, 112, 0.16)",
+    transform: [{ rotate: "-9deg" }],
   },
   horizonGlow: {
-    position: 'absolute',
+    position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    height: '35%',
-    backgroundColor: 'rgba(31, 91, 122, 0.18)',
+    height: "35%",
+    backgroundColor: "rgba(31, 91, 122, 0.18)",
   },
   star: {
-    position: 'absolute',
-    backgroundColor: '#f7fbff',
+    position: "absolute",
+    backgroundColor: "#f7fbff",
   },
   assetFill: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   bullet: {
-    position: 'absolute',
+    position: "absolute",
     width: BULLET_W,
     height: BULLET_H,
     zIndex: 4,
@@ -1019,87 +1129,87 @@ const styles = StyleSheet.create({
     width: BULLET_W,
     height: BULLET_H,
     borderRadius: BULLET_W,
-    backgroundColor: '#ffe96a',
-    shadowColor: '#ffe96a',
+    backgroundColor: "#ffe96a",
+    shadowColor: "#ffe96a",
     shadowOpacity: 0.85,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
   },
   enemy: {
-    position: 'absolute',
+    position: "absolute",
     width: ENEMY_SIZE,
     height: ENEMY_SIZE,
     zIndex: 5,
   },
   enemyFrame: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
   },
   enemyAsset: {
-    transform: [{ rotate: '180deg' }],
+    transform: [{ rotate: "180deg" }],
   },
   fastEnemyAura: {
-    position: 'absolute',
+    position: "absolute",
     width: ENEMY_SIZE * 0.86,
     height: ENEMY_SIZE * 0.86,
     borderRadius: ENEMY_SIZE,
     borderWidth: 2,
-    borderColor: 'rgba(255, 209, 102, 0.72)',
-    backgroundColor: 'rgba(255, 209, 102, 0.08)',
+    borderColor: "rgba(255, 209, 102, 0.72)",
+    backgroundColor: "rgba(255, 209, 102, 0.08)",
   },
   redEnemyAura: {
-    position: 'absolute',
+    position: "absolute",
     width: ENEMY_SIZE * 0.96,
     height: ENEMY_SIZE * 0.96,
     borderRadius: ENEMY_SIZE,
     borderWidth: 3,
-    borderColor: 'rgba(255, 82, 82, 0.86)',
-    backgroundColor: 'rgba(255, 64, 64, 0.12)',
+    borderColor: "rgba(255, 82, 82, 0.86)",
+    backgroundColor: "rgba(255, 64, 64, 0.12)",
   },
   enemyPlaceholder: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
   },
   enemyCockpit: {
     width: ENEMY_SIZE * 0.34,
     height: ENEMY_SIZE * 0.22,
     borderRadius: 9,
-    backgroundColor: '#9ee8ff',
+    backgroundColor: "#9ee8ff",
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.65)',
+    borderColor: "rgba(255,255,255,0.65)",
     marginBottom: -2,
     zIndex: 2,
   },
   enemyWingRow: {
-    width: '100%',
+    width: "100%",
     height: ENEMY_SIZE * 0.45,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   enemyWing: {
     width: ENEMY_SIZE * 0.28,
     height: ENEMY_SIZE * 0.3,
     borderRadius: 6,
-    backgroundColor: '#a9b4c7',
+    backgroundColor: "#a9b4c7",
   },
   enemyCore: {
     width: ENEMY_SIZE * 0.42,
     height: ENEMY_SIZE * 0.46,
     borderRadius: 10,
-    backgroundColor: '#d84852',
+    backgroundColor: "#d84852",
     borderWidth: 2,
-    borderColor: '#7f1f2c',
+    borderColor: "#7f1f2c",
   },
   enemyTail: {
     width: ENEMY_SIZE * 0.5,
     height: ENEMY_SIZE * 0.14,
     borderRadius: 8,
-    backgroundColor: '#ffc857',
+    backgroundColor: "#ffc857",
     marginTop: -3,
   },
   fastEnemy: {
@@ -1109,100 +1219,100 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.08 }],
   },
   hpBar: {
-    position: 'absolute',
+    position: "absolute",
     left: ENEMY_SIZE * 0.14,
     right: ENEMY_SIZE * 0.14,
     bottom: -7,
     height: 4,
     borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    overflow: 'hidden',
+    backgroundColor: "rgba(255,255,255,0.22)",
+    overflow: "hidden",
   },
   hpFill: {
-    height: '100%',
+    height: "100%",
     borderRadius: 4,
-    backgroundColor: '#45e38b',
+    backgroundColor: "#45e38b",
   },
   powerup: {
-    position: 'absolute',
+    position: "absolute",
     width: POWERUP_SIZE,
     height: POWERUP_SIZE,
     zIndex: 6,
   },
   powerupFallback: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
     borderRadius: POWERUP_SIZE / 2,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 2,
     shadowOpacity: 0.6,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
   },
   spreadPowerup: {
-    backgroundColor: '#f4b63d',
-    borderColor: '#ffe7a3',
-    shadowColor: '#f4b63d',
+    backgroundColor: "#f4b63d",
+    borderColor: "#ffe7a3",
+    shadowColor: "#f4b63d",
   },
   shieldPowerup: {
-    backgroundColor: '#2f8fd3',
-    borderColor: '#a8dfff',
-    shadowColor: '#2f8fd3',
+    backgroundColor: "#2f8fd3",
+    borderColor: "#a8dfff",
+    shadowColor: "#2f8fd3",
   },
   powerupText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: "900",
   },
   explosion: {
-    position: 'absolute',
+    position: "absolute",
     width: EXPLOSION_SIZE,
     height: EXPLOSION_SIZE,
     zIndex: 8,
   },
   explosionFrame: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   explosionFallback: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
   },
   explosionCore: {
-    position: 'absolute',
+    position: "absolute",
     width: EXPLOSION_SIZE * 0.38,
     height: EXPLOSION_SIZE * 0.38,
     borderRadius: EXPLOSION_SIZE,
-    backgroundColor: '#fff1a8',
+    backgroundColor: "#fff1a8",
   },
   explosionRing: {
     width: EXPLOSION_SIZE * 0.76,
     height: EXPLOSION_SIZE * 0.76,
     borderRadius: EXPLOSION_SIZE,
     borderWidth: 8,
-    borderColor: '#ff7043',
-    backgroundColor: 'rgba(255, 183, 77, 0.22)',
+    borderColor: "#ff7043",
+    backgroundColor: "rgba(255, 183, 77, 0.22)",
   },
   shieldExplosionRing: {
-    borderColor: '#86d9ff',
-    backgroundColor: 'rgba(92, 188, 255, 0.2)',
+    borderColor: "#86d9ff",
+    backgroundColor: "rgba(92, 188, 255, 0.2)",
   },
   player: {
-    position: 'absolute',
+    position: "absolute",
     width: PLAYER_WIDTH,
     height: PLAYER_HEIGHT,
     zIndex: 10,
-    overflow: 'visible',
+    overflow: "visible",
   },
   playerFrame: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible',
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
   },
   playerAsset: {
     width: PLAYER_WIDTH,
@@ -1217,19 +1327,19 @@ const styles = StyleSheet.create({
     height: PLAYER_SHIELD_HEIGHT,
   },
   playerPlaceholder: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
   },
   playerNose: {
     width: PLAYER_WIDTH * 0.32,
     height: PLAYER_HEIGHT * 0.26,
     borderTopLeftRadius: PLAYER_WIDTH,
     borderTopRightRadius: PLAYER_WIDTH,
-    backgroundColor: '#f5f7fb',
+    backgroundColor: "#f5f7fb",
     borderWidth: 1,
-    borderColor: '#8fc7ff',
+    borderColor: "#8fc7ff",
     marginBottom: -4,
     zIndex: 3,
   },
@@ -1237,104 +1347,104 @@ const styles = StyleSheet.create({
     width: PLAYER_WIDTH * 0.44,
     height: PLAYER_HEIGHT * 0.46,
     borderRadius: 12,
-    backgroundColor: '#2f8fd3',
+    backgroundColor: "#2f8fd3",
     borderWidth: 2,
-    borderColor: '#b8ebff',
+    borderColor: "#b8ebff",
     zIndex: 2,
   },
   playerWingRow: {
-    position: 'absolute',
+    position: "absolute",
     bottom: PLAYER_HEIGHT * 0.14,
     width: PLAYER_WIDTH,
     height: PLAYER_HEIGHT * 0.34,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
   },
   playerWingLeft: {
     width: PLAYER_WIDTH * 0.28,
     height: PLAYER_HEIGHT * 0.28,
     borderRadius: 8,
-    backgroundColor: '#ec6f66',
-    transform: [{ rotate: '-18deg' }],
+    backgroundColor: "#ec6f66",
+    transform: [{ rotate: "-18deg" }],
   },
   playerWingRight: {
     width: PLAYER_WIDTH * 0.28,
     height: PLAYER_HEIGHT * 0.28,
     borderRadius: 8,
-    backgroundColor: '#ec6f66',
-    transform: [{ rotate: '18deg' }],
+    backgroundColor: "#ec6f66",
+    transform: [{ rotate: "18deg" }],
   },
   playerEngine: {
     width: PLAYER_WIDTH * 0.2,
     height: PLAYER_HEIGHT * 0.18,
     borderRadius: 8,
-    backgroundColor: '#ffc857',
+    backgroundColor: "#ffc857",
   },
   engineGlow: {
     width: PLAYER_WIDTH * 0.22,
     height: PLAYER_HEIGHT * 0.12,
     borderRadius: 12,
-    backgroundColor: '#ffd166',
+    backgroundColor: "#ffd166",
     marginTop: -2,
   },
   shieldBubble: {
-    position: 'absolute',
+    position: "absolute",
     width: PLAYER_WIDTH * 1.42,
     height: PLAYER_WIDTH * 1.42,
     borderRadius: PLAYER_WIDTH,
     borderWidth: 2,
-    borderColor: 'rgba(137, 220, 255, 0.92)',
-    backgroundColor: 'rgba(74, 180, 255, 0.16)',
+    borderColor: "rgba(137, 220, 255, 0.92)",
+    backgroundColor: "rgba(74, 180, 255, 0.16)",
   },
   startWrap: {
-    position: 'absolute',
-    top: '25%',
+    position: "absolute",
+    top: "25%",
     left: 24,
     right: 24,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 9,
     zIndex: 30,
   },
   startTitle: {
     fontSize: 30,
-    fontWeight: '900',
-    color: '#f8fbff',
+    fontWeight: "900",
+    color: "#f8fbff",
   },
   startDesc: {
     fontSize: 14,
-    color: '#c7d8e8',
-    fontWeight: '700',
-    textAlign: 'center',
+    color: "#c7d8e8",
+    fontWeight: "700",
+    textAlign: "center",
   },
   startBtn: {
     marginTop: 8,
     minWidth: 128,
-    textAlign: 'center',
-    overflow: 'hidden',
+    textAlign: "center",
+    overflow: "hidden",
     borderRadius: 8,
-    backgroundColor: '#ff6f61',
-    color: '#fff',
+    backgroundColor: "#ff6f61",
+    color: "#fff",
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: "900",
     paddingHorizontal: 28,
     paddingVertical: 11,
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(4,10,18,0.68)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(4,10,18,0.68)",
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 100,
   },
   overlayCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: "#ffffff",
     borderRadius: 8,
     padding: 28,
-    alignItems: 'center',
+    alignItems: "center",
     minWidth: 260,
     marginHorizontal: 24,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -1342,46 +1452,46 @@ const styles = StyleSheet.create({
   },
   overlayEmoji: {
     fontSize: 13,
-    color: '#ff6f61',
-    fontWeight: '900',
+    color: "#ff6f61",
+    fontWeight: "900",
     marginBottom: 7,
   },
   overlayTitle: {
     fontSize: 24,
-    fontWeight: '900',
-    color: '#162033',
+    fontWeight: "900",
+    color: "#162033",
     marginBottom: 8,
   },
   overlayScore: {
     fontSize: 18,
-    color: '#e14e45',
-    fontWeight: '800',
+    color: "#e14e45",
+    fontWeight: "800",
     marginBottom: 8,
   },
   bestText: {
     fontSize: 14,
-    color: '#2f8fd3',
-    fontWeight: '800',
+    color: "#2f8fd3",
+    fontWeight: "800",
     marginBottom: 16,
   },
   overlayBtn: {
-    backgroundColor: '#2f8fd3',
+    backgroundColor: "#2f8fd3",
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 8,
     marginBottom: 10,
   },
   overlayBtnText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   overlayBackBtn: {
     paddingVertical: 8,
   },
   overlayBackText: {
-    color: '#637083',
+    color: "#637083",
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

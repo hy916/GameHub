@@ -714,6 +714,14 @@ const playOptionConfig = {
       ["endless", uiIcons.feature.points, "无限模式", "点击即消 · 顶部补满"],
     ],
   },
+  whacamole: {
+    title: "选择玩法",
+    options: [
+      ["countdown", uiIcons.feature.local, "倒计时模式", "60 秒内尽量获得高分"],
+      ["endless", uiIcons.feature.points, "无尽模式", "不限时间持续挑战纪录"],
+      ["lives", uiIcons.profile.favorite, "三条命模式", "失误三次后结束游戏"],
+    ],
+  },
   chengyu: {
     title: "选择玩法",
     options: [
@@ -896,7 +904,7 @@ const gameDescriptions = {
   flappy:
     "点击控制飞行节奏，穿越重重障碍与狭窄通道。简单操作却极具挑战，一不小心就会失败重来。",
   whacamole:
-    "地鼠会从不同位置快速冒出，你需要用最快速度精准敲击。随着节奏加快，手速与反应能力将受到极限考验。",
+    "地鼠会从不同位置快速冒出，你需要用最快速度精准敲击。支持倒计时、无尽和三条命三种玩法，随着节奏加快，手速与反应能力将受到极限考验。",
   temprun:
     "融合动作闯关与跑酷玩法，在高速移动中完成各种高难度挑战。丰富地图与机关设计让冒险更加刺激。",
   runner:

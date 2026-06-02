@@ -15,17 +15,15 @@ import {
 } from "@shopify/react-native-skia";
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import Matter from "matter-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { router } from "expo-router";
 import {
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   useWindowDimensions,
   View,
@@ -45,7 +43,6 @@ import Animated, {
 import { create } from "zustand";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
-import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 // 技能池配置：title/desc 只负责 UI 展示；具体数值在下面的调试参数区统一调整。
@@ -1749,7 +1746,7 @@ export default function StickmanArcherGame() {
   const [waveAdvanceOffset, setWaveAdvanceOffset] = useState(0);
   const [playerWalkOffset, setPlayerWalkOffset] = useState(0);
   const [settingsVisible, setSettingsVisible] = useState(false);
-  const [debugPanelVisible, setDebugPanelVisible] = useState(false);
+  // cons, ] = useState(false);
   const [debugTuning, setDebugTuning] = useState({
     ...DEBUG_TUNING_DEFAULTS,
   });
@@ -1883,9 +1880,8 @@ export default function StickmanArcherGame() {
   );
 
   useEffect(() => {
-    pausedRef.current =
-      pausedForSkill || paused || debugPanelVisible || settingsVisible;
-  }, [debugPanelVisible, paused, pausedForSkill, settingsVisible]);
+    pausedRef.current = pausedForSkill || paused || settingsVisible;
+  }, [paused, pausedForSkill, settingsVisible]);
 
   useEffect(() => {
     gameOverRef.current = gameOver;
@@ -2855,7 +2851,6 @@ export default function StickmanArcherGame() {
     setWaveAdvanceVisible(false);
     setWaveAdvanceOffset(0);
     setPlayerWalkOffset(0);
-    setDebugPanelVisible(false);
     setSettingsVisible(false);
     setAngle(DEFAULT_ANGLE);
     setPower(DEFAULT_POWER);
@@ -2887,7 +2882,6 @@ export default function StickmanArcherGame() {
       setWaveAdvanceVisible(false);
       setWaveAdvanceOffset(0);
       setPlayerWalkOffset(0);
-      setDebugPanelVisible(false);
       setSettingsVisible(false);
       setAngle(DEFAULT_ANGLE);
       setPower(DEFAULT_POWER);
@@ -3015,7 +3009,6 @@ export default function StickmanArcherGame() {
     const now = Date.now();
     if (now - lastHealthTapAtRef.current < 360) {
       lastHealthTapAtRef.current = 0;
-      setDebugPanelVisible((visible) => !visible);
       return;
     }
     lastHealthTapAtRef.current = now;
@@ -3383,7 +3376,7 @@ export default function StickmanArcherGame() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <StatusBar hidden />
-      <GameHeader title="火柴人弓箭手" onBack={handleBack} />
+      {/* <GameHeader title="火柴人弓箭手" onBack={handleBack} /> */}
       <GestureDetector gesture={shootGesture}>
         <View style={styles.gameContainer}>
           <StickmanArcherScene
@@ -3546,95 +3539,6 @@ export default function StickmanArcherGame() {
             >
               <Text style={styles.restartText}>退出游戏</Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {debugPanelVisible && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.debugPanel}>
-            <View style={styles.debugHeader}>
-              <Text style={styles.debugTitle}>调试金手指</Text>
-              <TouchableOpacity
-                activeOpacity={0.82}
-                style={styles.debugCloseButton}
-                onPress={() => setDebugPanelVisible(false)}
-              >
-                <Text style={styles.debugCloseText}>关闭</Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.debugSummary}>
-              第 {chapter} 章 第 {stage} 关 第 {wave}/{WAVES_PER_STAGE} 波 ·
-              生命 {Math.round(health)}/{maxHealth} · 分数 {score}
-            </Text>
-            <Text style={styles.debugSummary}>
-              玩家攻击 {stats.attack.toFixed(2)} · 敌人血量{" "}
-              {(difficulty.hpScale * debugTuning.enemyHp).toFixed(2)} · 敌速{" "}
-              {(difficulty.speedScale * debugTuning.enemySpeed).toFixed(2)} ·
-              敌伤{" "}
-              {(difficulty.damageScale * debugTuning.enemyDamage).toFixed(2)}
-            </Text>
-            <View style={styles.debugPresetRow}>
-              <TouchableOpacity
-                style={styles.debugPresetButton}
-                onPress={() => applyDebugPreset("playerUp")}
-              >
-                <Text style={styles.debugPresetText}>玩家增强</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.debugPresetButton}
-                onPress={() => applyDebugPreset("playerDown")}
-              >
-                <Text style={styles.debugPresetText}>玩家削弱</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.debugPresetButton}
-                onPress={() => applyDebugPreset("enemyUp")}
-              >
-                <Text style={styles.debugPresetText}>敌人增强</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.debugPresetButton}
-                onPress={() => applyDebugPreset("enemyDown")}
-              >
-                <Text style={styles.debugPresetText}>敌人削弱</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.debugPresetButton}
-                onPress={() => applyDebugPreset("reset")}
-              >
-                <Text style={styles.debugPresetText}>重置</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.debugFieldList}>
-              {DEBUG_TUNING_FIELDS.map((field) => (
-                <View key={field.key} style={styles.debugFieldRow}>
-                  <Text style={styles.debugFieldLabel}>{field.label}</Text>
-                  <TouchableOpacity
-                    style={styles.debugStepButton}
-                    onPress={() => nudgeDebugValue(field.key, -1)}
-                  >
-                    <Text style={styles.debugStepText}>-</Text>
-                  </TouchableOpacity>
-                  <TextInput
-                    keyboardType="decimal-pad"
-                    value={(debugTuning[field.key] ?? 1).toFixed(2)}
-                    onChangeText={(text) => updateDebugValue(field.key, text)}
-                    style={styles.debugInput}
-                    selectTextOnFocus
-                  />
-                  <TouchableOpacity
-                    style={styles.debugStepButton}
-                    onPress={() => nudgeDebugValue(field.key, 1)}
-                  >
-                    <Text style={styles.debugStepText}>+</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </ScrollView>
-            <Text style={styles.debugTip}>
-              临时工具：双击左上角血条可再次打开或关闭，正式版可整体删除。
-            </Text>
           </View>
         </View>
       )}

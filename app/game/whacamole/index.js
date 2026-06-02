@@ -33,6 +33,16 @@ const GRID_GAP = Math.floor(14 * scale);
 const GRID_WIDTH = COL_COUNT * HOLE_SIZE + (COL_COUNT - 1) * GRID_GAP;
 const COUNTDOWN_SECONDS = 60;
 const MAX_LIVES = 3;
+const GAME_MODE = {
+  COUNTDOWN: "countdown",
+  ENDLESS: "endless",
+  LIVES: "lives",
+};
+const GAME_MODE_LABEL = {
+  [GAME_MODE.COUNTDOWN]: "⏱ 倒计时",
+  [GAME_MODE.ENDLESS]: "∞ 无尽模式",
+  [GAME_MODE.LIVES]: "❤️ 三条命",
+};
 
 // 难度	参数	调整前	调整后	变化
 // 简单	出场间隔	1300ms	2000ms	↓54% 速度
@@ -79,15 +89,21 @@ const DIFFICULTY = {
 };
 
 export default function WhackAMoleGame() {
-  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const { difficulty: difficultyParam, mode: modeParam } =
+    useLocalSearchParams();
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
     : difficultyParam;
+  const requestedMode = Array.isArray(modeParam) ? modeParam[0] : modeParam;
+  const initialDifficulty = DIFFICULTY[requestedDifficulty]
+    ? requestedDifficulty
+    : "easy";
+  const initialMode = Object.values(GAME_MODE).includes(requestedMode)
+    ? requestedMode
+    : GAME_MODE.COUNTDOWN;
   const [screen, setScreen] = useState("game");
-  const [difficulty, setDifficulty] = useState(
-    DIFFICULTY[requestedDifficulty] ? requestedDifficulty : "easy",
-  );
-  const [gameMode, setGameMode] = useState("countdown");
+  const [difficulty, setDifficulty] = useState(initialDifficulty);
+  const [gameMode, setGameMode] = useState(initialMode);
   const [moles, setMoles] = useState(Array(9).fill(false));
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(COUNTDOWN_SECONDS);
@@ -116,8 +132,9 @@ export default function WhackAMoleGame() {
   const launchHandledRef = useRef(false);
 
   const timerRef = useRef(null);
+  const loopStartTimerRef = useRef(null);
   const moleTimerRef = useRef(null);
-  const hideTimerRef = useRef(null);
+  const hideTimerRefs = useRef(Array(9).fill(null));
   const lastMoleIdxRef = useRef(-1);
   const hitSoundRef = useRef(null);
   const missSoundRef = useRef(null);
@@ -177,6 +194,53 @@ export default function WhackAMoleGame() {
     if (gameOver) overlayOpacity.value = withTiming(1, { duration: 300 });
   }, [gameOver, overlayOpacity]);
 
+  const clearGameTimers = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (loopStartTimerRef.current) clearTimeout(loopStartTimerRef.current);
+    if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
+    hideTimerRefs.current.forEach((timer) => {
+      if (timer) clearTimeout(timer);
+    });
+    timerRef.current = null;
+    loopStartTimerRef.current = null;
+    moleTimerRef.current = null;
+    hideTimerRefs.current = Array(9).fill(null);
+  }, []);
+
+  const clearMoles = useCallback(() => {
+    const emptyMoles = Array(9).fill(false);
+    molesRef.current = emptyMoles;
+    setMoles(emptyMoles);
+  }, []);
+
+  const endGame = useCallback(() => {
+    gameOverRef.current = true;
+    setGameOver(true);
+    clearGameTimers();
+    clearMoles();
+    if (scoreRef.current > bestScoreRef.current) {
+      bestScoreRef.current = scoreRef.current;
+      setBestScore(scoreRef.current);
+    }
+  }, [clearGameTimers, clearMoles]);
+
+  const registerMiss = useCallback(() => {
+    playMissSound();
+    if (gameModeRef.current === GAME_MODE.LIVES) {
+      const newLives = livesRef.current - 1;
+      livesRef.current = newLives;
+      setLives(newLives);
+      if (newLives <= 0) endGame();
+      return;
+    }
+
+    setScore((currentScore) => {
+      const nextScore = Math.max(0, currentScore - 1);
+      scoreRef.current = nextScore;
+      return nextScore;
+    });
+  }, [endGame]);
+
   const getSpeed = useCallback(() => {
     const cfg = DIFFICULTY[difficultyRef.current] || DIFFICULTY.medium;
     return Math.max(
@@ -189,64 +253,47 @@ export default function WhackAMoleGame() {
     if (gameOverRef.current || screenRef.current !== "game") return;
     const cfg = DIFFICULTY[difficultyRef.current] || DIFFICULTY.medium;
 
-    // 避免上一只地鼠与当前地鼠在同一个洞里
-    let idx;
-    do {
-      idx = Math.floor(Math.random() * 9);
-    } while (idx === lastMoleIdxRef.current);
+    const availableHoles = molesRef.current
+      .map((isVisible, idx) => ({ isVisible, idx }))
+      .filter(
+        ({ isVisible, idx }) => !isVisible && idx !== lastMoleIdxRef.current,
+      );
+    if (!availableHoles.length) return;
+
+    const { idx } =
+      availableHoles[Math.floor(Math.random() * availableHoles.length)];
     lastMoleIdxRef.current = idx;
 
     setMoles((p) => {
       const n = [...p];
       n[idx] = true;
+      molesRef.current = n;
       return n;
     });
 
     const hideTime = Math.random() * (cfg.maxHide - cfg.minHide) + cfg.minHide;
-    hideTimerRef.current = setTimeout(() => {
+    hideTimerRefs.current[idx] = setTimeout(() => {
+      hideTimerRefs.current[idx] = null;
       // 地鼠超时未击打，判定为未打中
       if (molesRef.current[idx]) {
-        playMissSound();
-        if (gameModeRef.current === "lives") {
-          const newLives = livesRef.current - 1;
-          setLives(newLives);
-          if (newLives <= 0) {
-            setMoles((p) => {
-              const n = [...p];
-              n[idx] = false;
-              return n;
-            });
-            endGame();
-            return;
-          }
-        } else {
-          setScore((s) => Math.max(0, s - 1));
-        }
+        registerMiss();
       }
       setMoles((p) => {
         const n = [...p];
         n[idx] = false;
+        molesRef.current = n;
         return n;
       });
     }, hideTime);
-  }, [endGame]);
-
-  const endGame = useCallback(() => {
-    setGameOver(true);
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (scoreRef.current > bestScoreRef.current) {
-      setBestScore(scoreRef.current);
-    }
-  }, []);
+  }, [registerMiss]);
 
   const startGameLoop = useCallback(() => {
     const mode = gameModeRef.current;
 
-    if (mode === "countdown") {
+    if (mode === GAME_MODE.COUNTDOWN) {
       timerRef.current = setInterval(() => {
         const t = timeLeftRef.current - 1;
+        timeLeftRef.current = t;
         setTimeLeft(t);
         if (t <= 0) {
           endGame();
@@ -265,6 +312,7 @@ export default function WhackAMoleGame() {
 
   const startGame = useCallback(
     (diff, mode) => {
+      clearGameTimers();
       setDifficulty(diff);
       setGameMode(mode);
       setScreen("game");
@@ -272,54 +320,50 @@ export default function WhackAMoleGame() {
       setTimeLeft(COUNTDOWN_SECONDS);
       setLives(MAX_LIVES);
       setGameOver(false);
-      setMoles(Array(9).fill(false));
+      clearMoles();
       lastMoleIdxRef.current = -1;
       overlayOpacity.value = 0;
 
+      screenRef.current = "game";
+      scoreRef.current = 0;
+      timeLeftRef.current = COUNTDOWN_SECONDS;
+      livesRef.current = MAX_LIVES;
+      gameOverRef.current = false;
       difficultyRef.current = diff;
       gameModeRef.current = mode;
 
-      setTimeout(() => {
+      loopStartTimerRef.current = setTimeout(() => {
+        loopStartTimerRef.current = null;
         startGameLoop();
       }, 100);
     },
-    [overlayOpacity, startGameLoop],
+    [clearGameTimers, clearMoles, overlayOpacity, startGameLoop],
   );
 
   useEffect(() => {
-    if (
-      launchHandledRef.current ||
-      !DIFFICULTY[requestedDifficulty || "easy"]
-    ) {
-      return;
-    }
+    if (launchHandledRef.current) return;
     launchHandledRef.current = true;
-    startGame(requestedDifficulty || "easy", gameModeRef.current);
-  }, [requestedDifficulty, startGame]);
+    startGame(initialDifficulty, initialMode);
+  }, [initialDifficulty, initialMode, startGame]);
 
   const whack = useCallback(
     (idx) => {
       if (screenRef.current !== "game" || gameOverRef.current) return;
-      const mode = gameModeRef.current;
 
       if (!molesRef.current[idx]) {
-        playMissSound();
-        if (mode === "lives") {
-          const newLives = livesRef.current - 1;
-          setLives(newLives);
-          if (newLives <= 0) {
-            endGame();
-          }
-        } else {
-          setScore((s) => Math.max(0, s - 1));
-        }
+        registerMiss();
         return;
       }
 
       playHitSound();
+      if (hideTimerRefs.current[idx]) {
+        clearTimeout(hideTimerRefs.current[idx]);
+        hideTimerRefs.current[idx] = null;
+      }
       setMoles((p) => {
         const n = [...p];
         n[idx] = false;
+        molesRef.current = n;
         return n;
       });
       setScore((s) => {
@@ -331,7 +375,7 @@ export default function WhackAMoleGame() {
         scoreScale.value = withSpring(1);
       });
     },
-    [endGame, scoreScale],
+    [registerMiss, scoreScale],
   );
 
   const handleBack = useCallback(() => {
@@ -340,20 +384,10 @@ export default function WhackAMoleGame() {
   }, []);
 
   const restartGame = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     startGame(difficulty, gameMode);
   }, [difficulty, gameMode, startGame]);
 
-  useEffect(
-    () => () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => () => clearGameTimers(), [clearGameTimers]);
 
   const scoreAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scoreScale.value }],
@@ -395,8 +429,7 @@ export default function WhackAMoleGame() {
             <Text style={styles.bottomTitle}>🔨 打地鼠</Text>
             <Text style={styles.bottomDesc}>快速点击冒出的地鼠！</Text>
             <Text style={styles.menuHint}>
-              {gameMode === "countdown" ? "⏱ 倒计时" : "❤️ 三条命"} ·{" "}
-              {DIFFICULTY[difficulty]?.label}
+              {GAME_MODE_LABEL[gameMode]} · {DIFFICULTY[difficulty]?.label}
             </Text>
             <TouchableOpacity
               style={styles.actionBtn}
@@ -417,17 +450,21 @@ export default function WhackAMoleGame() {
             <Animated.Text style={[styles.scoreText, scoreAnimStyle]}>
               得分：{score}
             </Animated.Text>
-            {gameMode === "countdown" ? (
+            {gameMode === GAME_MODE.COUNTDOWN ? (
               <View style={styles.timerWrap}>
                 <Text style={styles.timerText}>{timeLeft}s</Text>
               </View>
-            ) : (
+            ) : gameMode === GAME_MODE.LIVES ? (
               <View style={styles.livesWrap}>
                 {Array.from({ length: MAX_LIVES }, (_, i) => (
                   <Text key={i} style={styles.heartIcon}>
                     {i < lives ? "❤️" : "🖤"}
                   </Text>
                 ))}
+              </View>
+            ) : (
+              <View style={styles.timerWrap}>
+                <Text style={styles.timerText}>∞ 无尽模式</Text>
               </View>
             )}
           </View>
@@ -454,19 +491,19 @@ export default function WhackAMoleGame() {
         <TouchableOpacity
           style={[
             styles.modeToggleBtn,
-            gameMode === "countdown" && styles.modeToggleBtnActive,
+            gameMode === GAME_MODE.COUNTDOWN && styles.modeToggleBtnActive,
           ]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setGameMode("countdown");
-            gameModeRef.current = "countdown";
+            setGameMode(GAME_MODE.COUNTDOWN);
+            gameModeRef.current = GAME_MODE.COUNTDOWN;
           }}
           activeOpacity={0.7}
         >
           <Text
             style={[
               styles.modeToggleText,
-              gameMode === "countdown" && styles.modeToggleTextActive,
+              gameMode === GAME_MODE.COUNTDOWN && styles.modeToggleTextActive,
             ]}
           >
             ⏱ 倒计时
@@ -475,19 +512,40 @@ export default function WhackAMoleGame() {
         <TouchableOpacity
           style={[
             styles.modeToggleBtn,
-            gameMode === "lives" && styles.modeToggleBtnActive,
+            gameMode === GAME_MODE.ENDLESS && styles.modeToggleBtnActive,
           ]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setGameMode("lives");
-            gameModeRef.current = "lives";
+            setGameMode(GAME_MODE.ENDLESS);
+            gameModeRef.current = GAME_MODE.ENDLESS;
           }}
           activeOpacity={0.7}
         >
           <Text
             style={[
               styles.modeToggleText,
-              gameMode === "lives" && styles.modeToggleTextActive,
+              gameMode === GAME_MODE.ENDLESS && styles.modeToggleTextActive,
+            ]}
+          >
+            ∞ 无尽
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.modeToggleBtn,
+            gameMode === GAME_MODE.LIVES && styles.modeToggleBtnActive,
+          ]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setGameMode(GAME_MODE.LIVES);
+            gameModeRef.current = GAME_MODE.LIVES;
+          }}
+          activeOpacity={0.7}
+        >
+          <Text
+            style={[
+              styles.modeToggleText,
+              gameMode === GAME_MODE.LIVES && styles.modeToggleTextActive,
             ]}
           >
             ❤️ 三条命
@@ -573,8 +631,14 @@ export default function WhackAMoleGame() {
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
           <GameResultOverlay
             result="lose"
-            title={gameMode === "lives" ? "没命了！" : "时间到！"}
-            onClose={() => setGameOver(false)}
+            title={
+              gameMode === GAME_MODE.LIVES
+                ? "没命了！"
+                : gameMode === GAME_MODE.COUNTDOWN
+                  ? "时间到！"
+                  : "本局结束！"
+            }
+            onClose={restartGame}
             reward={{ coins: 5, exp: 5 }}
             stats={[
               { label: "最终得分", value: score },
