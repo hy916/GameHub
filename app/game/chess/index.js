@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLan } from '../../../contexts/LanContext';
+import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
 import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import { addGameReward } from '../../../utils/storage';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
@@ -444,7 +445,7 @@ export default function ChessGame() {
   useEffect(() => {
     if (gameMode === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); restart(); router.back(); } },
+        { text: '确定', onPress: () => { leaveGame(); restart(); backWithoutExitConfirm(); } },
       ]);
     }
   }, [gameMode, leaveGame, opponentLeft, restart]);
@@ -501,7 +502,7 @@ export default function ChessGame() {
     if (gameModeRef.current === MODE.ONLINE) {
       Alert.alert('退出对战', '确定要退出当前对局吗？', [
         { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
       ]);
       return;
     }
@@ -523,7 +524,7 @@ export default function ChessGame() {
   if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
     return (
       <SafeAreaView style={s.container} edges={["bottom"]}>
-        <GameHeader title="国际象棋" onBack={() => { leaveGame(); router.back(); }} />
+        <GameHeader title="国际象棋" onBack={() => router.back()} />
         <View style={s.waitWrap}>
           <ActivityIndicator size="large" color="#42a5f5" />
           <Text style={s.waitText}>正在匹配对手...</Text>

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Dimensions,
   FlatList,
   Modal,
@@ -309,7 +308,7 @@ function GameScreen({ game, pressCard, useHint, setPage, setModal }) {
   return <View style={styles.game}>
     <GameHeader
       title={game.isDaily ? '每日挑战' : game.cfg.name}
-      onBack={() => Alert.alert('确认离开？', '当前进度将不会保存', [{ text: '继续游戏' }, { text: '返回', onPress: () => router.back() }])}
+      onBack={() => router.back()}
       rightContent={
         <Pressable style={styles.headerBtn} onPress={useHint}>
           <Text style={styles.headerIcon}>💡</Text>

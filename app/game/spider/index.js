@@ -54,6 +54,10 @@ const CARD_GAP = 2;
 const BOARD_PADDING_X = 6;
 const BOTTOM_PANEL_H = 58;
 const SAFE_TOP_PAD = 4;
+const HISTORY_LIMIT = 100;
+const DRAG_LONG_PRESS_MS = 500;
+const DRAG_MOVE_THRESHOLD = 5;
+const MAX_DROP_SEARCH_RADIUS = 1;
 
 function buildLayoutMetrics(windowWidth, windowHeight) {
   const screenW = Math.max(windowWidth, windowHeight);
@@ -155,6 +159,18 @@ function isSameSuitSequence(cards) {
   return true;
 }
 
+function canMoveSequenceFrom(pile, fromIdx) {
+  if (!pile || fromIdx < 0 || fromIdx >= pile.length) return false;
+  const first = pile[fromIdx];
+  if (!first?.faceUp) return false;
+  const suit = first.suit;
+  for (let i = fromIdx; i < pile.length; i++) {
+    if (!pile[i].faceUp || pile[i].suit !== suit) return false;
+    if (i > fromIdx && pile[i - 1].rank !== pile[i].rank + 1) return false;
+  }
+  return true;
+}
+
 function canPlaceOn(card, targetPile) {
   if (!card) return false;
   if (targetPile.length === 0) return true;
@@ -212,9 +228,9 @@ function tryMove(game, fromCol, fromIdx, toCol) {
   if (toCol < 0 || toCol >= COLS) return null;
 
   const sourcePile = game.tableau[fromCol];
-  const moving = sourcePile?.slice(fromIdx) ?? [];
-  if (!isSameSuitSequence(moving)) return null;
-  if (!canPlaceOn(moving[0], game.tableau[toCol])) return null;
+  if (!canMoveSequenceFrom(sourcePile, fromIdx)) return null;
+  const movingCard = sourcePile[fromIdx];
+  if (!canPlaceOn(movingCard, game.tableau[toCol])) return null;
 
   const next = cloneGame(game);
   const src = next.tableau[fromCol];
@@ -287,6 +303,9 @@ export default function SpiderSolitaireGame() {
   const soundRef = useRef(null);
   const boardRef = useRef(null);
   const boardPageXRef = useRef(0);
+  const boardPageYRef = useRef(0);
+  const animationTimerRef = useRef(null);
+  const restoringOrientationRef = useRef(false);
   const gameRef = useRef(game);
   const winnerRef = useRef(winner);
   const metricsRef = useRef(metrics);
@@ -300,7 +319,10 @@ export default function SpiderSolitaireGame() {
   useEffect(() => {
     lockLandscape();
     return () => {
-      restorePortrait();
+      if (!restoringOrientationRef.current) {
+        restoringOrientationRef.current = true;
+        restorePortrait();
+      }
     };
   }, []);
 
@@ -328,8 +350,9 @@ export default function SpiderSolitaireGame() {
 
   const refreshBoardMeasure = useCallback(() => {
     requestAnimationFrame(() => {
-      boardRef.current?.measureInWindow((x) => {
+      boardRef.current?.measureInWindow((x, y) => {
         boardPageXRef.current = x;
+        boardPageYRef.current = y;
       });
     });
   }, []);
@@ -337,6 +360,39 @@ export default function SpiderSolitaireGame() {
   useEffect(() => {
     refreshBoardMeasure();
   }, [metrics.boardW, refreshBoardMeasure]);
+
+  const clearAnimationTimer = useCallback(() => {
+    if (animationTimerRef.current) {
+      clearTimeout(animationTimerRef.current);
+      animationTimerRef.current = null;
+    }
+  }, []);
+
+  const flashCompletedColumn = useCallback(
+    (col) => {
+      if (col === null || col === undefined) return;
+      clearAnimationTimer();
+      setAnimCol(col);
+      animationTimerRef.current = setTimeout(() => {
+        setAnimCol(null);
+        animationTimerRef.current = null;
+      }, 400);
+    },
+    [clearAnimationTimer],
+  );
+
+  const pushHistory = useCallback((state) => {
+    historyRef.current.push({
+      ...cloneGame(state),
+      winner: winnerRef.current,
+      animCol: null,
+    });
+    if (historyRef.current.length > HISTORY_LIMIT) {
+      historyRef.current.splice(0, historyRef.current.length - HISTORY_LIMIT);
+    }
+  }, []);
+
+  useEffect(() => clearAnimationTimer, [clearAnimationTimer]);
 
   const playCardSound = useCallback(async () => {
     const sound = soundRef.current;
@@ -352,6 +408,7 @@ export default function SpiderSolitaireGame() {
   const startGame = useCallback(
     (suits, shouldHaptic = true) => {
       if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      clearAnimationTimer();
       setDifficulty(suits);
       setGame(initGame(suits));
       setWinner(false);
@@ -361,7 +418,7 @@ export default function SpiderSolitaireGame() {
       dragPan.setValue({ x: -9999, y: -9999 });
       historyRef.current = [];
     },
-    [dragPan],
+    [clearAnimationTimer, dragPan],
   );
 
   useEffect(() => {
@@ -376,17 +433,32 @@ export default function SpiderSolitaireGame() {
     startGame(suits, false);
   }, [requestedDifficulty, startGame]);
 
-  const getDropColumnCandidates = useCallback((pageX) => {
+  const getDropColumnCandidates = useCallback((pageX, pageY) => {
     const m = metricsRef.current;
-    const localX = pageX - boardPageXRef.current - BOARD_PADDING_X;
+    const boardLeft = boardPageXRef.current;
+    const boardTop = boardPageYRef.current;
+    const boardRight = boardLeft + m.boardW;
+    const boardBottom = boardTop + m.boardH;
+
+    if (
+      pageX < boardLeft ||
+      pageX > boardRight ||
+      pageY < boardTop ||
+      pageY > boardBottom
+    ) {
+      return [];
+    }
+
+    const localX = pageX - boardLeft - BOARD_PADDING_X;
     const nearest = Math.round((localX - m.colW / 2) / m.colStep);
-    const clamped = Math.max(0, Math.min(COLS - 1, nearest));
-    const candidates = [];
-    for (let offset = 0; offset < COLS; offset++) {
-      const left = clamped - offset;
-      const right = clamped + offset;
-      if (left >= 0 && !candidates.includes(left)) candidates.push(left);
-      if (right < COLS && !candidates.includes(right)) candidates.push(right);
+    if (nearest < 0 || nearest >= COLS) return [];
+
+    const candidates = [nearest];
+    for (let offset = 1; offset <= MAX_DROP_SEARCH_RADIUS; offset++) {
+      const left = nearest - offset;
+      const right = nearest + offset;
+      if (left >= 0) candidates.push(left);
+      if (right < COLS) candidates.push(right);
     }
     return candidates;
   }, []);
@@ -399,28 +471,21 @@ export default function SpiderSolitaireGame() {
       const result = tryMove(current, fromCol, fromIdx, toCol);
       if (!result) return false;
 
-      historyRef.current.push({
-        ...cloneGame(current),
-        winner: winnerRef.current,
-        animCol: null,
-      });
+      pushHistory(current);
       setGame(result.game);
       setWinner(result.won);
       setSelected(null);
       playCardSound();
 
-      if (result.completedCol !== null) {
-        setAnimCol(result.completedCol);
-        setTimeout(() => setAnimCol(null), 400);
-      }
+      flashCompletedColumn(result.completedCol);
       return true;
     },
-    [playCardSound],
+    [flashCompletedColumn, playCardSound, pushHistory],
   );
 
   const commitDrop = useCallback(
-    (fromCol, fromIdx, releasePageX) => {
-      const candidates = getDropColumnCandidates(releasePageX);
+    (fromCol, fromIdx, releasePageX, releasePageY) => {
+      const candidates = getDropColumnCandidates(releasePageX, releasePageY);
       for (const toCol of candidates) {
         if (toCol === fromCol) continue;
         if (commitMove(fromCol, fromIdx, toCol)) return true;
@@ -445,8 +510,7 @@ export default function SpiderSolitaireGame() {
         if (commitMove(selected.col, selected.fromIdx, col)) return;
       }
 
-      const moving = pile.slice(cardIdx);
-      if (isSameSuitSequence(moving)) {
+      if (canMoveSequenceFrom(pile, cardIdx)) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         setSelected({ col, fromIdx: cardIdx });
       } else {
@@ -473,8 +537,8 @@ export default function SpiderSolitaireGame() {
       const pile = current.tableau[col];
       if (!pile || cardIdx < 0 || cardIdx >= pile.length) return false;
 
+      if (!canMoveSequenceFrom(pile, cardIdx)) return false;
       const cards = pile.slice(cardIdx);
-      if (!isSameSuitSequence(cards)) return false;
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const startX = pageX - metricsRef.current.cardW / 2;
@@ -502,10 +566,10 @@ export default function SpiderSolitaireGame() {
   );
 
   const endDrag = useCallback(
-    (fromCol, fromIdx, releasePageX) => {
+    (fromCol, fromIdx, releasePageX, releasePageY) => {
       dragPan.setValue({ x: -9999, y: -9999 });
       setDragging(null);
-      const moved = commitDrop(fromCol, fromIdx, releasePageX);
+      const moved = commitDrop(fromCol, fromIdx, releasePageX, releasePageY);
       if (!moved)
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     },
@@ -520,11 +584,7 @@ export default function SpiderSolitaireGame() {
     if (hasEmpty) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    historyRef.current.push({
-      ...cloneGame(current),
-      winner: winnerRef.current,
-      animCol: null,
-    });
+    pushHistory(current);
 
     const next = cloneGame(current);
     for (let col = 0; col < COLS; col++) {
@@ -534,6 +594,7 @@ export default function SpiderSolitaireGame() {
       next.tableau[col].push(card);
     }
     next.moves += 1;
+    next.score = Math.max(0, next.score - 1);
 
     const completeResult = removeCompletedSequences(next);
     setGame(next);
@@ -542,10 +603,9 @@ export default function SpiderSolitaireGame() {
     playCardSound();
 
     if (completeResult.firstCompletedCol !== null) {
-      setAnimCol(completeResult.firstCompletedCol);
-      setTimeout(() => setAnimCol(null), 400);
+      flashCompletedColumn(completeResult.firstCompletedCol);
     }
-  }, [playCardSound]);
+  }, [flashCompletedColumn, playCardSound, pushHistory]);
 
   const undo = useCallback(() => {
     if (historyRef.current.length === 0) return;
@@ -559,11 +619,12 @@ export default function SpiderSolitaireGame() {
       moves: prev.moves,
     });
     setWinner(!!prev.winner);
+    clearAnimationTimer();
     setAnimCol(prev.animCol ?? null);
     setDragging(null);
     setSelected(null);
     dragPan.setValue({ x: -9999, y: -9999 });
-  }, [dragPan]);
+  }, [clearAnimationTimer, dragPan]);
 
   const restart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -571,7 +632,6 @@ export default function SpiderSolitaireGame() {
   }, [difficulty, startGame]);
 
   const exitGame = useCallback(() => {
-    restorePortrait();
     router.back();
   }, []);
 
@@ -631,7 +691,7 @@ export default function SpiderSolitaireGame() {
                     const visibleHeight = Math.max(1, nextTop - top);
                     const isHiddenByDrag =
                       dragging && dragging.col === pi && ci >= dragging.fromIdx;
-                    const isDraggable = isSameSuitSequence(pile.slice(ci));
+                    const isDraggable = canMoveSequenceFrom(pile, ci);
 
                     return (
                       <DraggableCard
@@ -670,6 +730,10 @@ export default function SpiderSolitaireGame() {
           <View style={st.infoPanel}>
             {!panelCollapsed && (
               <>
+                <Text style={st.titleText}>
+                  ✅ {game.completed}/{TOTAL_SETS}
+                </Text>
+                <Text style={st.titleText}>💰 {game.score}</Text>
                 {hasEmptyColumn && game.stock.length > 0 && (
                   <Text style={st.tipText}>空列不可发牌</Text>
                 )}
@@ -796,7 +860,9 @@ function DraggableCard({
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > DRAG_MOVE_THRESHOLD ||
+          Math.abs(gesture.dy) > DRAG_MOVE_THRESHOLD,
         onMoveShouldSetPanResponderCapture: () => false,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (evt) => {
@@ -816,11 +882,20 @@ function DraggableCard({
               grantPageRef.current.y,
             );
             longPressTimerRef.current = null;
-          }, 500);
+          }, DRAG_LONG_PRESS_MS);
         },
         onPanResponderMove: (evt, gesture) => {
           lastMovePageXRef.current = evt.nativeEvent.pageX;
-          if (dragActiveRef.current) moveDrag(gesture.dx, gesture.dy);
+          if (dragActiveRef.current) {
+            moveDrag(gesture.dx, gesture.dy);
+            return;
+          }
+          if (
+            Math.abs(gesture.dx) > DRAG_MOVE_THRESHOLD ||
+            Math.abs(gesture.dy) > DRAG_MOVE_THRESHOLD
+          ) {
+            clearLongPressTimer();
+          }
         },
         onPanResponderRelease: (evt) => {
           clearLongPressTimer();
@@ -829,6 +904,7 @@ function DraggableCard({
               col,
               cardIdx,
               evt.nativeEvent.pageX ?? lastMovePageXRef.current,
+              evt.nativeEvent.pageY ?? grantPageRef.current.y,
             );
           } else {
             tapCard(col, cardIdx);
@@ -842,6 +918,7 @@ function DraggableCard({
               col,
               cardIdx,
               evt?.nativeEvent?.pageX ?? lastMovePageXRef.current,
+              evt?.nativeEvent?.pageY ?? grantPageRef.current.y,
             );
           }
           dragActiveRef.current = false;

@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import {
   GameOverlay,
   OnlineWaiting,
@@ -52,7 +53,6 @@ export default function OthelloGame() {
     restartOffered,
     restartSent,
     joinGame,
-    cancelMatch: cancelOnlineMatch,
     sendMsg,
     leaveGame,
     offerRestart,
@@ -122,7 +122,7 @@ export default function OthelloGame() {
           onPress: () => {
             leaveGame();
             setGame(createNewGame());
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -216,7 +216,7 @@ export default function OthelloGame() {
           onPress: () => {
             leaveGame();
             setGame(createNewGame());
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -277,10 +277,8 @@ export default function OthelloGame() {
   }, [enterOnline, requestedMode]);
 
   const cancelOnlineMode = useCallback(() => {
-    cancelOnlineMatch();
-    setGame(createNewGame());
     router.back();
-  }, [cancelOnlineMatch]);
+  }, []);
 
   const handleRestart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

@@ -28,6 +28,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { addGameReward } from "../../../utils/storage";
 import { getAIMove } from "./gomoku-ai";
 
@@ -856,9 +857,8 @@ export default function GomokuGame() {
   }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
-    leaveGame();
     router.back();
-  }, [leaveGame, finishGame]);
+  }, []);
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
@@ -869,7 +869,7 @@ export default function GomokuGame() {
           style: "destructive",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -886,7 +886,7 @@ export default function GomokuGame() {
           text: "确定",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -967,7 +967,7 @@ export default function GomokuGame() {
         onPress: () => {
           if (gameModeRef.current === MODE.ONLINE) {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
             return;
           }
 

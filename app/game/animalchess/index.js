@@ -18,6 +18,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { addGameReward } from "../../../utils/storage";
 import { getAIMove } from "./animalchess-ai";
 import { ANIMAL_IMG, CELL_IMG } from "./constants";
@@ -363,7 +364,7 @@ export default function AnimalChessGame() {
           onPress: () => {
             leaveGame();
             restart();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -556,7 +557,7 @@ export default function AnimalChessGame() {
           style: "destructive",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -582,10 +583,7 @@ export default function AnimalChessGame() {
       <SafeAreaView style={ss.container} edges={["bottom"]}>
         <GameHeader
           title="斗兽棋"
-          onBack={() => {
-            leaveGame();
-            router.back();
-          }}
+          onBack={() => router.back()}
         />
         <View style={ss.waitWrap}>
           <Text style={ss.waitText}>正在匹配对手...</Text>

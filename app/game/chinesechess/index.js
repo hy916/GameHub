@@ -17,6 +17,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { addGameReward } from "../../../utils/storage";
 import { getAIMove } from "./chinesechess-ai";
 
@@ -798,9 +799,8 @@ export default function ChineseChessGame() {
   }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
-    leaveGame();
     router.back();
-  }, [leaveGame]);
+  }, []);
 
   const handleBack = useCallback(() => {
     if (gameMode === MODE.ONLINE) {
@@ -811,7 +811,7 @@ export default function ChineseChessGame() {
           style: "destructive",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -827,7 +827,7 @@ export default function ChineseChessGame() {
           text: "确定",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);

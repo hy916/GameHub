@@ -24,6 +24,7 @@ import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from '../../../utils/storage';
 import { useLan } from '../../../contexts/LanContext';
+import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
 import {
   countNextIdioms,
   getHintIdiom,
@@ -347,9 +348,8 @@ export default function IdiomChain() {
   }, [enterOnline, requestedMode, resetGame]);
 
   const cancelMatch = useCallback(() => {
-    leaveGame();
     router.back();
-  }, [leaveGame]);
+  }, []);
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
@@ -360,7 +360,7 @@ export default function IdiomChain() {
           style: 'destructive',
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -372,7 +372,7 @@ export default function IdiomChain() {
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
+        { text: '确定', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
       ]);
     }
   }, [opponentLeft, leaveGame]);

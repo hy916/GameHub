@@ -1,10 +1,9 @@
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -14,7 +13,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
-import { COLORS, sharedStyles } from "../../../constants/gameStyles";
+import { sharedStyles } from "../../../constants/gameStyles";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { addGameReward } from "../../../utils/storage";
 
 const SOUND_MOVE = require("../../../assets/audio/yinxiao.mp3");
@@ -364,9 +364,21 @@ function formatTime(seconds) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+function getInitialLayoutIdx(levelParam) {
+  const requestedLevel = Array.isArray(levelParam) ? levelParam[0] : levelParam;
+  const parsedLevel = Number.parseInt(requestedLevel, 10);
+  return Number.isInteger(parsedLevel) && LAYOUTS[parsedLevel] ? parsedLevel : 0;
+}
+
+function cloneLayoutBlocks(layoutIdx) {
+  return LAYOUTS[layoutIdx].blocks.map((block) => ({ ...block }));
+}
+
 export default function KlotskiGame() {
-  const [layoutIdx, setLayoutIdx] = useState(null);
-  const [blocks, setBlocks] = useState([]);
+  const { level: levelParam } = useLocalSearchParams();
+  const initialLayoutIdx = getInitialLayoutIdx(levelParam);
+  const [layoutIdx, setLayoutIdx] = useState(initialLayoutIdx);
+  const [blocks, setBlocks] = useState(() => cloneLayoutBlocks(initialLayoutIdx));
   const [moves, setMoves] = useState(0);
   const [time, setTime] = useState(0);
   const [won, setWon] = useState(false);
@@ -430,11 +442,11 @@ export default function KlotskiGame() {
     addGameReward({ coins: 10, exp: 10 }).catch(() => {});
   }, [won]);
 
-  const selectLayout = useCallback((idx) => {
+  const selectLayout = useCallback((idx, shouldHaptic = true) => {
     rewardGivenRef.current = false;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (shouldHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLayoutIdx(idx);
-    setBlocks(LAYOUTS[idx].blocks.map((b) => ({ ...b })));
+    setBlocks(cloneLayoutBlocks(idx));
     setMoves(0);
     setTime(0);
     setWon(false);
@@ -447,11 +459,16 @@ export default function KlotskiGame() {
     }
   }, []);
 
+  useEffect(() => {
+    if (layoutIdx !== initialLayoutIdx) {
+      selectLayout(initialLayoutIdx, false);
+    }
+  }, [initialLayoutIdx, layoutIdx, selectLayout]);
+
   const restart = useCallback(() => {
-    if (layoutIdx === null) return;
     rewardGivenRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setBlocks(LAYOUTS[layoutIdx].blocks.map((b) => ({ ...b })));
+    setBlocks(cloneLayoutBlocks(layoutIdx));
     setMoves(0);
     setTime(0);
     setWon(false);
@@ -636,67 +653,6 @@ export default function KlotskiGame() {
     setDragOffset(null);
   }, [playMoveSound]);
 
-  // Selection screen
-  if (layoutIdx === null) {
-    return (
-      <SafeAreaView style={s.container} edges={["bottom"]}>
-        <GameHeader
-          title="华容道"
-          onBack={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.back();
-          }}
-        />
-
-        <ScrollView contentContainerStyle={s.menuWrap}>
-          <Text style={s.menuTitle}>选择关卡</Text>
-          {LAYOUTS.map((layout, idx) => (
-            <TouchableOpacity
-              key={layout.key}
-              style={s.menuCard}
-              onPress={() => selectLayout(idx)}
-              activeOpacity={0.7}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={s.menuCardTitle}>{layout.name}</Text>
-                <Text style={s.menuCardDesc}>难度：{layout.difficulty}</Text>
-              </View>
-              <View
-                style={[
-                  s.diffBadge,
-                  {
-                    backgroundColor:
-                      layout.difficulty === "困难"
-                        ? "#fce4ec"
-                        : layout.difficulty === "中等"
-                          ? "#fff8e1"
-                          : "#e8f5e9",
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    s.diffBadgeText,
-                    {
-                      color:
-                        layout.difficulty === "困难"
-                          ? "#c62828"
-                          : layout.difficulty === "中等"
-                            ? "#e65100"
-                            : "#2e7d32",
-                    },
-                  ]}
-                >
-                  {layout.difficulty}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
   const currentLayout = LAYOUTS[layoutIdx];
 
   return (
@@ -705,7 +661,7 @@ export default function KlotskiGame() {
         title="华容道"
         onBack={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setLayoutIdx(null);
+          router.back();
         }}
         rightContent={
           <View style={s.topRight}>
@@ -896,7 +852,7 @@ export default function KlotskiGame() {
             label: "换个关卡",
             onPress: () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setLayoutIdx(null);
+              backWithoutExitConfirm();
             },
             variant: "secondary",
           },
@@ -1035,26 +991,4 @@ const s = StyleSheet.create({
   },
   caoText: { fontSize: Math.max(18, CELL * 0.55) },
   caoSub: { fontSize: 9, color: "rgba(255,255,255,0.7)", marginTop: 1 },
-  menuWrap: { padding: 20, paddingTop: 12 },
-  menuTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#fff",
-    textAlign: "center",
-    marginBottom: 20,
-  },
-  menuCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.cardAlt,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  menuCardTitle: { fontSize: 18, fontWeight: "700", color: COLORS.text },
-  menuCardDesc: { fontSize: 13, color: COLORS.textMuted, marginTop: 4 },
-  diffBadge: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
-  diffBadgeText: { fontSize: 12, fontWeight: "700" },
 });

@@ -16,6 +16,7 @@ import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
+import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
 import { addGameReward } from '../../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
@@ -269,7 +270,7 @@ export default function DrawGuessGame() {
   useEffect(() => {
     if (phase === 'online_playing' && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
+        { text: '确定', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
       ]);
     }
   }, [leaveGame, opponentLeft, phase]);
@@ -319,7 +320,7 @@ export default function DrawGuessGame() {
   if (phase === 'online_playing' && onlineStatus !== 'playing') {
     return (
       <SafeAreaView style={st.container} edges={["bottom"]}>
-        <GameHeader title="你画我猜" onBack={() => { leaveGame(); router.back(); }} />
+        <GameHeader title="你画我猜" onBack={() => router.back()} />
         <View style={st.center}><Text style={st.waitText}>正在匹配...</Text></View>
       </SafeAreaView>
     );
@@ -333,7 +334,7 @@ export default function DrawGuessGame() {
           if (phase === 'online_playing') {
             Alert.alert('退出对战', '确定要退出当前对局吗？', [
               { text: '取消', style: 'cancel' },
-              { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+              { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
             ]);
             return;
           }

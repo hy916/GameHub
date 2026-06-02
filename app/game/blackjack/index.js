@@ -17,6 +17,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { addGameReward } from "../../../utils/storage";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
@@ -657,9 +658,8 @@ export default function Blackjack() {
   }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
-    leaveGame();
     router.back();
-  }, [leaveGame]);
+  }, []);
 
   const handleBack = useCallback(() => {
     if (gameModeRef.current === MODE.ONLINE) {
@@ -670,7 +670,7 @@ export default function Blackjack() {
           style: "destructive",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -686,7 +686,7 @@ export default function Blackjack() {
           text: "确定",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);

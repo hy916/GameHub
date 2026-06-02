@@ -831,6 +831,15 @@ const difficultyOptionConfig = {
 };
 
 const levelOptionConfig = {
+  klotski: {
+    title: "选择关卡",
+    options: [
+      [0, "第1关 · 横刀立马", "困难 · 经典布局"],
+      [1, "第2关 · 层层设防", "困难 · 层层围堵"],
+      [2, "第3关 · 插翅难飞", "中等 · 稳步进阶"],
+      [3, "第4关 · 近在咫尺", "简单 · 轻松入门"],
+    ],
+  },
   spotdiff: {
     title: "选择关卡",
     options: [

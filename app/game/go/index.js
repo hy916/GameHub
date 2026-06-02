@@ -17,6 +17,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { getAIMove } from "./go-ai";
 
 const { width } = Dimensions.get("window");
@@ -364,7 +365,7 @@ export default function GoGame() {
           onPress: () => {
             leaveGame();
             restart();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -506,7 +507,7 @@ export default function GoGame() {
           style: "destructive",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -532,10 +533,7 @@ export default function GoGame() {
       <SafeAreaView style={ss.container} edges={["bottom"]}>
         <GameHeader
           title="围棋"
-          onBack={() => {
-            leaveGame();
-            router.back();
-          }}
+          onBack={() => router.back()}
         />
         <View style={ss.waitWrap}>
           <Text style={ss.waitText}>正在匹配对手...</Text>

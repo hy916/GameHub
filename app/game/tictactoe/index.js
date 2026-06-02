@@ -22,6 +22,7 @@ import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 
 const { width } = Dimensions.get("window");
 const CELL = Math.floor((width - 60) / 3);
@@ -249,7 +250,7 @@ export default function TicTacToeGame() {
           text: "确定",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -360,9 +361,8 @@ export default function TicTacToeGame() {
   }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
-    leaveGame();
     router.back();
-  }, [leaveGame]);
+  }, []);
 
   const handleBack = useCallback(() => {
     if (gameModeRef.current === MODE.ONLINE) {
@@ -373,7 +373,7 @@ export default function TicTacToeGame() {
           style: "destructive",
           onPress: () => {
             leaveGame();
-            router.back();
+            backWithoutExitConfirm();
           },
         },
       ]);
@@ -409,7 +409,6 @@ export default function TicTacToeGame() {
           title="井字棋"
           onBack={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            leaveGame();
             router.back();
           }}
         />

@@ -23,6 +23,7 @@ import { COLORS, sharedStyles } from '../../../constants/gameStyles';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
 
 const { width } = Dimensions.get('window');
 
@@ -257,15 +258,14 @@ export default function RockPaperScissors() {
   }, [enterOnline, requestedMode]);
 
   const cancelMatch = useCallback(() => {
-    leaveGame();
     router.back();
-  }, [leaveGame]);
+  }, []);
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
       Alert.alert('退出对战', '确定要退出当前对局吗？', [
         { text: '取消', style: 'cancel' },
-        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); router.back(); } },
+        { text: '确定退出', style: 'destructive', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
       ]);
       return;
     }
@@ -289,7 +289,7 @@ export default function RockPaperScissors() {
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
       Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); router.back(); } },
+        { text: '确定', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
       ]);
     }
   }, [opponentLeft, leaveGame]);
