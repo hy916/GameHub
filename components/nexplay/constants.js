@@ -645,6 +645,13 @@ const playOptionConfig = {
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
+  codeandcode: {
+    title: "选择关卡",
+    options: [
+      ["basic", uiIcons.feature.local, "基础关卡", "可解关卡，百分百存在通关解法"],
+      ["chance", uiIcons.feature.points, "概率关卡", "30% 概率加入孤牌，可能无法通关"],
+    ],
+  },
   stickmanarcher: {
     title: "选择章节",
     paramKey: "chapter",

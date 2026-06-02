@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useReducer, useRef } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import {
   PanResponder,
   Pressable,
@@ -8,21 +10,25 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { DOG_CONFIG, DOG_DIFFICULTY, getDogColor, getDogGlow } from "../../../constants/doggodog/config";
 import { DOGGODOG_SVG_ICONS } from "../../../components/doggodog/SvgIcons";
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import {
+  DOG_CONFIG,
+  DOG_DIFFICULTY,
+  getDogColor,
+  getDogGlow,
+} from "../../../constants/doggodog/config";
 import { sharedStyles } from "../../../constants/gameStyles";
-import { addGameReward } from "../../../utils/storage";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
+import { addGameReward } from "../../../utils/storage";
 
 const EMPTY = -1;
 
 const cloneGrid = (grid) => grid.map((row) => [...row]);
-const inside = (r, c) => r >= 0 && r < DOG_CONFIG.rows && c >= 0 && c < DOG_CONFIG.cols;
+const inside = (r, c) =>
+  r >= 0 && r < DOG_CONFIG.rows && c >= 0 && c < DOG_CONFIG.cols;
 
 function shuffle(items) {
   const arr = [...items];
@@ -34,7 +40,10 @@ function shuffle(items) {
 }
 
 function difficultyForLevel(level) {
-  const diffIdx = Math.min(Math.floor((level - 1) / 3), DOG_DIFFICULTY.length - 1);
+  const diffIdx = Math.min(
+    Math.floor((level - 1) / 3),
+    DOG_DIFFICULTY.length - 1,
+  );
   return DOG_DIFFICULTY[diffIdx];
 }
 
@@ -107,7 +116,10 @@ function findMatchForBrick(grid, r, c, type) {
     for (let cc = 0; cc < DOG_CONFIG.cols; cc += 1) {
       if (rr === r && cc === c) continue;
       if (grid[rr][cc] === type && canConnect(grid, r, c, rr, cc)) {
-        return [{ r, c }, { r: rr, c: cc }];
+        return [
+          { r, c },
+          { r: rr, c: cc },
+        ];
       }
     }
   }
@@ -147,7 +159,12 @@ function findSlidableRemovable(grid) {
     for (let c = 0; c < DOG_CONFIG.cols; c += 1) {
       if (grid[r][c] < 0) continue;
       const brickType = grid[r][c];
-      for (const [horizontal, dir] of [[true, 1], [true, -1], [false, 1], [false, -1]]) {
+      for (const [horizontal, dir] of [
+        [true, 1],
+        [true, -1],
+        [false, 1],
+        [false, -1],
+      ]) {
         const chain = [{ r, c }];
         let nr = r + (horizontal ? 0 : dir);
         let nc = c + (horizontal ? dir : 0);
@@ -169,9 +186,13 @@ function findSlidableRemovable(grid) {
         for (let steps = 1; steps <= maxSteps; steps += 1) {
           const backup = cloneGrid(grid);
           const types = chain.map((p) => grid[p.r][p.c]);
-          chain.forEach((p) => { grid[p.r][p.c] = EMPTY; });
+          chain.forEach((p) => {
+            grid[p.r][p.c] = EMPTY;
+          });
           chain.forEach((p, i) => {
-            grid[p.r + (horizontal ? 0 : dir * steps)][p.c + (horizontal ? dir * steps : 0)] = types[i];
+            grid[p.r + (horizontal ? 0 : dir * steps)][
+              p.c + (horizontal ? dir * steps : 0)
+            ] = types[i];
           });
           const movedR = r + (horizontal ? 0 : dir * steps);
           const movedC = c + (horizontal ? dir * steps : 0);
@@ -274,28 +295,38 @@ function buildDragFromDelta(grid, r, c, dx, dy, step, lockedDrag = null) {
   if (grid[r]?.[c] < 0) return null;
   if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return null;
 
-  const base = lockedDrag?.r === r && lockedDrag?.c === c
-    ? setupDragChain(grid, { r, c, horizontal: lockedDrag.horizontal, dir: lockedDrag.dir })
-    : setupDragChain(grid, {
-        r,
-        c,
-        horizontal: Math.abs(dx) >= Math.abs(dy),
-        dir: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : (dy > 0 ? 1 : -1),
-      });
+  const base =
+    lockedDrag?.r === r && lockedDrag?.c === c
+      ? setupDragChain(grid, {
+          r,
+          c,
+          horizontal: lockedDrag.horizontal,
+          dir: lockedDrag.dir,
+        })
+      : setupDragChain(grid, {
+          r,
+          c,
+          horizontal: Math.abs(dx) >= Math.abs(dy),
+          dir:
+            Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : dy > 0 ? 1 : -1,
+        });
   let offset = base.horizontal ? dx : dy;
   const maxPx = base.maxSteps * step;
 
-  offset = base.dir > 0
-    ? Math.max(0, Math.min(maxPx, offset))
-    : Math.min(0, Math.max(-maxPx, offset));
+  offset =
+    base.dir > 0
+      ? Math.max(0, Math.min(maxPx, offset))
+      : Math.min(0, Math.max(-maxPx, offset));
 
   return { ...base, offset, steps: Math.round(offset / step) };
 }
 
 function reducer(state, action) {
   if (action.type === "restart") return makeInitialState(state.level);
-  if (action.type === "next") return makeInitialState(Math.min(state.level + 1, DOG_CONFIG.maxLevel));
-  if (action.type === "prev") return makeInitialState(Math.max(1, state.level - 1));
+  if (action.type === "next")
+    return makeInitialState(Math.min(state.level + 1, DOG_CONFIG.maxLevel));
+  if (action.type === "prev")
+    return makeInitialState(Math.max(1, state.level - 1));
 
   if (action.type === "undo") {
     if (!state.undoStack.length) return state;
@@ -350,7 +381,10 @@ function reducer(state, action) {
   if (action.type === "click") {
     const { r, c } = action;
     if (state.grid[r]?.[c] < 0) return state;
-    if (state.selected && state.candidates.some((cd) => cd.r === r && cd.c === c)) {
+    if (
+      state.selected &&
+      state.candidates.some((cd) => cd.r === r && cd.c === c)
+    ) {
       return removePair(state, state.selected.r, state.selected.c, r, c);
     }
     if (state.selected && state.selected.r === r && state.selected.c === c) {
@@ -365,27 +399,57 @@ function reducer(state, action) {
 
   if (action.type === "drag") {
     const { r, c, dx, dy, cell } = action;
-    const drag = buildDragFromDelta(state.grid, r, c, dx, dy, cell, state.dragging);
+    const drag = buildDragFromDelta(
+      state.grid,
+      r,
+      c,
+      dx,
+      dy,
+      cell,
+      state.dragging,
+    );
     if (!drag) return state;
+    if (
+      state.dragging?.r === drag.r &&
+      state.dragging?.c === drag.c &&
+      state.dragging.horizontal === drag.horizontal &&
+      state.dragging.dir === drag.dir &&
+      state.dragging.offset === drag.offset
+    ) {
+      return state;
+    }
     return { ...state, dragging: drag, hintPair: null };
   }
 
   if (action.type === "release") {
-    const drag = typeof action.dx === "number" && typeof action.dy === "number"
-      ? buildDragFromDelta(state.grid, action.r, action.c, action.dx, action.dy, action.cell, state.dragging) || state.dragging
-      : state.dragging;
+    const drag =
+      typeof action.dx === "number" && typeof action.dy === "number"
+        ? buildDragFromDelta(
+            state.grid,
+            action.r,
+            action.c,
+            action.dx,
+            action.dy,
+            action.cell,
+            state.dragging,
+          ) || state.dragging
+        : state.dragging;
     if (!drag) return state;
     if (!drag.steps) return { ...state, dragging: null };
 
     const backup = cloneGrid(state.grid);
     const grid = cloneGrid(state.grid);
     const types = drag.chain.map((p) => grid[p.r][p.c]);
-    drag.chain.forEach((p) => { grid[p.r][p.c] = EMPTY; });
+    drag.chain.forEach((p) => {
+      grid[p.r][p.c] = EMPTY;
+    });
     const newPositions = drag.chain.map((p) => ({
       r: p.r + (drag.horizontal ? 0 : drag.steps),
       c: p.c + (drag.horizontal ? drag.steps : 0),
     }));
-    newPositions.forEach((p, i) => { grid[p.r][p.c] = types[i]; });
+    newPositions.forEach((p, i) => {
+      grid[p.r][p.c] = types[i];
+    });
 
     const dragged = newPositions[0];
     const pair = findMatchForBrick(grid, dragged.r, dragged.c, types[0]);
@@ -408,17 +472,23 @@ function reducer(state, action) {
 }
 
 export default function DogGoDogGame() {
-  const [state, dispatch] = useReducer(reducer, undefined, () => makeInitialState(1));
+  const [state, dispatch] = useReducer(reducer, undefined, () =>
+    makeInitialState(1),
+  );
   const rewardGivenRef = useRef(false);
   const { width } = useWindowDimensions();
   const boardWidth = Math.min(width - 16, 420);
   const gap = boardWidth >= 330 ? 2 : 1;
   const pad = boardWidth >= 330 ? 4 : 2;
-  const cell = Math.floor((boardWidth - pad * 2 - (DOG_CONFIG.cols - 1) * gap) / DOG_CONFIG.cols);
+  const cell = Math.floor(
+    (boardWidth - pad * 2 - (DOG_CONFIG.cols - 1) * gap) / DOG_CONFIG.cols,
+  );
   const brick = cell - 4;
   const step = cell + gap;
-  const realBoardWidth = pad * 2 + DOG_CONFIG.cols * cell + (DOG_CONFIG.cols - 1) * gap;
-  const realBoardHeight = pad * 2 + DOG_CONFIG.rows * cell + (DOG_CONFIG.rows - 1) * gap;
+  const realBoardWidth =
+    pad * 2 + DOG_CONFIG.cols * cell + (DOG_CONFIG.cols - 1) * gap;
+  const realBoardHeight =
+    pad * 2 + DOG_CONFIG.rows * cell + (DOG_CONFIG.rows - 1) * gap;
   useEffect(() => {
     codeAudio.init();
     return () => codeAudio.dispose();
@@ -444,19 +514,29 @@ export default function DogGoDogGame() {
     return () => clearTimeout(timer);
   }, [state.hintPair]);
 
-  const activeCount = state.grid.flat().filter((type) => type >= 0).length;
-
-  const displayPosition = (r, c) => {
-    const drag = state.dragging;
-    if (!drag || !drag.chain.some((p) => p.r === r && p.c === c)) {
-      return { left: pad + c * step + (cell - brick) / 2, top: pad + r * step + (cell - brick) / 2 };
-    }
-    const baseLeft = pad + c * step + (cell - brick) / 2;
-    const baseTop = pad + r * step + (cell - brick) / 2;
-    return drag.horizontal
-      ? { left: baseLeft + drag.offset, top: baseTop }
-      : { left: baseLeft, top: baseTop + drag.offset };
-  };
+  const activeCount = useMemo(
+    () => state.grid.flat().filter((type) => type >= 0).length,
+    [state.grid],
+  );
+  const draggingKeys = useMemo(
+    () =>
+      new Set(
+        state.dragging?.chain.map((item) => `${item.r}-${item.c}`) ?? [],
+      ),
+    [state.dragging?.chain],
+  );
+  const candidateKeys = useMemo(
+    () => new Set(state.candidates.map((item) => `${item.r}-${item.c}`)),
+    [state.candidates],
+  );
+  const hintKeys = useMemo(
+    () => new Set(state.hintPair?.map((item) => `${item.r}-${item.c}`) ?? []),
+    [state.hintPair],
+  );
+  const handleFeedback = useCallback(() => {
+    codeAudio.play("tap");
+    codeHaptics.tap();
+  }, []);
 
   return (
     <View style={sharedStyles.container}>
@@ -465,12 +545,17 @@ export default function DogGoDogGame() {
           title="狗了个狗"
           onBack={() => router.back()}
           rightContent={
-            <Pressable onPress={() => dispatch({ type: "hint" })} style={styles.iconButton}>
-              <Ionicons name="bulb" size={20} color="#FDE68A" />
+            <Pressable
+              onPress={() => dispatch({ type: "restart" })}
+              style={styles.iconButton}
+            >
+              <Ionicons name="refresh" size={20} color="#FDE68A" />
             </Pressable>
           }
         />
-        <Text style={styles.subtitle}>关卡 {state.level} · 难度 {state.difficulty.name}</Text>
+        <Text style={styles.subtitle}>
+          关卡 {state.level} · 难度 {state.difficulty.name}
+        </Text>
 
         <View style={styles.scoreRow}>
           <Stat label="剩余" value={activeCount} />
@@ -478,29 +563,21 @@ export default function DogGoDogGame() {
           <Stat label="步数" value={state.moves} />
         </View>
 
-        <View style={[styles.board, { width: realBoardWidth, height: realBoardHeight, padding: pad }]}>
-          {Array.from({ length: DOG_CONFIG.rows * DOG_CONFIG.cols }).map((_, index) => (
-            <View
-              key={`cell-${index}`}
-              style={[
-                styles.cell,
-                {
-                  width: cell,
-                  height: cell,
-                  left: pad + (index % DOG_CONFIG.cols) * step,
-                  top: pad + Math.floor(index / DOG_CONFIG.cols) * step,
-                },
-              ]}
-            />
-          ))}
+        <View
+          style={[
+            styles.board,
+            { width: realBoardWidth, height: realBoardHeight, padding: pad },
+          ]}
+        >
+          <StaticBoardCells cell={cell} pad={pad} step={step} />
           {state.grid.map((row, r) =>
             row.map((type, c) => {
               if (type < 0) return null;
+              const key = `${r}-${c}`;
               const Icon = DOGGODOG_SVG_ICONS[type % DOGGODOG_SVG_ICONS.length];
-              const pos = displayPosition(r, c);
-              const selected = state.selected?.r === r && state.selected?.c === c;
-              const candidate = state.candidates.some((item) => item.r === r && item.c === c);
-              const hint = state.hintPair?.some((item) => item.r === r && item.c === c);
+              const dragging = draggingKeys.has(key);
+              const selected =
+                state.selected?.r === r && state.selected?.c === c;
               return (
                 <Brick
                   key={`${r}-${c}-${type}`}
@@ -509,51 +586,84 @@ export default function DogGoDogGame() {
                   type={type}
                   step={step}
                   brick={brick}
-                  pos={pos}
+                  left={pad + c * step + (cell - brick) / 2}
+                  top={pad + r * step + (cell - brick) / 2}
+                  translateX={
+                    dragging && state.dragging?.horizontal
+                      ? state.dragging.offset
+                      : 0
+                  }
+                  translateY={
+                    dragging && !state.dragging?.horizontal
+                      ? state.dragging.offset
+                      : 0
+                  }
                   selected={selected}
-                  candidate={candidate}
-                  hint={hint}
+                  candidate={candidateKeys.has(key)}
+                  hint={hintKeys.has(key)}
                   dispatch={dispatch}
-                  onFeedback={() => {
-                    codeAudio.play("tap");
-                    codeHaptics.tap();
-                  }}
-                  style={[
-                    {
-                      width: brick,
-                      height: brick,
-                    },
-                  ]}
+                  onFeedback={handleFeedback}
                   Icon={Icon}
                 />
               );
-            })
+            }),
           )}
         </View>
 
         <View style={styles.toolRow}>
-          <Tool icon="play-skip-back" label="上一关" onPress={() => dispatch({ type: "prev" })} disabled={state.level <= 1} />
-          <Tool icon="reload" label="重开" onPress={() => dispatch({ type: "restart" })} />
-          <Tool icon="play-skip-forward" label="下一关" onPress={() => dispatch({ type: "next" })} />
+          <Tool
+            icon="play-skip-back"
+            label="上一关"
+            onPress={() => dispatch({ type: "prev" })}
+            disabled={state.level <= 1}
+          />
+          <Tool
+            icon="bulb"
+            label="提示"
+            onPress={() => dispatch({ type: "hint" })}
+          />
+          <Tool
+            icon="play-skip-forward"
+            label="下一关"
+            onPress={() => dispatch({ type: "next" })}
+          />
         </View>
         <View style={styles.toolRow}>
-          <Tool icon="return-down-back" label="撤回" onPress={() => dispatch({ type: "undo" })} disabled={!state.undoStack.length} />
-          <Tool icon="return-down-forward" label="取消撤回" onPress={() => dispatch({ type: "redo" })} disabled={!state.redoStack.length} />
+          <Tool
+            icon="return-down-back"
+            label="撤回"
+            onPress={() => dispatch({ type: "undo" })}
+            disabled={!state.undoStack.length}
+          />
+          <Tool
+            icon="return-down-forward"
+            label="取消撤回"
+            onPress={() => dispatch({ type: "redo" })}
+            disabled={!state.redoStack.length}
+          />
         </View>
 
         <GameResultOverlay
           visible={state.status !== "playing"}
           onClose={() => dispatch({ type: "restart" })}
           result={state.status === "won" ? "win" : "lose"}
-          title={state.message || (state.status === "won" ? "恭喜过关！" : "游戏结束")}
-          reward={{ coins: state.status === "won" ? 10 : 5, exp: state.status === "won" ? 10 : 5 }}
+          title={
+            state.message ||
+            (state.status === "won" ? "恭喜过关！" : "游戏结束")
+          }
+          reward={{
+            coins: state.status === "won" ? 10 : 5,
+            exp: state.status === "won" ? 10 : 5,
+          }}
           stats={[
             { label: "关卡", value: state.level },
             { label: "分数", value: state.score },
             { label: "步数", value: state.moves },
           ]}
           primaryLabel={state.status === "won" ? "下一关" : "重新开始"}
-          onPrimaryPress={() => dispatch({ type: state.status === "won" ? "next" : "restart" })}
+          onPrimaryPress={() =>
+            dispatch({ type: state.status === "won" ? "next" : "restart" })
+          }
           secondaryLabel="返回游戏库"
           onSecondaryPress={() => router.back()}
         />
@@ -562,49 +672,129 @@ export default function DogGoDogGame() {
   );
 }
 
-function Brick({
+const StaticBoardCells = React.memo(function StaticBoardCells({
+  cell,
+  pad,
+  step,
+}) {
+  return Array.from({ length: DOG_CONFIG.rows * DOG_CONFIG.cols }).map(
+    (_, index) => (
+      <View
+        key={`cell-${index}`}
+        style={[
+          styles.cell,
+          {
+            width: cell,
+            height: cell,
+            left: pad + (index % DOG_CONFIG.cols) * step,
+            top: pad + Math.floor(index / DOG_CONFIG.cols) * step,
+          },
+        ]}
+      />
+    ),
+  );
+});
+
+const Brick = React.memo(function Brick({
   r,
   c,
   type,
   step,
   brick,
-  pos,
+  left,
+  top,
+  translateX,
+  translateY,
   selected,
   candidate,
   hint,
   dispatch,
   onFeedback,
-  style,
   Icon,
 }) {
   const moved = useRef(false);
+  const dragFrame = useRef(null);
+  const pendingDrag = useRef(null);
+
+  useEffect(
+    () => () => {
+      if (dragFrame.current !== null) {
+        cancelAnimationFrame(dragFrame.current);
+      }
+    },
+    [],
+  );
+
   const panResponder = useMemo(
-    () =>
-      PanResponder.create({
+    () => {
+      const cancelQueuedDrag = () => {
+        if (dragFrame.current !== null) {
+          cancelAnimationFrame(dragFrame.current);
+          dragFrame.current = null;
+        }
+        pendingDrag.current = null;
+      };
+      const queueDrag = (pan) => {
+        pendingDrag.current = {
+          type: "drag",
+          r,
+          c,
+          dx: pan.dx,
+          dy: pan.dy,
+          cell: step,
+        };
+        if (dragFrame.current !== null) return;
+        dragFrame.current = requestAnimationFrame(() => {
+          dragFrame.current = null;
+          const action = pendingDrag.current;
+          pendingDrag.current = null;
+          if (action) dispatch(action);
+        });
+      };
+
+      return PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
+          cancelQueuedDrag();
           moved.current = false;
         },
         onPanResponderMove: (_, pan) => {
           if (Math.abs(pan.dx) >= 6 || Math.abs(pan.dy) >= 6) {
             moved.current = true;
-            dispatch({ type: "drag", r, c, dx: pan.dx, dy: pan.dy, cell: step });
+            queueDrag(pan);
           }
         },
         onPanResponderRelease: (_, pan) => {
+          cancelQueuedDrag();
           if (moved.current) {
-            dispatch({ type: "release", r, c, dx: pan.dx, dy: pan.dy, cell: step });
+            dispatch({
+              type: "release",
+              r,
+              c,
+              dx: pan.dx,
+              dy: pan.dy,
+              cell: step,
+            });
           } else {
             dispatch({ type: "click", r, c });
           }
           onFeedback();
         },
         onPanResponderTerminate: (_, pan) => {
-          dispatch({ type: "release", r, c, dx: pan.dx, dy: pan.dy, cell: step });
+          cancelQueuedDrag();
+          dispatch({
+            type: "release",
+            r,
+            c,
+            dx: pan.dx,
+            dy: pan.dy,
+            cell: step,
+          });
         },
-      }),
-    [c, dispatch, onFeedback, r, step]
+      });
+    },
+    [c, dispatch, onFeedback, r, step],
   );
 
   return (
@@ -613,27 +803,53 @@ function Brick({
       style={[
         styles.brick,
         {
-          left: pos.left,
-          top: pos.top,
+          width: brick,
+          height: brick,
+          left,
+          top,
+          transform: [{ translateX }, { translateY }],
           backgroundColor: getDogColor(type),
-          shadowColor: hint ? "#FDE68A" : candidate ? "#2ecc71" : getDogGlow(type),
+          shadowColor: hint
+            ? "#FDE68A"
+            : candidate
+              ? "#2ecc71"
+              : getDogGlow(type),
           shadowOpacity: hint || candidate || selected ? 0.9 : 0.45,
           shadowRadius: hint || candidate || selected ? 12 : 7,
-          borderColor: selected ? "#fff" : candidate ? "#2ecc71" : hint ? "#FDE68A" : "rgba(255,255,255,0.18)",
+          borderColor: selected
+            ? "#fff"
+            : candidate
+              ? "#2ecc71"
+              : hint
+                ? "#FDE68A"
+                : "rgba(255,255,255,0.18)",
         },
-        style,
       ]}
     >
-      <Icon size={Math.max(14, brick * 0.62)} color="#fff" accent={getDogGlow(type)} />
+      <Icon
+        size={Math.max(14, brick * 0.62)}
+        color="#fff"
+        accent={getDogGlow(type)}
+      />
     </View>
   );
-}
+});
 
 function Tool({ icon, label, onPress, disabled }) {
   return (
-    <Pressable style={[styles.toolButton, disabled && styles.toolDisabled]} onPress={onPress} disabled={disabled}>
-      <Ionicons name={icon} size={16} color={disabled ? "#64708f" : "#7DD3FC"} />
-      <Text style={[styles.toolText, disabled && styles.toolTextDisabled]}>{label}</Text>
+    <Pressable
+      style={[styles.toolButton, disabled && styles.toolDisabled]}
+      onPress={onPress}
+      disabled={disabled}
+    >
+      <Ionicons
+        name={icon}
+        size={16}
+        color={disabled ? "#64708f" : "#7DD3FC"}
+      />
+      <Text style={[styles.toolText, disabled && styles.toolTextDisabled]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -649,7 +865,12 @@ function Stat({ label, value }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, paddingHorizontal: 8 },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+  },
   iconButton: {
     width: 40,
     height: 40,

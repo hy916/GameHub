@@ -1,32 +1,30 @@
-import React, { useEffect, useReducer, useRef } from "react";
-import {
-  Pressable,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { GAME_MODES, MODE_META } from "../../../constants/codeandcode/config";
-import { createInitialState, gameReducer } from "../../../constants/codeandcode/reducer";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useEffect, useReducer, useRef } from "react";
+import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { GameBoard } from "../../../components/codeandcode/GameBoard";
 import { LottieEffectLayer } from "../../../components/codeandcode/LottieEffectLayer";
 import { ScoreBar } from "../../../components/codeandcode/ScoreBar";
 import { SlotBar } from "../../../components/codeandcode/SlotBar";
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import { GAME_MODES } from "../../../constants/codeandcode/config";
+import {
+  createInitialState,
+  gameReducer,
+} from "../../../constants/codeandcode/reducer";
 import { sharedStyles } from "../../../constants/gameStyles";
-import { addGameReward } from "../../../utils/storage";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
+import { addGameReward } from "../../../utils/storage";
 
 export default function CodeAndCodeGame() {
-  const [state, dispatch] = useReducer(
-    gameReducer,
-    undefined,
-    createInitialState
-  );
+  const { mode: launchMode } = useLocalSearchParams();
+  const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
+  const initialMode = Object.values(GAME_MODES).includes(requestedMode)
+    ? requestedMode
+    : GAME_MODES.BASIC;
+  const [state, dispatch] = useReducer(gameReducer, initialMode, createInitialState);
   const previousStatus = useRef("playing");
   const rewardGivenRef = useRef(false);
 
@@ -92,11 +90,6 @@ export default function CodeAndCodeGame() {
     dispatch({ type: "reset" });
   };
 
-  const handleStartMode = (mode) => {
-    restartStatus();
-    dispatch({ type: "start", mode });
-  };
-
   const handleNext = () => {
     restartStatus();
     dispatch({ type: "next" });
@@ -112,36 +105,15 @@ export default function CodeAndCodeGame() {
     <View style={sharedStyles.container}>
       <SafeAreaView style={styles.safe}>
         <GameHeader
-          title="码了个码"
+          title="喵了个喵"
           onBack={() => router.back()}
           rightContent={
             <Pressable onPress={handleReset} style={styles.resetButton}>
               <Ionicons name="refresh" size={17} color="#fff" />
-              <Text style={styles.resetText}>重开</Text>
             </Pressable>
           }
         />
         <Text style={styles.subtitle}>复刻三消槽位与遮挡核心玩法</Text>
-
-        <View style={styles.modeRow}>
-          {Object.values(GAME_MODES).map((mode) => {
-            const active = state.mode === mode;
-            return (
-              <Pressable
-                key={mode}
-                onPress={() => handleStartMode(mode)}
-                style={[styles.modeButton, active && styles.modeButtonActive]}
-              >
-                <Text style={[styles.modeTitle, active && styles.modeTitleActive]}>
-                  {MODE_META[mode].title}
-                </Text>
-                <Text style={styles.modeSub} numberOfLines={1}>
-                  {MODE_META[mode].subtitle}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
 
         <ScoreBar
           score={state.score}
@@ -215,7 +187,11 @@ function ToolButton({ icon, label, onPress, disabled }) {
       disabled={disabled}
       style={[styles.toolButton, disabled && styles.toolButtonDisabled]}
     >
-      <Ionicons name={icon} size={17} color={disabled ? "#66708e" : "#7DD3FC"} />
+      <Ionicons
+        name={icon}
+        size={17}
+        color={disabled ? "#66708e" : "#7DD3FC"}
+      />
       <Text style={[styles.toolText, disabled && styles.toolTextDisabled]}>
         {label}
       </Text>
@@ -223,7 +199,16 @@ function ToolButton({ icon, label, onPress, disabled }) {
   );
 }
 
-function ResultModal({ status, score, moves, level, message, onReset, onNext, onClose }) {
+function ResultModal({
+  status,
+  score,
+  moves,
+  level,
+  message,
+  onReset,
+  onNext,
+  onClose,
+}) {
   const visible = status === "won" || status === "lost";
   const won = status === "won";
 
@@ -301,37 +286,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 13,
     fontWeight: "800",
-  },
-  modeRow: {
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 18,
-    marginTop: 8,
-  },
-  modeButton: {
-    flex: 1,
-    padding: 10,
-    borderRadius: 16,
-    backgroundColor: "rgba(7, 13, 37, 0.72)",
-    borderWidth: 1,
-    borderColor: "rgba(126, 161, 255, 0.18)",
-  },
-  modeButtonActive: {
-    backgroundColor: "rgba(47, 114, 255, 0.32)",
-    borderColor: "rgba(125, 211, 252, 0.7)",
-  },
-  modeTitle: {
-    color: "#dbe7ff",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  modeTitleActive: {
-    color: "#fff",
-  },
-  modeSub: {
-    color: "rgba(255,255,255,0.56)",
-    fontSize: 10,
-    marginTop: 4,
   },
   tipBox: {
     marginHorizontal: 18,

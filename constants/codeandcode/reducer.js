@@ -24,8 +24,8 @@ function buildState(mode = GAME_MODES.BASIC, level = 1) {
   };
 }
 
-export function createInitialState() {
-  return buildState(GAME_MODES.BASIC, 1);
+export function createInitialState(mode = GAME_MODES.BASIC) {
+  return buildState(mode, 1);
 }
 
 function finalizeTurn(nextTiles, nextSlot, state, lastMatchedKind = null) {
