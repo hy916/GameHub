@@ -645,6 +645,15 @@ const playOptionConfig = {
       ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
     ],
   },
+  stickmanarcher: {
+    title: "选择章节",
+    paramKey: "chapter",
+    options: [
+      ["1", uiIcons.feature.local, "第一章 · 紫沙荒原", "基础技能池 · 从第 1 关开始"],
+      ["2", uiIcons.feature.points, "第二章 · 赤暮岩谷", "追加追踪、箭速与齐发技能"],
+      ["3", uiIcons.feature.coin, "第三章 · 幽蓝冰原", "开放完整技能池"],
+    ],
+  },
   tictactoe: {
     title: "选择玩法",
     options: [
@@ -750,6 +759,13 @@ const difficultyOptionConfig = {
   sudoku: {
     title: "选择难度",
     options: [...standardDifficultyOptions, ["expert", "专家", "极限脑力考验"]],
+  },
+  minesweeper: {
+    title: "选择难度",
+    options: [
+      ["9x9", "9x9", "10 雷 · 经典棋盘"],
+      ["12x12", "12x12", "20 雷 · 进阶棋盘"],
+    ],
   },
   maze: {
     title: "选择难度",

@@ -27,9 +27,9 @@ const isTablet = width >= 768;
 const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
 const COL_COUNT = 3;
 const ROW_COUNT = 3;
-const HOLE_SIZE = Math.floor(75 * scale);
+const HOLE_SIZE = Math.floor(96 * scale);
 const MOLE_SIZE = Math.floor(HOLE_SIZE * 0.8);
-const GRID_GAP = Math.floor(14 * scale);
+const GRID_GAP = Math.floor(12 * scale);
 const GRID_WIDTH = COL_COUNT * HOLE_SIZE + (COL_COUNT - 1) * GRID_GAP;
 const COUNTDOWN_SECONDS = 60;
 const MAX_LIVES = 3;
@@ -407,6 +407,7 @@ export default function WhackAMoleGame() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           whack(idx);
         }}
+        hitSlop={6}
         activeOpacity={0.7}
       >
         <View style={styles.hole}>

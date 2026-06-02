@@ -61,8 +61,9 @@ function DetailScreen({
     (!difficultyConfig.modeKey || difficultyConfig.modeKey === selectedMode);
 
   const startGame = () => {
+    const playParamKey = playConfig?.paramKey ?? "mode";
     onPlayGame(currentGame, {
-      mode: selectedMode,
+      [playParamKey]: selectedMode,
       difficulty: visibleDifficulty ? selectedDifficulty : undefined,
       ...(levelConfig ? { level: selectedLevel } : {}),
     });

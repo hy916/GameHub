@@ -168,6 +168,7 @@ export default function NexplayPrototype() {
       params: {
         source: "detail",
         ...(options.mode ? { mode: options.mode } : {}),
+        ...(options.chapter ? { chapter: String(options.chapter) } : {}),
         ...(options.difficulty ? { difficulty: options.difficulty } : {}),
         ...(options.level !== undefined ? { level: String(options.level) } : {}),
       },

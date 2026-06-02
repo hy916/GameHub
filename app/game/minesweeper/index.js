@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
@@ -13,13 +13,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
-import { COLORS, sharedStyles } from '../../../constants/gameStyles';
-import { addGameReward } from '../../../utils/storage';
+import { sharedStyles } from '../../../constants/gameStyles';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 const MODES = [
-  { label: '9x9 (10雷)', rows: 9, cols: 9, mines: 10 },
-  { label: '12x12 (20雷)', rows: 12, cols: 12, mines: 20 },
+  { key: '9x9', rows: 9, cols: 9, mines: 10 },
+  { key: '12x12', rows: 12, cols: 12, mines: 20 },
 ];
 
 function createBoard(rows, cols) {
@@ -65,7 +64,14 @@ const NUM_COLORS = [
 ];
 
 export default function MineSweeper() {
-  const [modeIndex, setModeIndex] = useState(0);
+  const { difficulty: difficultyParam } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(difficultyParam)
+    ? difficultyParam[0]
+    : difficultyParam;
+  const modeIndex = Math.max(
+    MODES.findIndex((item) => item.key === requestedDifficulty),
+    0,
+  );
   const mode = MODES[modeIndex];
   const [board, setBoard] = useState(null);
   const [gameOver, setGameOver] = useState(false);
@@ -198,8 +204,6 @@ export default function MineSweeper() {
     Math.min(Math.floor((width - 32) / mode.cols), 34),
   );
   const fontSize = Math.max(12, cellSize * 0.48);
-  const MIN_BTN = width >= 768 ? 64 : 48;
-
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <GameHeader
@@ -219,20 +223,6 @@ export default function MineSweeper() {
         contentContainerStyle={styles.playContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.modeRow}>
-          {MODES.map((m, i) => (
-            <TouchableOpacity
-              key={i}
-              style={[styles.modeBtn, { minHeight: MIN_BTN, minWidth: MIN_BTN * 2 }, i === modeIndex && styles.modeBtnActive]}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setModeIndex(i); }}
-            >
-              <Text style={[styles.modeText, i === modeIndex && styles.modeTextActive]}>
-                {m.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
         <View style={styles.infoBar}>
           <View style={styles.infoItem}>
             <Text style={styles.infoIcon}>💣</Text>
@@ -322,19 +312,6 @@ const styles = StyleSheet.create({
   restartText: sharedStyles.refreshBtnText,
   playScroll: { flex: 1 },
   playContent: { paddingBottom: 24 },
-  modeRow: {
-    flexDirection: 'row', justifyContent: 'center', gap: 12,
-    paddingVertical: 8,
-  },
-  modeBtn: {
-    paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
-    backgroundColor: 'rgba(17, 18, 42, 0.94)',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-  },
-  modeBtnActive: { backgroundColor: '#a855f7' },
-  modeText: { fontSize: 14, color: '#d7def6', fontWeight: '600' },
-  modeTextActive: { color: '#fff' },
   infoBar: {
     flexDirection: 'row', justifyContent: 'center', gap: 40, paddingVertical: 8,
   },

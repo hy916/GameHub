@@ -15,7 +15,7 @@ import {
 } from "@shopify/react-native-skia";
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import Matter from "matter-js";
@@ -80,6 +80,22 @@ const SKILL_SHORT = {
 };
 
 const ALL_SKILLS = Object.keys(SKILLS); // 当前技能池 key 列表，新增技能后会自动进入抽取候选。
+const CHAPTER_SKILL_POOLS = {
+  1: ["split", "pierce", "crit", "leech", "explosive", "freeze", "lightning"],
+  2: [
+    "split",
+    "pierce",
+    "crit",
+    "leech",
+    "explosive",
+    "freeze",
+    "lightning",
+    "homing",
+    "speed",
+    "multishot",
+  ],
+  3: ALL_SKILLS,
+}; // 后续章节继承前章技能池，并按章节追加新技能。
 const EMPTY_SKILLS = ALL_SKILLS.reduce((acc, key) => {
   // 初始化技能等级对象，所有技能默认 0 级。
   acc[key] = 0;
@@ -158,6 +174,8 @@ const PLAYER_ARROW_FRICTION_AIR = 0.0025; // 玩家箭矢空气阻力，越大�
 const ENEMY_PROJECTILE_AIM_STEER = 0.07; // 敌方弹道每帧向玩家方向修正 7%，较上一版 6% 微增约 16.7%。
 const AIR_PROJECTILE_ACCURACY_GROWTH_PER_WAVE = 0.05; // 空中怪弹道每推进一波增加 5% 追踪修正倍率。
 const AIR_PROJECTILE_ACCURACY_MAX = 1.45; // 空中怪弹道命中修正倍率上限，避免后期必中。
+const ARCHER_PROJECTILE_HIT_RATE = 0.3; // 空中弓手系每次射击有 30% 概率锁定玩家。
+const MAGE_PROJECTILE_HIT_RATE = 0.5; // 空中法师每次射击有 50% 概率锁定玩家。
 const BOSS_SKILL_HIT_RATE = 0.4; // BOSS 技能全局 40% 锁定玩家，不随章节/关卡/波数成长。
 const ENEMY_ARROW_TRACK_SPEED = 5.2; // 敌方箭矢追踪目标时的目标速度。
 const ENEMY_FIREBALL_TRACK_SPEED = 2.7; // 敌方火球追踪目标时的目标速度，保持慢速威胁。
@@ -174,7 +192,8 @@ const HEALTH_BAR_HEIGHT = 12; // 玩家血条高度。
 // ===== 升级/技能等级调试参数 =====
 // 每清空 2 波弹出一次技能选择；击杀数只保留为统计，不再触发技能。
 const SKILL_REWARD_WAVE_INTERVAL = 2; // 技能选择间隔波数，2 表示第 2/4/6/8/10 波后弹出。
-const MAX_SKILL_LEVEL = 3; // 单个技能最高等级。
+const MAX_SKILL_LEVEL = 2; // 单个技能最高等级。
+const MAX_OWNED_SKILLS = 3; // 最多同时持有 3 个技能，新技能会替换最早获得的技能。
 const SKILL_POWER_SCALE = 0.5; // 技能强度统一倍率，0.5 表示所有技能效果下调 50%。
 const MULTISHOT_DURATION_MS = 10000; // 多重齐发倒计时时长，单位毫秒。
 
@@ -186,7 +205,6 @@ const FREEZE_DURATION_MS = 2000; // 冰冻减速持续时间，单位毫秒。
 const EXPLOSION_RADIUS = 82; // 爆炸箭基础范围半径。
 const LIGHTNING_RADIUS = 118; // 闪电连锁基础搜索半径。
 const SHOCKWAVE_RADIUS = 118; // 射箭冲击波基础范围半径。
-const CHAPTER_COUNT = 3; // 当前开放章节数量，后续新增章节时优先改这里和 CHAPTER_CONFIGS。
 const STAGES_PER_CHAPTER = 20; // 每个章节包含的关卡数量。
 const WAVES_PER_STAGE = 10; // 每一关包含的波数，第 10 波固定为 BOSS。
 const BOSS_WAVE_INTERVAL = WAVES_PER_STAGE; // BOSS 波间隔，目前等于每关最后一波。
@@ -392,8 +410,7 @@ const getTunedPlayerArrowFriction = (debugTuning) =>
 
 const getProgressKey = (chapter, stage, wave) => `${chapter}-${stage}-${wave}`;
 
-const getGlobalStageIndex = (chapter = 1, stage = 1) =>
-  (Math.max(1, chapter) - 1) * STAGES_PER_CHAPTER + Math.max(1, stage);
+const getChapterStageIndex = (stage = 1) => Math.max(1, stage);
 
 const makeId = (prefix) =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -414,53 +431,31 @@ const RANGED_ENEMY_TYPES = [
 const BODY_SHIELD_TYPES = ["shield", "shieldArcher"]; // 拥有身体盾牌防御的敌人类型。
 const HELMET_TYPES = ["giant", "helmetArcher"]; // 拥有头盔防御的敌人类型。
 const SWORD_ENEMY_TYPES = ["normal", "flyer", "shield", "giant"]; // 绘制刀并进行地面近战的敌人类型。
+const ARCHER_ENEMY_TYPES = ["archer", "shieldArcher", "helmetArcher"]; // 共用弓箭锁定概率的空中弓手类型。
 
 const isFlyingEnemyType = (type) => FLYING_ENEMY_TYPES.includes(type);
 const isRangedEnemyType = (type) => RANGED_ENEMY_TYPES.includes(type);
 const hasBodyShield = (type) => BODY_SHIELD_TYPES.includes(type);
 const hasHelmet = (type) => HELMET_TYPES.includes(type);
 const hasSword = (type) => SWORD_ENEMY_TYPES.includes(type);
-
-// 技能刷新权重：权重越高越容易出现在三选一。分裂箭刻意压到最低。
-const SKILL_ROLL_WEIGHTS = {
-  split: 1, // 分裂箭刷新权重，最低，避免太早滚雪球。
-  pierce: 8, // 穿透箭刷新权重。
-  crit: 9, // 暴击刷新权重，偏高，属于基础增伤。
-  leech: 8, // 吸血刷新权重。
-  explosive: 7, // 爆炸箭刷新权重。
-  freeze: 7, // 冰冻箭刷新权重。
-  lightning: 6, // 闪电连锁刷新权重。
-  homing: 6, // 追踪箭刷新权重。
-  speed: 8, // 疾速箭刷新权重，作为稳定射程成长技能。
-  multishot: 1, // 多重齐发刷新权重，较低，避免弹幕过密。
-  charge: 8, // 蓄力增伤刷新权重。
-  shockwave: 6, // 冲击波刷新权重。
-  boomerang: 5, // 回旋箭刷新权重，同时关系到墙边反弹。
+const getEnemyProjectileHitRate = (type) => {
+  if (type === "mage") return MAGE_PROJECTILE_HIT_RATE;
+  if (type === "boss") return BOSS_SKILL_HIT_RATE;
+  if (ARCHER_ENEMY_TYPES.includes(type)) return ARCHER_PROJECTILE_HIT_RATE;
+  return 0;
 };
 
-const pickWeightedSkill = (candidates) => {
-  const totalWeight = candidates.reduce(
-    (sum, key) => sum + (SKILL_ROLL_WEIGHTS[key] || 1),
-    0,
-  );
-  let roll = Math.random() * totalWeight;
-  for (const key of candidates) {
-    roll -= SKILL_ROLL_WEIGHTS[key] || 1;
-    if (roll <= 0) return key;
-  }
-  return candidates[candidates.length - 1];
-};
-
-const pickSkillChoices = (skills) => {
-  const candidates = ALL_SKILLS.filter(
+const pickSkillChoices = (skills, chapter) => {
+  const chapterSkillPool = CHAPTER_SKILL_POOLS[chapter] || CHAPTER_SKILL_POOLS[1];
+  const candidates = chapterSkillPool.filter(
     (key) => isTimedSkill(key) || getSkillLevel(skills, key) < MAX_SKILL_LEVEL,
   );
   const choices = [];
 
   while (choices.length < 3 && candidates.length > 0) {
-    const picked = pickWeightedSkill(candidates);
-    choices.push(picked);
-    candidates.splice(candidates.indexOf(picked), 1);
+    const pickedIndex = Math.floor(Math.random() * candidates.length);
+    choices.push(candidates[pickedIndex]);
+    candidates.splice(pickedIndex, 1);
   }
 
   return choices;
@@ -501,13 +496,13 @@ const getEnemyHitZone = (enemy, arrow) => {
   return { zone: "body", multiplier: 1, color: null };
 };
 
-const getWaveEnemyCount = (chapter, stage, wave) => {
-  const globalStage = getGlobalStageIndex(chapter, stage);
+const getWaveEnemyCount = (stage, wave) => {
+  const chapterStage = getChapterStageIndex(stage);
   return Math.min(
     MAX_WAVE_ENEMY_COUNT,
     BASE_ENEMY_COUNT +
       (wave - 1) * ENEMY_COUNT_GROWTH_PER_WAVE +
-      Math.floor((globalStage - 1) * 0.35),
+      Math.floor((chapterStage - 1) * 0.35),
   );
 };
 
@@ -584,41 +579,41 @@ const EFFECT_COLORS = {
   fireball: "#ff8d37", // 敌方法师/BOSS 火球颜色。
 };
 
-// 章节/关卡难度分层：敌人会随全局关卡递增，后续章节继承前一章节的强度。
-const getDifficulty = (chapter = 1, stage = 1, wave = 1) => {
-  const globalStage = getGlobalStageIndex(chapter, stage);
-  const hpScale = 1 + (globalStage - 1) * 0.13 + (wave - 1) * 0.06;
-  const speedScale = 1 + (globalStage - 1) * 0.04 + (wave - 1) * 0.014;
-  const damageScale = 1 + (globalStage - 1) * 0.055 + (wave - 1) * 0.018;
+// 难度只随当前章节内的关卡递增；不同章节的同一关强度完全一致。
+const getDifficulty = (stage = 1, wave = 1) => {
+  const chapterStage = getChapterStageIndex(stage);
+  const hpScale = 1 + (chapterStage - 1) * 0.13 + (wave - 1) * 0.06;
+  const speedScale = 1 + (chapterStage - 1) * 0.04 + (wave - 1) * 0.014;
+  const damageScale = 1 + (chapterStage - 1) * 0.055 + (wave - 1) * 0.018;
 
-  if (globalStage >= 45) {
+  if (chapterStage >= 45) {
     return {
       name: "地狱",
       color: "#ff375d",
       hpScale,
       speedScale,
       damageScale,
-      globalStage,
+      chapterStage,
     };
   }
-  if (globalStage >= 25) {
+  if (chapterStage >= 25) {
     return {
       name: "困难",
       color: "#ffb13b",
       hpScale,
       speedScale,
       damageScale,
-      globalStage,
+      chapterStage,
     };
   }
-  if (globalStage >= 9) {
+  if (chapterStage >= 9) {
     return {
       name: "普通",
       color: "#8dfcff",
       hpScale,
       speedScale,
       damageScale,
-      globalStage,
+      chapterStage,
     };
   }
   return {
@@ -627,7 +622,7 @@ const getDifficulty = (chapter = 1, stage = 1, wave = 1) => {
     hpScale,
     speedScale,
     damageScale,
-    globalStage,
+    chapterStage,
   };
 };
 
@@ -647,25 +642,47 @@ const getArrowEffect = (skills, isSplitArrow = false) => {
   return "normal";
 };
 
-const getActiveSkillEntries = (skills, timedSkills) => {
-  const entries = ALL_SKILLS.filter(
-    (key) => !isTimedSkill(key) && getSkillLevel(skills, key) > 0,
-  ).map((key) => ({
+const isSkillActive = (skills, timedSkills, key, now = Date.now()) =>
+  isTimedSkill(key)
+    ? (timedSkills?.multishotUntil || 0) > now
+    : getSkillLevel(skills, key) > 0;
+
+const getActiveSkillOrder = (skills, timedSkills, skillOrder, now = Date.now()) =>
+  skillOrder.filter(
+    (key, index) =>
+      skillOrder.indexOf(key) === index &&
+      isSkillActive(skills, timedSkills, key, now),
+  );
+
+const getActiveSkillEntries = (skills, timedSkills, skillOrder) => {
+  const now = Date.now();
+  return getActiveSkillOrder(skills, timedSkills, skillOrder, now).map((key) => ({
     key,
     level: getSkillLevel(skills, key),
+    ...(isTimedSkill(key)
+      ? {
+          secondsLeft: Math.ceil(
+            Math.max(0, (timedSkills?.multishotUntil || 0) - now) / 1000,
+          ),
+        }
+      : {}),
   }));
-  const multishotMs = Math.max(
-    0,
-    (timedSkills?.multishotUntil || 0) - Date.now(),
-  );
-  if (multishotMs > 0) {
-    entries.push({
-      key: "multishot",
-      level: 0,
-      secondsLeft: Math.ceil(multishotMs / 1000),
-    });
-  }
-  return entries;
+};
+
+const getNextRewardProgress = (state) => {
+  const isStageClear = state.wave >= WAVES_PER_STAGE;
+  const hasNextStage = !isStageClear || state.stage < STAGES_PER_CHAPTER;
+  const nextStage = isStageClear
+    ? Math.min(STAGES_PER_CHAPTER, state.stage + 1)
+    : state.stage;
+  const nextWave = isStageClear ? 1 : state.wave + 1;
+
+  return {
+    stage: nextStage,
+    wave: nextWave,
+    gameOver: hasNextStage ? state.gameOver : true,
+    chapterCleared: !hasNextStage,
+  };
 };
 
 // Zustand 只保存全局游戏状态；高频物理实体放在 refs 中，避免每帧写全局 store。
@@ -681,28 +698,12 @@ const useArcherStore = create((set) => ({
   wave: 1,
   kills: 0,
   gameOver: false,
+  chapterCleared: false,
   pausedForSkill: false,
   skillChoices: [],
   skills: { ...EMPTY_SKILLS },
   timedSkills: { ...EMPTY_TIMED_SKILLS },
-  reset: () =>
-    set({
-      health: PLAYER_HEALTH,
-      maxHealth: PLAYER_HEALTH,
-      level: 1,
-      paused: false,
-      stats: { ...BASE_STATS },
-      score: 0,
-      chapter: null,
-      stage: 1,
-      wave: 1,
-      kills: 0,
-      gameOver: false,
-      pausedForSkill: false,
-      skillChoices: [],
-      skills: { ...EMPTY_SKILLS },
-      timedSkills: { ...EMPTY_TIMED_SKILLS },
-    }),
+  skillOrder: [],
   startChapter: (chapter, stage = 1) =>
     set({
       health: PLAYER_HEALTH,
@@ -716,10 +717,12 @@ const useArcherStore = create((set) => ({
       wave: 1,
       kills: 0,
       gameOver: false,
+      chapterCleared: false,
       pausedForSkill: false,
       skillChoices: [],
       skills: { ...EMPTY_SKILLS },
       timedSkills: { ...EMPTY_TIMED_SKILLS },
+      skillOrder: [],
     }),
   setProgress: (chapter, stage, wave) => set({ chapter, stage, wave }),
   damagePlayer: (amount) =>
@@ -728,6 +731,7 @@ const useArcherStore = create((set) => ({
       return {
         health: nextHealth,
         gameOver: nextHealth <= 0,
+        chapterCleared: false,
         pausedForSkill: nextHealth <= 0 ? false : state.pausedForSkill,
       };
     }),
@@ -742,7 +746,7 @@ const useArcherStore = create((set) => ({
   setPaused: (paused) => set({ paused }),
   prepareLevelReward: () =>
     set((state) => {
-      const skillChoices = pickSkillChoices(state.skills);
+      const skillChoices = pickSkillChoices(state.skills, state.chapter);
       if (state.gameOver || skillChoices.length === 0) {
         return {
           pausedForSkill: false,
@@ -766,41 +770,45 @@ const useArcherStore = create((set) => ({
   grantSkill: (skill) =>
     set((state) => {
       const nextMaxHealth = state.maxHealth + STAT_GROWTH.maxHealth;
-      const isStageClear = state.wave >= WAVES_PER_STAGE;
       const nextStats = {
         attack: state.stats.attack + STAT_GROWTH.attack,
         maxHealth: nextMaxHealth,
         moveSpeed: state.stats.moveSpeed + STAT_GROWTH.moveSpeed,
       };
-      const hasNextStage =
-        !isStageClear ||
-        state.stage < STAGES_PER_CHAPTER ||
-        state.chapter < CHAPTER_COUNT;
-      const nextChapter =
-        isStageClear && state.stage >= STAGES_PER_CHAPTER
-          ? state.chapter + 1
-          : state.chapter;
-      const nextStage = isStageClear
-        ? state.stage >= STAGES_PER_CHAPTER
-          ? 1
-          : state.stage + 1
-        : state.stage;
-      const nextWave = isStageClear ? 1 : state.wave + 1;
-      const nextSkills = isTimedSkill(skill)
-        ? state.skills
-        : {
-            ...state.skills,
-            [skill]: Math.min(
-              MAX_SKILL_LEVEL,
-              getSkillLevel(state.skills, skill) + 1,
-            ),
-          };
+      const nextSkills = { ...state.skills };
       const nextTimedSkills = {
         ...state.timedSkills,
-        ...(skill === "multishot"
-          ? { multishotUntil: Date.now() + MULTISHOT_DURATION_MS }
-          : {}),
       };
+      const now = Date.now();
+      const nextSkillOrder = getActiveSkillOrder(
+        state.skills,
+        state.timedSkills,
+        state.skillOrder,
+        now,
+      );
+      const isNewSkill = !nextSkillOrder.includes(skill);
+
+      if (isNewSkill && nextSkillOrder.length >= MAX_OWNED_SKILLS) {
+        const removedSkill = nextSkillOrder.shift();
+        if (isTimedSkill(removedSkill)) {
+          nextTimedSkills.multishotUntil = 0;
+        } else {
+          nextSkills[removedSkill] = 0;
+        }
+      }
+
+      if (isNewSkill) {
+        nextSkillOrder.push(skill);
+      }
+
+      if (isTimedSkill(skill)) {
+        nextTimedSkills.multishotUntil = now + MULTISHOT_DURATION_MS;
+      } else {
+        nextSkills[skill] = Math.min(
+          MAX_SKILL_LEVEL,
+          getSkillLevel(nextSkills, skill) + 1,
+        );
+      }
 
       return {
         level: state.level + 1,
@@ -809,14 +817,18 @@ const useArcherStore = create((set) => ({
         stats: nextStats,
         skills: nextSkills,
         timedSkills: nextTimedSkills,
+        skillOrder: nextSkillOrder,
         pausedForSkill: false,
         skillChoices: [],
-        chapter: hasNextStage ? nextChapter : state.chapter,
-        stage: hasNextStage ? nextStage : state.stage,
-        wave: hasNextStage ? nextWave : state.wave,
-        gameOver: hasNextStage ? state.gameOver : true,
+        ...getNextRewardProgress(state),
       };
     }),
+  skipSkillReward: () =>
+    set((state) => ({
+      pausedForSkill: false,
+      skillChoices: [],
+      ...getNextRewardProgress(state),
+    })),
 }));
 
 function createSmallFont() {
@@ -1712,6 +1724,15 @@ function Spark({ spark }) {
 
 export default function StickmanArcherGame() {
   const { width, height } = useWindowDimensions();
+  const { chapter: launchChapter } = useLocalSearchParams();
+  const parsedLaunchChapter = Number(
+    Array.isArray(launchChapter) ? launchChapter[0] : launchChapter,
+  );
+  const launchChapterId = CHAPTER_CONFIGS.some(
+    (item) => item.id === parsedLaunchChapter,
+  )
+    ? parsedLaunchChapter
+    : 1;
   const isPortrait = height > width;
   const health = useArcherStore((state) => state.health);
   const maxHealth = useArcherStore((state) => state.maxHealth);
@@ -1721,18 +1742,21 @@ export default function StickmanArcherGame() {
   const stage = useArcherStore((state) => state.stage);
   const wave = useArcherStore((state) => state.wave);
   const gameOver = useArcherStore((state) => state.gameOver);
+  const chapterCleared = useArcherStore((state) => state.chapterCleared);
   const paused = useArcherStore((state) => state.paused);
   const pausedForSkill = useArcherStore((state) => state.pausedForSkill);
   const skillChoices = useArcherStore((state) => state.skillChoices);
   const skills = useArcherStore((state) => state.skills);
   const timedSkills = useArcherStore((state) => state.timedSkills);
+  const skillOrder = useArcherStore((state) => state.skillOrder);
   const stats = useArcherStore((state) => state.stats);
   const grantSkill = useArcherStore((state) => state.grantSkill);
+  const skipSkillReward = useArcherStore((state) => state.skipSkillReward);
   const startChapter = useArcherStore((state) => state.startChapter);
   const setPaused = useArcherStore((state) => state.setPaused);
   const difficulty = useMemo(
-    () => getDifficulty(chapter || 1, stage, wave),
-    [chapter, stage, wave],
+    () => getDifficulty(stage, wave),
+    [stage, wave],
   );
   const canWallBounce = getSkillLevel(skills, "boomerang") > 0;
 
@@ -1740,7 +1764,6 @@ export default function StickmanArcherGame() {
   const [power, setPower] = useState(DEFAULT_POWER);
   const [isAiming, setIsAiming] = useState(false);
   const [runId, setRunId] = useState(0);
-  const [selectedChapterId, setSelectedChapterId] = useState(1);
   const [, setWaveAdvanceVisible] = useState(false);
   const [worldAdvanceOffset, setWorldAdvanceOffset] = useState(0);
   const [waveAdvanceOffset, setWaveAdvanceOffset] = useState(0);
@@ -1756,7 +1779,11 @@ export default function StickmanArcherGame() {
     sparks: [],
     remainingEnemies: 0,
   });
-  const activeSkillEntries = getActiveSkillEntries(skills, timedSkills);
+  const activeSkillEntries = getActiveSkillEntries(
+    skills,
+    timedSkills,
+    skillOrder,
+  );
 
   const engineRef = useRef(null);
   const worldRef = useRef(null);
@@ -1885,6 +1912,16 @@ export default function StickmanArcherGame() {
 
   useEffect(() => {
     gameOverRef.current = gameOver;
+  }, [gameOver]);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+
+    ScreenOrientation.lockAsync(
+      gameOver
+        ? ScreenOrientation.OrientationLock.PORTRAIT_UP
+        : ScreenOrientation.OrientationLock.LANDSCAPE,
+    ).catch(() => undefined);
   }, [gameOver]);
 
   useEffect(() => {
@@ -2304,11 +2341,7 @@ export default function StickmanArcherGame() {
       if (!worldRef.current) return;
       if (enemiesRef.current.length >= MAX_ENEMIES) return;
       const config = enemyConfig[type];
-      const difficulty = getDifficulty(
-        chapterRef.current,
-        stageRef.current,
-        waveRef.current,
-      );
+      const difficulty = getDifficulty(stageRef.current, waveRef.current);
       const tuning = debugTuningRef.current;
       const isFlying = isFlyingEnemyType(type);
       let airSlot = index % (AIR_SPAWN_COLUMNS * AIR_SPAWN_ROWS);
@@ -2402,17 +2435,17 @@ export default function StickmanArcherGame() {
       airSpawnSlotsRef.current = createShuffledAirSpawnSlots();
       lastEnemySpawnAtRef.current = 0;
       useArcherStore.getState().setProgress(nextChapter, nextStage, nextWave);
-      const count = getWaveEnemyCount(nextChapter, nextStage, nextWave);
-      const globalStage = getGlobalStageIndex(nextChapter, nextStage);
+      const count = getWaveEnemyCount(nextStage, nextWave);
+      const chapterStage = getChapterStageIndex(nextStage);
       const waveSpawnStartAt = Date.now() + WAVE_ADVANCE_DURATION_MS;
       playWaveAdvanceEffect();
 
       // 每关第 10 波固定为 BOSS：1 个 BOSS + 若干护卫，保持关卡压轴感。
       if (nextWave === BOSS_WAVE_INTERVAL) {
         const supportPool = ["normal", "shield", "archer", "flyer"];
-        if (globalStage >= 2) supportPool.push("shieldArcher");
-        if (globalStage >= 3) supportPool.push("mage", "giant");
-        if (globalStage >= 5) supportPool.push("helmetArcher");
+        if (chapterStage >= 2) supportPool.push("shieldArcher");
+        if (chapterStage >= 3) supportPool.push("mage", "giant");
+        if (chapterStage >= 5) supportPool.push("helmetArcher");
         const supportTypes = buildWaveEnemyTypes(
           Math.max(0, count - 1),
           supportPool,
@@ -2438,12 +2471,12 @@ export default function StickmanArcherGame() {
       }
 
       const pool = ["normal", "flyer"];
-      if (nextWave >= 2 || globalStage >= 2) pool.push("shield");
-      if (nextWave >= 3 || globalStage >= 2) pool.push("archer");
-      if (nextWave >= 4 || globalStage >= 3) pool.push("shieldArcher");
-      if (nextWave >= 5 || globalStage >= 4) pool.push("giant");
-      if (nextWave >= 6 || globalStage >= 5) pool.push("mage");
-      if (nextWave >= 8 || globalStage >= 6) pool.push("helmetArcher");
+      if (nextWave >= 2 || chapterStage >= 2) pool.push("shield");
+      if (nextWave >= 3 || chapterStage >= 2) pool.push("archer");
+      if (nextWave >= 4 || chapterStage >= 3) pool.push("shieldArcher");
+      if (nextWave >= 5 || chapterStage >= 4) pool.push("giant");
+      if (nextWave >= 6 || chapterStage >= 5) pool.push("mage");
+      if (nextWave >= 8 || chapterStage >= 6) pool.push("helmetArcher");
       const waveTypes = buildWaveEnemyTypes(count, pool, nextWave);
 
       // 分批刷怪：严格按 ENEMY_SPAWN_INTERVAL_MS 间隔排队，总人数不变，只拉长每波时间。
@@ -2545,21 +2578,20 @@ export default function StickmanArcherGame() {
     (enemy, kind = "arrow") => {
       const playerPoint = getPlayerTargetPoint(width, height);
       const isBoss = enemy.type === "boss";
-      const bossLocksOn = !isBoss || Math.random() < BOSS_SKILL_HIT_RATE;
+      const locksOnPlayer =
+        Math.random() < getEnemyProjectileHitRate(enemy.type);
       const missDirection = Math.random() > 0.5 ? 1 : -1;
-      const targetPoint =
-        isBoss && !bossLocksOn
-          ? {
-              x: playerPoint.x,
-              y: clamp(
-                playerPoint.y +
-                  missDirection *
-                    (height * 0.22 + Math.random() * height * 0.1),
-                42,
-                height - 48,
-              ),
-            }
-          : playerPoint;
+      const targetPoint = locksOnPlayer
+        ? playerPoint
+        : {
+            x: playerPoint.x,
+            y: clamp(
+              playerPoint.y +
+                missDirection * (height * 0.22 + Math.random() * height * 0.1),
+              42,
+              height - 48,
+            ),
+          };
       const from = enemy.body.position;
       const dx = targetPoint.x - from.x;
       const dy = targetPoint.y - from.y;
@@ -2582,11 +2614,11 @@ export default function StickmanArcherGame() {
           kind: isFireball ? "fireball" : "arrow",
           color: isFireball ? EFFECT_COLORS.fireball : "#ffb45a",
           effect: isFireball ? "fireball" : "normal",
-          trackPlayer: !isBoss || bossLocksOn,
+          trackPlayer: locksOnPlayer,
           trackSpeed: isFireball
             ? ENEMY_FIREBALL_TRACK_SPEED
             : ENEMY_ARROW_TRACK_SPEED,
-          fixedSteer: isBoss && bossLocksOn ? ENEMY_PROJECTILE_AIM_STEER : null,
+          fixedSteer: isBoss && locksOnPlayer ? ENEMY_PROJECTILE_AIM_STEER : null,
           steerMultiplier,
         },
       );
@@ -2838,8 +2870,8 @@ export default function StickmanArcherGame() {
   );
 
   const resetGame = useCallback(() => {
-    useArcherStore.getState().reset();
-    chapterRef.current = 1;
+    startChapter(launchChapterId, 1);
+    chapterRef.current = launchChapterId;
     stageRef.current = 1;
     waveRef.current = 1;
     activeProgressKeyRef.current = "";
@@ -2865,40 +2897,17 @@ export default function StickmanArcherGame() {
     powerShared.value = DEFAULT_POWER;
     aimingShared.value = false;
     setRunId((value) => value + 1);
-  }, [aimingShared, angleShared, powerShared]);
+  }, [
+    aimingShared,
+    angleShared,
+    launchChapterId,
+    powerShared,
+    startChapter,
+  ]);
 
-  const beginChapter = useCallback(
-    (chapterId, stageId = 1) => {
-      startChapter(chapterId, stageId);
-      chapterRef.current = chapterId;
-      stageRef.current = stageId;
-      waveRef.current = 1;
-      activeProgressKeyRef.current = "";
-      timedSkillsRef.current = { ...EMPTY_TIMED_SKILLS };
-      airSpawnSlotRef.current = 0;
-      airSpawnSlotsRef.current = [];
-      lastEnemySpawnAtRef.current = 0;
-      lastPlayerShotAtRef.current = 0;
-      setWaveAdvanceVisible(false);
-      setWaveAdvanceOffset(0);
-      setPlayerWalkOffset(0);
-      setSettingsVisible(false);
-      setAngle(DEFAULT_ANGLE);
-      setPower(DEFAULT_POWER);
-      setIsAiming(false);
-      setSnapshot({
-        arrows: [],
-        enemies: [],
-        sparks: [],
-        remainingEnemies: 0,
-      });
-      angleShared.value = DEFAULT_ANGLE;
-      powerShared.value = DEFAULT_POWER;
-      aimingShared.value = false;
-      setRunId((value) => value + 1);
-    },
-    [aimingShared, angleShared, powerShared, startChapter],
-  );
+  useEffect(() => {
+    resetGame();
+  }, [resetGame]);
 
   const openSettings = useCallback(() => {
     setPaused(true);
@@ -2910,23 +2919,9 @@ export default function StickmanArcherGame() {
     setPaused(false);
   }, [setPaused]);
 
-  const returnToStageSelect = useCallback(() => {
-    setSettingsVisible(false);
-    resetGame();
-  }, [resetGame]);
-
   const exitGame = useCallback(() => {
     router.back();
   }, []);
-
-  const handleBack = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (chapter) {
-      resetGame();
-    } else {
-      router.back();
-    }
-  }, [chapter, resetGame]);
 
   const updateDebugValue = useCallback((key, rawValue) => {
     const field = DEBUG_TUNING_FIELDS.find((item) => item.key === key);
@@ -3110,7 +3105,7 @@ export default function StickmanArcherGame() {
 
           if (isRangedEnemyType(enemy.type)) {
             const isFlying = isFlyingEnemyType(enemy.type);
-            const lockFlyingPosition = chapterRef.current === 1 && isFlying;
+            const lockFlyingPosition = stageRef.current === 1 && isFlying;
             let nextY = pos.y;
             if (isFlying && !lockFlyingPosition) {
               nextY = pos.y + enemy.direction * enemy.speed * speedFactor * dt;
@@ -3376,7 +3371,6 @@ export default function StickmanArcherGame() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <StatusBar hidden />
-      {/* <GameHeader title="火柴人弓箭手" onBack={handleBack} /> */}
       <GestureDetector gesture={shootGesture}>
         <View style={styles.gameContainer}>
           <StickmanArcherScene
@@ -3435,55 +3429,6 @@ export default function StickmanArcherGame() {
         />
       )}
 
-      {!chapter && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.chapterPanel}>
-            <Text style={styles.panelTitle}>选择章节</Text>
-            <Text style={styles.panelSubtitle}>
-              先选章节，再选择关卡。每关 10 波，每 2 波选择一次技能
-            </Text>
-            <View style={styles.chapterButtonRow}>
-              {CHAPTER_CONFIGS.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.86}
-                  style={[
-                    styles.chapterButton,
-                    selectedChapterId === item.id && styles.chapterButtonActive,
-                  ]}
-                  onPress={() => setSelectedChapterId(item.id)}
-                >
-                  <Text style={styles.chapterTitle}>{item.title}</Text>
-                  <Text style={styles.chapterSubtitle}>{item.subtitle}</Text>
-                  <Text style={styles.chapterMeta}>20 关 / 200 波</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={styles.stageSelectHeader}>
-              <Text style={styles.stageSelectTitle}>
-                {getChapterConfig(selectedChapterId).title} 选择关卡
-              </Text>
-              <Text style={styles.stageSelectHint}>点击关卡开始游戏</Text>
-            </View>
-            <View style={styles.stageGrid}>
-              {Array.from({ length: STAGES_PER_CHAPTER }, (_, index) => {
-                const stageId = index + 1;
-                return (
-                  <TouchableOpacity
-                    key={stageId}
-                    activeOpacity={0.82}
-                    style={styles.stageButton}
-                    onPress={() => beginChapter(selectedChapterId, stageId)}
-                  >
-                    <Text style={styles.stageButtonText}>{stageId}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      )}
-
       {chapter && !gameOver && !pausedForSkill && (
         <TouchableOpacity
           activeOpacity={0.82}
@@ -3528,9 +3473,9 @@ export default function StickmanArcherGame() {
             <TouchableOpacity
               activeOpacity={0.85}
               style={styles.settingsMenuButton}
-              onPress={returnToStageSelect}
+              onPress={resetGame}
             >
-              <Text style={styles.restartText}>返回关卡</Text>
+              <Text style={styles.restartText}>重新开始章节</Text>
             </TouchableOpacity>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -3548,7 +3493,7 @@ export default function StickmanArcherGame() {
           <View style={styles.skillPanel}>
             <Text style={styles.panelTitle}>选择技能</Text>
             <Text style={styles.panelSubtitle}>
-              每清空 2 波获得一次强化，重复选择可叠加，并提升基础属性
+              最多持有 3 个技能，选择新技能会替换最早获得的技能
             </Text>
             {skillChoices.map((skill) => (
               <TouchableOpacity
@@ -3587,14 +3532,27 @@ export default function StickmanArcherGame() {
                 </Text>
               </TouchableOpacity>
             ))}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.skipSkillButton}
+              onPress={skipSkillReward}
+            >
+              <Text style={styles.skipSkillButtonText}>
+                {wave >= WAVES_PER_STAGE && stage >= STAGES_PER_CHAPTER
+                  ? "跳过技能，完成章节"
+                  : wave >= WAVES_PER_STAGE
+                    ? "跳过技能，进入下一关"
+                  : "跳过技能，进入下一波"}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       )}
 
       {gameOver && (
         <GameResultOverlay
-          result="lose"
-          title="游戏结束"
+          result={chapterCleared ? "win" : "lose"}
+          title={chapterCleared ? "章节通关" : "游戏结束"}
           onClose={resetGame}
           stats={[
             { label: "最终分数", value: score },
@@ -3605,6 +3563,8 @@ export default function StickmanArcherGame() {
           ]}
           primaryLabel="重新开始"
           onPrimaryPress={resetGame}
+          secondaryLabel="退出游戏"
+          onSecondaryPress={exitGame}
         />
       )}
     </GestureHandlerRootView>
@@ -3919,109 +3879,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#10151d",
     padding: 18,
   },
-  chapterPanel: {
-    width: "100%",
-    maxWidth: 680,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#253044",
-    backgroundColor: "#10151d",
-    padding: 18,
-    paddingTop: 42,
-  },
-  chapterExitButton: {
-    position: "absolute",
-    left: 12,
-    top: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#3a2630",
-    backgroundColor: "#2a1520",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  chapterExitText: {
-    color: "#ffb3c0",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  chapterButtonRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 8,
-  },
-  chapterButton: {
-    flex: 1,
-    minHeight: 92,
-    justifyContent: "center",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#31435c",
-    backgroundColor: "#17202b",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  chapterButtonActive: {
-    borderColor: "#8dfcff",
-    backgroundColor: "#203246",
-  },
-  chapterTitle: {
-    color: "#ffffff",
-    fontSize: 17,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  chapterSubtitle: {
-    color: "#8dfcff",
-    fontSize: 13,
-    fontWeight: "800",
-    textAlign: "center",
-    marginTop: 8,
-  },
-  chapterMeta: {
-    color: "#8fa4ba",
-    fontSize: 11,
-    fontWeight: "700",
-    textAlign: "center",
-    marginTop: 8,
-  },
-  stageSelectHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  stageSelectTitle: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  stageSelectHint: {
-    color: "#8fa4ba",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  stageGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  stageButton: {
-    width: 44,
-    height: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#31435c",
-    backgroundColor: "#17202b",
-  },
-  stageButtonText: {
-    color: "#d8e4ff",
-    fontSize: 13,
-    fontWeight: "900",
-  },
   panelTitle: {
     color: "#ffffff",
     fontSize: 22,
@@ -4089,6 +3946,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     marginTop: 4,
+  },
+  skipSkillButton: {
+    alignItems: "center",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#3f536b",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginTop: 16,
+  },
+  skipSkillButtonText: {
+    color: "#9fb7cf",
+    fontSize: 14,
+    fontWeight: "900",
   },
   gameOverPanel: {
     width: "100%",
