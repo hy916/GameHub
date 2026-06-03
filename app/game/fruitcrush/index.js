@@ -2,13 +2,7 @@ import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Dimensions,
-  PanResponder,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Dimensions, PanResponder, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
@@ -730,7 +724,7 @@ export default function FruitCrushGame() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <GameHeader
-        title="水果大乱斗 Pro"
+        title="水果消除"
         onBack={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
