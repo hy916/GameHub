@@ -2,7 +2,7 @@
   "expo": {
     "name": "聚玩",
     "slug": "GameHub",
-    "version": "3.5.0",
+    "version": "3.6.6",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gamehub",
@@ -13,7 +13,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.hy.gamehub",
-      "buildNumber": "18",
+      "buildNumber": "24",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "用于局域网内创建和加入游戏房间",
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.hy.gamehub",
-      "versionCode": 18,
+      "versionCode": 24,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "ACCESS_WIFI_STATE",

@@ -34,10 +34,10 @@ cd server && npm install && node gomoku-server.js
 ## APK
 eas build --platform android --profile android-dev
 
-#本地构建Release的apk包
-cd android
-./gradlew clean
-./gradlew assembleRelease
+#本地构建Release的apk包并且把apk复制到项目根目录
+cd android && \
+./gradlew clean assembleRelease && \
+cp app/build/outputs/apk/release/app-release.apk ../
 
 #上架正式版
 eas build --platform android --profile production
