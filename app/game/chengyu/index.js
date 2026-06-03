@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dimensions,
   FlatList,
   Modal,
   Pressable,
@@ -8,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,9 +22,6 @@ import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 import { haptic, playSound, preloadGameSounds, startBgm, stopBgm, unloadGameSounds } from '../../../utils/chengyu/feedback';
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
-const CARD_W = SCREEN_W < 380 ? 62 : 72;
-const CARD_H = SCREEN_W < 380 ? 74 : 84;
 const SLOT_MAX = 5;
 const SAVE_KEY = 'chengyu_save';
 
@@ -62,7 +59,7 @@ const seededRandom = seed => {
 };
 const starText = n => ['☆☆☆', '★☆☆', '★★☆', '★★★'][n || 0];
 
-function buildCards({ level, isDaily }) {
+function buildCards({ level, isDaily, screenW, screenH, cardW, cardH }) {
   const cfg = isDaily ? { chengyuCount: 35, layers: 5, hintCount: 1, pointPerPair: 500 } : LEVELS[level];
   const rand = isDaily
     ? seededRandom(Number(todayKey().replaceAll('-', '')))
@@ -77,14 +74,14 @@ function buildCards({ level, isDaily }) {
   const cards = shuffle(parts).map((p, i) => {
     const layer = i % cfg.layers;
     const topBase = 24 + layer * 18;
-    const usableW = Math.max(1, SCREEN_W - CARD_W - 28);
-    const areaH = Math.max(260, SCREEN_H - 260);
+    const usableW = Math.max(1, screenW - cardW - 28);
+    const areaH = Math.max(260, screenH - 260);
     return {
       ...p,
       uid: `${p.id}-${i}`,
       layer,
       x: 14 + rand() * usableW,
-      y: topBase + rand() * Math.max(1, areaH - CARD_H - topBase),
+      y: topBase + rand() * Math.max(1, areaH - cardH - topBase),
       removed: false,
       selected: false,
     };
@@ -98,6 +95,10 @@ function getUnlockedByStars(usedIdioms, stars) {
 }
 
 export default function App() {
+  const { width, height } = useWindowDimensions();
+  const cardW = width < 380 ? 62 : 72;
+  const cardH = width < 380 ? 74 : 84;
+  const cardTextSize = width < 380 ? 17 : 20;
   const { difficulty: launchDifficulty, mode: launchMode } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(launchDifficulty)
     ? launchDifficulty[0]
@@ -145,7 +146,14 @@ export default function App() {
 
   const startGame = useCallback((level = 0, isDaily = false) => {
     rewardGivenRef.current = false;
-    const built = buildCards({ level, isDaily });
+    const built = buildCards({
+      level,
+      isDaily,
+      screenW: width,
+      screenH: height,
+      cardW,
+      cardH,
+    });
     playSound('click');
     haptic.tap();
     startBgm();
@@ -163,7 +171,7 @@ export default function App() {
     });
     setPage('game');
     setModal(null);
-  }, []);
+  }, [cardH, cardW, height, width]);
 
   useEffect(() => {
     if (launchHandledRef.current) return;
@@ -222,7 +230,7 @@ export default function App() {
           playSound('eliminate');
           haptic.eliminate();
           setBurst({ type: 'eliminate', id: Date.now() });
-          setScorePopups(prev => [...prev, { id: `${Date.now()}-${a.uid}`, text: `+${g.cfg.pointPerPair}`, x: SCREEN_W / 2 - 28, y: SCREEN_H - 190 }]);
+          setScorePopups(prev => [...prev, { id: `${Date.now()}-${a.uid}`, text: `+${g.cfg.pointPerPair}`, x: width / 2 - 28, y: height - 190 }]);
           const nextGame = { ...g, slots: nextSlots, score, clearedPairs };
           setGame(nextGame);
           if (clearedPairs >= g.totalPairs) setTimeout(() => finishWin(nextGame), 250);
@@ -231,7 +239,7 @@ export default function App() {
       }
     }
     if (slots.filter(Boolean).length >= SLOT_MAX) { playSound('fail'); haptic.fail(); stopBgm(); setModal({ type: 'fail' }); }
-  }, [finishWin, showToast]);
+  }, [finishWin, height, showToast, width]);
 
   const pressCard = useCallback((card) => {
     if (!game || card.removed) return;
@@ -270,7 +278,15 @@ export default function App() {
           <Home save={save} startGame={startGame} setPage={setPage} />
         </>
       ) : (
-          <GameScreen game={game} pressCard={pressCard} useHint={useHint} restart={() => startGame(game?.level || 0, !!game?.isDaily)} setPage={setPage} setModal={setModal} />
+          <GameScreen
+            game={game}
+            pressCard={pressCard}
+            useHint={useHint}
+            restart={() => startGame(game?.level || 0, !!game?.isDaily)}
+            cardW={cardW}
+            cardH={cardH}
+            cardTextSize={cardTextSize}
+          />
       )}
       {!!toast && <View style={styles.toast}><Text style={styles.toastTitle}>{toast.chengyu}</Text><Text style={styles.toastText}>{toast.def}</Text></View>}
       {scorePopups.map(p => <FloatingScore key={p.id} {...p} onDone={(id) => setScorePopups(prev => prev.filter(i => i.id !== id))} />)}
@@ -302,7 +318,15 @@ function Home({ save, startGame, setPage }) {
   </View>;
 }
 
-function GameScreen({ game, pressCard, useHint, restart, setPage, setModal }) {
+function GameScreen({
+  game,
+  pressCard,
+  useHint,
+  restart,
+  cardW,
+  cardH,
+  cardTextSize,
+}) {
   if (!game) return null;
   const progress = `${game.clearedPairs} / ${game.totalPairs}`;
   return <View style={styles.game}>
@@ -324,9 +348,9 @@ function GameScreen({ game, pressCard, useHint, restart, setPage, setModal }) {
         <AnimatedCard
           key={card.uid}
           card={card}
-          width={CARD_W}
-          height={CARD_H}
-          textSize={SCREEN_W < 380 ? 17 : 20}
+          width={cardW}
+          height={cardH}
+          textSize={cardTextSize}
           hinted={game.hintIds.includes(card.uid)}
           onPress={pressCard}
         />
@@ -334,7 +358,7 @@ function GameScreen({ game, pressCard, useHint, restart, setPage, setModal }) {
     </View>
     <View style={styles.slotArea}>
       <Text style={styles.slotLabel}>收集槽 · 前后两段组成成语即可消除</Text>
-      <View style={styles.slots}>{game.slots.map((s, i) => <View key={i} style={[styles.slot, s && styles.slotFull]}><AnimatedSlotCard item={s} width={CARD_W} height={CARD_H} /></View>)}</View>
+      <View style={styles.slots}>{game.slots.map((s, i) => <View key={i} style={[styles.slot, { width: cardW, height: cardH }, s && styles.slotFull]}><AnimatedSlotCard item={s} width={cardW} height={cardH} /></View>)}</View>
     </View>
   </View>;
 }
@@ -398,8 +422,8 @@ const styles = StyleSheet.create({
   levelGrid: { width: 320, flexDirection: 'row', flexWrap: 'wrap', gap: 14 }, levelBtn: { width: 153, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(212,168,83,0.35)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }, locked: { opacity: 0.35 }, levelTag: { position: 'absolute', right: 8, top: 7, color: '#ff9999', fontSize: 10 }, easyTag: { color: '#90ee90' }, levelNum: { color: colors.gold, fontSize: 28, fontWeight: '900' }, levelName: { color: colors.text, fontSize: 13, marginTop: 4 }, levelStars: { fontSize: 18, marginTop: 6, color: colors.gold2 },
   dailyBtn: { width: 320, marginTop: 18, borderRadius: 14, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(201,64,67,0.18)', borderWidth: 1, borderColor: 'rgba(201,64,67,0.5)' }, dailyIcon: { fontSize: 28 }, dailyTitle: { color: colors.gold, fontSize: 16, fontWeight: '700' }, dailySub: { color: 'rgba(245,230,208,0.55)', fontSize: 12 }, storyBtn: { width: 320, marginTop: 12, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,168,83,0.25)', alignItems: 'center' }, storyBtnText: { color: colors.text }, best: { marginTop: 16, color: 'rgba(245,230,208,0.45)' },
   game: { flex: 1 }, headerBtn: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }, headerIcon: { color: '#F5E6D0', fontSize: 28 }, headerScore: { color: 'rgba(245,230,208,0.6)', fontSize: 12, textAlign: 'center', paddingVertical: 4 }, badge: { position: 'absolute', right: -3, top: -4, color: 'white', backgroundColor: '#C94043', width: 16, height: 16, borderRadius: 8, textAlign: 'center', fontSize: 10 },
-  progressTrack: { height: 4, backgroundColor: 'rgba(255,255,255,0.1)' }, progressFill: { height: 4, backgroundColor: colors.gold2 }, cardArea: { flex: 1, overflow: 'hidden' }, card: { position: 'absolute', width: CARD_W, height: CARD_H, borderRadius: 10 }, hintCard: { shadowColor: colors.gold2, shadowOpacity: 1, shadowRadius: 12, elevation: 10 }, cardInner: { flex: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0d9b8', borderWidth: 2, borderColor: 'rgba(212,168,83,0.65)' }, frontBorder: { borderLeftWidth: 5, borderLeftColor: 'rgba(201,64,67,0.7)' }, backBorder: { borderRightWidth: 5, borderRightColor: 'rgba(45,95,45,0.7)' }, cardText: { color: '#3d1f00', fontSize: SCREEN_W < 380 ? 17 : 20, fontWeight: '900' }, cardDot: { position: 'absolute', bottom: 7, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.gold },
-  slotArea: { padding: 12, backgroundColor: 'rgba(0,0,0,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(212,168,83,0.2)' }, slotLabel: { textAlign: 'center', color: 'rgba(245,230,208,0.45)', fontSize: 11, marginBottom: 8 }, slots: { flexDirection: 'row', gap: 8, justifyContent: 'center' }, slot: { width: CARD_W, height: CARD_H, borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(212,168,83,0.25)', alignItems: 'center', justifyContent: 'center' }, slotFull: { borderStyle: 'solid', borderColor: 'rgba(212,168,83,0.55)' }, slotCard: { color: '#3d1f00', backgroundColor: '#f0d9b8', overflow: 'hidden', width: '100%', height: '100%', borderRadius: 8, textAlign: 'center', textAlignVertical: 'center', fontSize: 18, fontWeight: '900' }, frontText: { borderLeftWidth: 4, borderLeftColor: colors.red }, backText: { borderRightWidth: 4, borderRightColor: colors.green },
+  progressTrack: { height: 4, backgroundColor: 'rgba(255,255,255,0.1)' }, progressFill: { height: 4, backgroundColor: colors.gold2 }, cardArea: { flex: 1, overflow: 'hidden' }, card: { position: 'absolute', borderRadius: 10 }, hintCard: { shadowColor: colors.gold2, shadowOpacity: 1, shadowRadius: 12, elevation: 10 }, cardInner: { flex: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0d9b8', borderWidth: 2, borderColor: 'rgba(212,168,83,0.65)' }, frontBorder: { borderLeftWidth: 5, borderLeftColor: 'rgba(201,64,67,0.7)' }, backBorder: { borderRightWidth: 5, borderRightColor: 'rgba(45,95,45,0.7)' }, cardText: { color: '#3d1f00', fontWeight: '900' }, cardDot: { position: 'absolute', bottom: 7, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.gold },
+  slotArea: { padding: 12, backgroundColor: 'rgba(0,0,0,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(212,168,83,0.2)' }, slotLabel: { textAlign: 'center', color: 'rgba(245,230,208,0.45)', fontSize: 11, marginBottom: 8 }, slots: { flexDirection: 'row', gap: 8, justifyContent: 'center' }, slot: { borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(212,168,83,0.25)', alignItems: 'center', justifyContent: 'center' }, slotFull: { borderStyle: 'solid', borderColor: 'rgba(212,168,83,0.55)' }, slotCard: { color: '#3d1f00', backgroundColor: '#f0d9b8', overflow: 'hidden', width: '100%', height: '100%', borderRadius: 8, textAlign: 'center', textAlignVertical: 'center', fontSize: 18, fontWeight: '900' }, frontText: { borderLeftWidth: 4, borderLeftColor: colors.red }, backText: { borderRightWidth: 4, borderRightColor: colors.green },
   toast: { position: 'absolute', top: 78, left: 40, right: 40, padding: 12, borderRadius: 12, backgroundColor: 'rgba(26,26,46,0.96)', borderWidth: 1, borderColor: 'rgba(212,168,83,0.55)', alignItems: 'center' }, toastTitle: { color: colors.gold2, fontWeight: '900', fontSize: 16 }, toastText: { color: 'rgba(245,230,208,0.72)', fontSize: 12, textAlign: 'center', marginTop: 4 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', alignItems: 'center', justifyContent: 'center', padding: 20 }, modalBox: { width: '90%', maxWidth: 340, borderRadius: 20, padding: 26, backgroundColor: colors.bg2, borderWidth: 1, borderColor: 'rgba(212,168,83,0.4)', alignItems: 'center' }, modalIcon: { fontSize: 50 }, modalTitle: { color: colors.gold, fontSize: 24, fontWeight: '900', marginTop: 8 }, modalStars: { color: colors.gold2, fontSize: 30, letterSpacing: 3, marginTop: 12 }, modalScore: { color: colors.gold2, fontSize: 18, marginTop: 8 }, modalDesc: { color: 'rgba(245,230,208,0.7)', marginTop: 12, textAlign: 'center' }, modalBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20, justifyContent: 'center' }, primaryBtn: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 9, backgroundColor: colors.gold }, secondaryBtn: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(212,168,83,0.3)' }, btnText: { color: colors.text }, primaryText: { color: colors.bg1, fontWeight: '800' }, unlockBox: { maxHeight: 120, width: '100%', marginTop: 12 }, unlockItem: { color: colors.text, textAlign: 'center', paddingVertical: 5 },
   storyHeader: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(212,168,83,0.2)' }, filterBar: { flexDirection: 'row', gap: 8, padding: 12 }, filterBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: 'rgba(245,230,208,0.06)', borderWidth: 1, borderColor: 'rgba(212,168,83,0.18)' }, filterActive: { backgroundColor: colors.gold }, filterText: { color: colors.text, fontSize: 12 }, storyGrid: { padding: 10, paddingBottom: 28 }, storyCard: { flex: 1, margin: 5, borderRadius: 12, padding: 12, alignItems: 'center', backgroundColor: 'rgba(245,230,208,0.05)', borderWidth: 1, borderColor: 'rgba(212,168,83,0.12)' }, storyUnlocked: { borderColor: 'rgba(212,168,83,0.35)', backgroundColor: 'rgba(212,168,83,0.10)' }, storyIcon: { fontSize: 22 }, storyWord: { color: colors.gold2, fontWeight: '900', marginTop: 4, fontSize: 13 }, storyLockedText: { color: 'rgba(245,230,208,0.32)' }, storySource: { color: 'rgba(245,230,208,0.35)', fontSize: 9, marginTop: 3 }, storyDetail: { width: '92%', maxWidth: 390, maxHeight: '80%', borderRadius: 18, padding: 24, backgroundColor: '#1a1010', borderWidth: 1, borderColor: 'rgba(212,168,83,0.35)' }, close: { position: 'absolute', right: 12, top: 10, zIndex: 2 }, closeText: { color: colors.text, fontSize: 28 }, storyDetailWord: { color: colors.gold2, fontSize: 26, fontWeight: '900', letterSpacing: 3, textAlign: 'center' }, storyDetailSource: { color: 'rgba(245,230,208,0.45)', textAlign: 'center', marginVertical: 10, fontSize: 12 }, storyBody: { color: colors.text, fontSize: 14, lineHeight: 26, textAlign: 'justify' },

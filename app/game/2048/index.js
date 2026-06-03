@@ -18,6 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import ScaledGameBoard, { useGameBoardScale } from "../../../components/game/ScaledGameBoard";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -195,6 +196,10 @@ function Tile({ value, row, col }) {
 }
 
 export default function Game2048() {
+  const boardScale = useGameBoardScale(BOARD_W, BOARD_W, {
+    reservedHeight: 220,
+    horizontalPadding: 24,
+  });
   const [board, setBoard] = useState(initBoard);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
@@ -358,32 +363,34 @@ export default function Game2048() {
       </View>
 
       <View style={st.boardWrap} {...panResponder.panHandlers}>
-        <View style={st.boardBg}>
-          {Array.from({ length: SIZE * SIZE }, (_, i) => (
-            <View
-              key={`bg-${i}`}
-              style={[
-                st.bgCell,
-                {
-                  left: GAP + (i % SIZE) * (CELL + GAP),
-                  top: GAP + Math.floor(i / SIZE) * (CELL + GAP),
-                  width: CELL,
-                  height: CELL,
-                },
-              ]}
-            />
-          ))}
+        <ScaledGameBoard width={BOARD_W} height={BOARD_W} scale={boardScale}>
+          <View style={st.boardBg}>
+            {Array.from({ length: SIZE * SIZE }, (_, i) => (
+              <View
+                key={`bg-${i}`}
+                style={[
+                  st.bgCell,
+                  {
+                    left: GAP + (i % SIZE) * (CELL + GAP),
+                    top: GAP + Math.floor(i / SIZE) * (CELL + GAP),
+                    width: CELL,
+                    height: CELL,
+                  },
+                ]}
+              />
+            ))}
 
-          <View style={st.boardFg} pointerEvents="none">
-            {board.map((row, ri) =>
-              row.map((v, ci) =>
-                v !== 0 ? (
-                  <Tile key={`${ri}-${ci}-${v}`} value={v} row={ri} col={ci} />
-                ) : null,
-              ),
-            )}
+            <View style={st.boardFg} pointerEvents="none">
+              {board.map((row, ri) =>
+                row.map((v, ci) =>
+                  v !== 0 ? (
+                    <Tile key={`${ri}-${ci}-${v}`} value={v} row={ri} col={ci} />
+                  ) : null,
+                ),
+              )}
+            </View>
           </View>
-        </View>
+        </ScaledGameBoard>
       </View>
       <GameResultOverlay
         visible={gameOver || (won && !keepPlaying)}

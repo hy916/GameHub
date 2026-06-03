@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
@@ -20,6 +21,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_SELECT = require("../../../assets/audio/select.mp3");
@@ -188,6 +192,14 @@ function useLoadedSound(source, volume = 0.3) {
 }
 
 export default function TetrisGame() {
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const isTablet = Math.min(screenWidth, screenHeight) >= 600;
+  const boardScale = useGameBoardScale(BOARD_WIDTH, BOARD_HEIGHT, {
+    reservedHeight: 140,
+    horizontalPadding: 24,
+    minScale: 0.75,
+    maxScale: isTablet ? 1.32 : 1,
+  });
   const { difficulty: difficultyParam, control: controlParam } =
     useLocalSearchParams();
   const requestedDifficulty = Array.isArray(difficultyParam)
@@ -612,9 +624,15 @@ export default function TetrisGame() {
           style={styles.boardWrap}
           {...(controlMode === "swipe" ? panResponder.panHandlers : {})}
         >
-          <Animated.View style={[styles.board, rowAnimStyle]}>
-            {renderBoard()}
-          </Animated.View>
+          <ScaledGameBoard
+            width={BOARD_WIDTH}
+            height={BOARD_HEIGHT}
+            scale={boardScale}
+          >
+            <Animated.View style={[styles.board, rowAnimStyle]}>
+              {renderBoard()}
+            </Animated.View>
+          </ScaledGameBoard>
           {paused && !gameOver && (
             <View style={styles.pauseMask}>
               <Text style={styles.pauseText}>已暂停</Text>

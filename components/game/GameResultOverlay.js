@@ -1,4 +1,11 @@
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { profileArt } from "../nexplay/constants";
 
 const resultArt = {
@@ -91,10 +98,15 @@ function GameResultOverlay({
   onClose,
   reward,
 }) {
+  const { width, height } = useWindowDimensions();
   if (!visible) return null;
 
   const normalizedResult = normalizeResult(result);
   const config = resultConfig[normalizedResult];
+  const badgeSize = Math.max(
+    compact ? 148 : 180,
+    Math.min(compact ? 220 : 280, width - 88, height * 0.34),
+  );
   const displayTitle =
     title ??
     (normalizedResult === "win"
@@ -129,11 +141,12 @@ function GameResultOverlay({
           </TouchableOpacity>
         ) : null}
         <Image
-          source={resultArt[normalizedResult]}
+          source={resultArt[normalizedResult] ?? resultArt.win}
           style={[
             styles.badge,
             compact && styles.compactBadge,
             normalizedResult === "draw" && styles.drawBadge,
+            { width: badgeSize, height: badgeSize },
             imageStyle,
           ]}
         />

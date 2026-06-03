@@ -26,6 +26,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
@@ -528,6 +531,10 @@ const Overlay = memo(function Overlay({
 });
 
 export default function GomokuGame() {
+  const boardScale = useGameBoardScale(BOARD_PX, BOARD_PX, {
+    reservedHeight: 260,
+    horizontalPadding: 12,
+  });
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
@@ -1030,13 +1037,15 @@ export default function GomokuGame() {
         />
       </View>
       <View style={styles.boardWrap}>
-        <Board
-          board={board}
-          winLine={winLine}
-          lastMove={lastMove}
-          canPlace={canPlace}
-          onCellPress={handleMove}
-        />
+        <ScaledGameBoard width={BOARD_PX} height={BOARD_PX} scale={boardScale}>
+          <Board
+            board={board}
+            winLine={winLine}
+            lastMove={lastMove}
+            canPlace={canPlace}
+            onCellPress={handleMove}
+          />
+        </ScaledGameBoard>
       </View>
       <View style={styles.bottomPanel}>
         <View style={styles.actionRow}>

@@ -2,7 +2,13 @@ import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dimensions, PanResponder, StyleSheet, Text, View } from "react-native";
+import {
+  PanResponder,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
@@ -10,7 +16,6 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
-const { width } = Dimensions.get("window");
 const ROWS = 8;
 const COLS = 8;
 const FRUITS = ["🍎", "🍊", "🍋", "🍇", "🍓", "🍑"];
@@ -29,8 +34,6 @@ const SPECIAL_BACKGROUNDS = {
   rainbow: "rgba(255, 255, 255, 0.42)",
 };
 const F_COUNT = FRUITS.length;
-const CELL = Math.floor((width - 32) / COLS);
-const BOARD_S = CELL * COLS;
 const SOUND_POP = require("../../../assets/audio/pop.mp3");
 const REWARD = { coins: 5, exp: 5 };
 const SCORE_PER_FRUIT = 15;
@@ -315,9 +318,9 @@ function getStars(score, target) {
   return 0;
 }
 
-function getCellFromLocation(x, y) {
-  const c = Math.floor(x / CELL);
-  const r = Math.floor(y / CELL);
+function getCellFromLocation(x, y, cell) {
+  const c = Math.floor(x / cell);
+  const r = Math.floor(y / cell);
   if (!isInsideBoard(r, c)) return null;
   return { r, c };
 }
@@ -376,7 +379,8 @@ function ResultOverlay({
       primaryLabel={won ? "下一关" : "重试本关"}
       onPrimaryPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        won ? onNextLevel() : onRestart();
+        if (won) onNextLevel();
+        else onRestart();
       }}
       secondaryLabel="返回首页"
       onSecondaryPress={() => {
@@ -388,8 +392,14 @@ function ResultOverlay({
 }
 
 export default function FruitCrushGame() {
+  const { width, height } = useWindowDimensions();
   const [levelIndex, setLevelIndex] = useState(0);
   const levelConfig = LEVELS[Math.min(levelIndex, LEVELS.length - 1)];
+  const cell = useMemo(() => {
+    const boardLimit = Math.max(240, Math.min(width - 32, height - 240));
+    return Math.floor(boardLimit / COLS);
+  }, [height, width]);
+  const boardSize = cell * COLS;
   const [board, setBoard] = useState(() => createPlayableBoard());
   const [selected, setSelected] = useState(null);
   const [score, setScore] = useState(0);
@@ -656,7 +666,11 @@ export default function FruitCrushGame() {
           Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
         onPanResponderGrant: (event) => {
           const { locationX, locationY } = event.nativeEvent;
-          swipeStartRef.current = getCellFromLocation(locationX, locationY);
+          swipeStartRef.current = getCellFromLocation(
+            locationX,
+            locationY,
+            cell,
+          );
         },
         onPanResponderRelease: (event, gestureState) => {
           const start = swipeStartRef.current;
@@ -674,13 +688,13 @@ export default function FruitCrushGame() {
           }
 
           const { locationX, locationY } = event.nativeEvent;
-          handleTap(getCellFromLocation(locationX, locationY));
+          handleTap(getCellFromLocation(locationX, locationY, cell));
         },
         onPanResponderTerminate: () => {
           swipeStartRef.current = null;
         },
       }),
-    [handleTap, tryMove],
+    [cell, handleTap, tryMove],
   );
 
   useEffect(() => {
@@ -755,7 +769,10 @@ export default function FruitCrushGame() {
         {!!hintText && <Text style={styles.hintText}>{hintText}</Text>}
         {combo > 1 && <Text style={styles.comboText}>COMBO ×{combo}</Text>}
 
-        <View style={styles.board} {...panResponder.panHandlers}>
+        <View
+          style={[styles.board, { width: boardSize, height: boardSize }]}
+          {...panResponder.panHandlers}
+        >
           {board.map((row, r) =>
             row.map((tile, c) => {
               if (!tile) return null;
@@ -768,8 +785,10 @@ export default function FruitCrushGame() {
                   style={[
                     styles.cell,
                     {
-                      left: c * CELL + 3,
-                      top: r * CELL + 3,
+                      left: c * cell + 3,
+                      top: r * cell + 3,
+                      width: cell - 6,
+                      height: cell - 6,
                       backgroundColor: getTileBackground(tile),
                       opacity: matched ? 0.25 : 1,
                       transform: [{ scale: matched ? 0.72 : 1 }],
@@ -781,7 +800,9 @@ export default function FruitCrushGame() {
                   <Text
                     style={[
                       styles.fruitText,
+                      { fontSize: cell * 0.46 },
                       tile.special && styles.specialText,
+                      tile.special && { fontSize: cell * 0.38 },
                     ]}
                   >
                     {getTileLabel(tile)}
@@ -870,8 +891,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 6,
   },
   board: {
-    width: BOARD_S,
-    height: BOARD_S,
     borderRadius: 14,
     backgroundColor: "rgba(13, 18, 43, 0.5)",
     position: "relative",
@@ -881,8 +900,6 @@ const styles = StyleSheet.create({
   },
   cell: {
     position: "absolute",
-    width: CELL - 6,
-    height: CELL - 6,
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
@@ -906,6 +923,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "rgba(255,255,255,0.65)",
   },
-  fruitText: { fontSize: CELL * 0.46 },
-  specialText: { fontSize: CELL * 0.38, fontWeight: "900" },
+  fruitText: {},
+  specialText: { fontWeight: "900" },
 });

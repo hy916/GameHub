@@ -168,7 +168,7 @@ const ENEMY_WEAPON_DAMAGE = 10; // 敌方刀和弓箭的基础伤害，二者保
 const ENEMY_ARROW_DAMAGE = ENEMY_WEAPON_DAMAGE; // 敌方弓箭伤害，绑定刀伤害方便统一调整。
 const ENEMY_FIREBALL_DAMAGE = ENEMY_WEAPON_DAMAGE * 2; // 法师/BOSS 火球伤害，为普通武器的 2 倍。
 const WALL_RESTITUTION = 0.8; // 回旋箭撞墙反弹系数，越高反弹损失越少。
-const CHARACTER_DRAW_SCALE = 0.5; // 火柴人整体绘制缩放，玩家和敌人共用。
+const CHARACTER_DRAW_SCALE = 0.58; // 火柴人整体绘制缩放，玩家和敌人共用。
 const MATTER_BASE_DELTA_MS = 1000 / 60; // Matter 默认 60FPS 步长，用于弹道预测同步。
 const PLAYER_ARROW_FRICTION_AIR = 0.0025; // 玩家箭矢空气阻力，越大飞行衰减越快。
 const ENEMY_PROJECTILE_AIM_STEER = 0.07; // 敌方弹道每帧向玩家方向修正 7%，较上一版 6% 微增约 16.7%。
@@ -2356,7 +2356,7 @@ export default function StickmanArcherGame() {
       const airRow = Math.floor(airSlot / AIR_SPAWN_COLUMNS) % AIR_SPAWN_ROWS;
       const airXMin = width * 0.34;
       const airXMax = Math.max(airXMin, width - 82);
-      const airYMin = 58;
+      const airYMin = Math.max(76, height * 0.14);
       const airYMax = Math.max(airYMin, height - 150);
       const airXStep =
         AIR_SPAWN_COLUMNS > 1

@@ -354,7 +354,7 @@ export default function RockPaperScissors() {
 
   const opponentLabel = gameMode === MODE.ONLINE ? "对手" : "AI";
   const isOnline = gameMode === MODE.ONLINE;
-  const showOpponent = opponentChoice && !revealing;
+  const showOpponent = opponentChoice && (isOnline ? !!result : !revealing);
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
@@ -410,10 +410,15 @@ export default function RockPaperScissors() {
             <Text style={st.choiceName}>{opponentChoice.name}</Text>
           )}
           {isOnline && !playerChoice && !result && (
-            <Text style={st.onlineHint}>等待双方出拳</Text>
+            <Text style={st.onlineHint}>
+              {opponentChoice ? "对手已出拳，轮到你" : "等待双方出拳"}
+            </Text>
           )}
           {isOnline && playerChoice && !opponentChoice && (
             <Text style={st.onlineHint}>等待对手出拳...</Text>
+          )}
+          {isOnline && playerChoice && opponentChoice && !result && (
+            <Text style={st.onlineHint}>双方已出拳，揭晓中...</Text>
           )}
         </View>
       </View>

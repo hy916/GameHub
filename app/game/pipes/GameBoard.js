@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import {
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Pipe from './Pipe';
@@ -26,16 +26,17 @@ function GameBoard({
   onNextLevel,
   isWon,
 }) {
+  const { width, height } = useWindowDimensions();
   const { boardPadding, cellGap, cellSize } = useMemo(() => {
-    const { width } = Dimensions.get('window');
     const compact = gridSize >= 9;
     const boardPadding = compact ? 8 : PAD;
     const cellGap = compact ? 2 : GAP;
+    const boardLimit = Math.max(240, Math.min(width - 24, height - 250));
     const cellSize = Math.floor(
-      (width - boardPadding * 2 - cellGap * (gridSize - 1)) / gridSize
+      (boardLimit - boardPadding * 2 - cellGap * (gridSize - 1)) / gridSize
     );
     return { boardPadding, cellGap, cellSize };
-  }, [gridSize]);
+  }, [gridSize, height, width]);
 
   const level = LEVELS[levelIndex];
   const hasWater = flowing.size > 0;

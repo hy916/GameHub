@@ -468,14 +468,16 @@ const CELL_MARGIN = 2;
 const MATCH_LINE_DURATION = 280;
 const MATCH_LINE_OUTSET = 10;
 
-function getCellSize(cols, windowWidth) {
+function getCellSize(rows, cols, windowWidth, windowHeight) {
   const easyCfg = DIFFICULTIES.easy;
   const maxBoardW = windowWidth - BOARD_SIDE_PADDING * 2;
+  const maxBoardH = Math.max(240, windowHeight - 230);
   const cellMarginSpace = CELL_MARGIN * 2;
   const easyBaseStep = Math.floor(maxBoardW / easyCfg.cols);
   const targetCell = Math.floor(easyBaseStep * easyCfg.scale) - cellMarginSpace;
-  const availableCell = Math.floor(maxBoardW / cols) - cellMarginSpace;
-  return Math.max(1, Math.min(targetCell, availableCell));
+  const availableCellW = Math.floor(maxBoardW / cols) - cellMarginSpace;
+  const availableCellH = Math.floor(maxBoardH / rows) - cellMarginSpace;
+  return Math.max(1, Math.min(targetCell, availableCellW, availableCellH));
 }
 
 function getLineCoordinate(index, count, cellStep) {
@@ -593,7 +595,9 @@ export default function Game() {
   const gameOverRef = useRef(null);
 
   const config = difficulty ? DIFFICULTIES[difficulty] : null;
-  const cellSize = config ? getCellSize(config.cols, width) : 0;
+  const cellSize = config
+    ? getCellSize(config.rows, config.cols, width, height)
+    : 0;
   const cellStep = cellSize + CELL_MARGIN * 2;
   const boardWidth = config ? cellStep * config.cols : 0;
   const boardHeight = config ? cellStep * config.rows : 0;

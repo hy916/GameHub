@@ -2,11 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
-  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +15,6 @@ import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import { sharedStyles } from '../../../constants/gameStyles';
 
-const { width } = Dimensions.get('window');
 const MODES = [
   { key: '9x9', rows: 9, cols: 9, mines: 10 },
   { key: '12x12', rows: 12, cols: 12, mines: 20 },
@@ -64,6 +63,7 @@ const NUM_COLORS = [
 ];
 
 export default function MineSweeper() {
+  const { width, height } = useWindowDimensions();
   const { difficulty: difficultyParam } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
@@ -199,9 +199,17 @@ export default function MineSweeper() {
     return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
   };
 
+  const isTablet = Math.min(width, height) >= 600;
+  const maxCell = isTablet ? 54 : 34;
+  const boardMaxWidth = isTablet ? Math.min(width - 32, 720) : width - 32;
+  const boardMaxHeight = Math.max(260, height - 230);
   const cellSize = Math.max(
     24,
-    Math.min(Math.floor((width - 32) / mode.cols), 34),
+    Math.min(
+      Math.floor(boardMaxWidth / mode.cols),
+      Math.floor(boardMaxHeight / mode.rows),
+      maxCell,
+    ),
   );
   const fontSize = Math.max(12, cellSize * 0.48);
   return (

@@ -18,11 +18,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
-const { width, height } = Dimensions.get("window");
-const isTablet = width >= 768;
+const { width } = Dimensions.get("window");
 const PAD = 12;
+const CARD_GAP = 6;
 
 const EMOJIS = [
   "🍎",
@@ -175,7 +178,16 @@ export default function Game() {
   const timerRef = useRef(null);
   const launchHandledRef = useRef(false);
 
-  const tileSize = config ? Math.floor((width - PAD * 2) / config.cols) : 0;
+  const tileSize = config
+    ? Math.floor((width - PAD * 2 - CARD_GAP * config.cols) / config.cols)
+    : 0;
+  const boardWidth = config ? (tileSize + CARD_GAP) * config.cols : 0;
+  const boardHeight = config ? (tileSize + CARD_GAP) * config.rows : 0;
+  const boardScale = useGameBoardScale(boardWidth || 1, boardHeight || 1, {
+    reservedHeight: 210,
+    horizontalPadding: 24,
+    minScale: 0.35,
+  });
   const pairCount = config ? (config.rows * config.cols) / 2 : 0;
 
   useEffect(() => {
@@ -377,17 +389,19 @@ export default function Game() {
       </View>
 
       <View style={st.boardWrap}>
-        <View style={[st.board, { width: tileSize * config.cols }]}>
-          {cards.map((card) => (
-            <FlipCard
-              key={card.id}
-              card={card}
-              onPress={handleCardPress}
-              disabled={locked}
-              tileSize={tileSize}
-            />
-          ))}
-        </View>
+        <ScaledGameBoard width={boardWidth} height={boardHeight} scale={boardScale}>
+          <View style={[st.board, { width: boardWidth, height: boardHeight }]}>
+            {cards.map((card) => (
+              <FlipCard
+                key={card.id}
+                card={card}
+                onPress={handleCardPress}
+                disabled={locked}
+                tileSize={tileSize}
+              />
+            ))}
+          </View>
+        </ScaledGameBoard>
       </View>
 
       <GameResultOverlay

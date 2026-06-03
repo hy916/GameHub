@@ -16,6 +16,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
@@ -240,6 +243,11 @@ function getMoves(board, r, c) {
 
 // ==== 游戏组件 ====
 export default function AnimalChessGame() {
+  const boardScale = useGameBoardScale(BOARD_PX_W, BOARD_PX_H, {
+    reservedHeight: 230,
+    horizontalPadding: 24,
+    minScale: 0.3,
+  });
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
@@ -638,101 +646,107 @@ export default function AnimalChessGame() {
         contentContainerStyle={ss.scrollV}
         showsVerticalScrollIndicator={false}
       >
-        <View style={ss.board}>
-          {Array.from({ length: ROWS }, (_, r) =>
-            Array.from({ length: COLS }, (_, c) => {
-              const isW = isWater(r, c);
-              const isRT = isTrap(r, c, RED);
-              const isBT = isTrap(r, c, BLUE);
-              const isRD = RED_DEN[0] === r && RED_DEN[1] === c;
-              const isBD = BLUE_DEN[0] === r && BLUE_DEN[1] === c;
+        <ScaledGameBoard
+          width={BOARD_PX_W}
+          height={BOARD_PX_H}
+          scale={boardScale}
+        >
+          <View style={ss.board}>
+            {Array.from({ length: ROWS }, (_, r) =>
+              Array.from({ length: COLS }, (_, c) => {
+                const isW = isWater(r, c);
+                const isRT = isTrap(r, c, RED);
+                const isBT = isTrap(r, c, BLUE);
+                const isRD = RED_DEN[0] === r && RED_DEN[1] === c;
+                const isBD = BLUE_DEN[0] === r && BLUE_DEN[1] === c;
 
-              const baseImgSrc = isW ? CELL_IMG.water : CELL_IMG.land;
-              let overlayImgSrc = null;
-              if (isRT || isBT) {
-                overlayImgSrc = board[r][c]
-                  ? CELL_IMG.trapOpen
-                  : CELL_IMG.trapClosed;
-              } else if (isRD) {
-                overlayImgSrc = CELL_IMG.denRed;
-              } else if (isBD) {
-                overlayImgSrc = CELL_IMG.denBlue;
-              }
+                const baseImgSrc = isW ? CELL_IMG.water : CELL_IMG.land;
+                let overlayImgSrc = null;
+                if (isRT || isBT) {
+                  overlayImgSrc = board[r][c]
+                    ? CELL_IMG.trapOpen
+                    : CELL_IMG.trapClosed;
+                } else if (isRD) {
+                  overlayImgSrc = CELL_IMG.denRed;
+                } else if (isBD) {
+                  overlayImgSrc = CELL_IMG.denBlue;
+                }
 
-              return (
-                <TouchableOpacity
-                  key={`cell-${r}-${c}`}
-                  style={[
-                    ss.cell,
-                    {
-                      left: c * CELL,
-                      top: r * CELL,
-                      width: CELL,
-                      height: CELL,
-                      borderColor: "#c8a86a",
-                      zIndex: 0,
-                    },
-                  ]}
-                  onPress={() => selectPiece(r, c)}
-                  activeOpacity={0.7}
-                >
-                  <Image
-                    source={baseImgSrc}
+                return (
+                  <TouchableOpacity
+                    key={`cell-${r}-${c}`}
                     style={[
-                      ss.boardTileImg,
+                      ss.cell,
                       {
-                        left: -c * CELL,
-                        top: -r * CELL,
+                        left: c * CELL,
+                        top: r * CELL,
+                        width: CELL,
+                        height: CELL,
+                        borderColor: "#c8a86a",
+                        zIndex: 0,
                       },
                     ]}
-                    resizeMode="stretch"
-                  />
-                  {overlayImgSrc && (
+                    onPress={() => selectPiece(r, c)}
+                    activeOpacity={0.7}
+                  >
                     <Image
-                      source={overlayImgSrc}
-                      style={ss.cellOverlayImg}
-                      resizeMode="contain"
+                      source={baseImgSrc}
+                      style={[
+                        ss.boardTileImg,
+                        {
+                          left: -c * CELL,
+                          top: -r * CELL,
+                        },
+                      ]}
+                      resizeMode="stretch"
                     />
-                  )}
-                  {isMove(r, c) && <View style={ss.moveOverlay} />}
-                </TouchableOpacity>
-              );
-            }),
-          )}
-          {board.map((row, ri) =>
-            row.map((piece, ci) => {
-              if (!piece) return null;
-              const isSel =
-                selected && selected[0] === ri && selected[1] === ci;
-              const pieceR = isTrapCell(ri, ci) ? TRAP_PIECE_R : PIECE_R;
-              return (
-                <View
-                  key={`p-${ri}-${ci}`}
-                  style={[
-                    ss.piece,
-                    {
-                      left: ci * CELL + CELL / 2 - pieceR,
-                      top: ri * CELL + CELL / 2 - pieceR,
-                      width: pieceR * 2,
-                      height: pieceR * 2,
-                      borderRadius: pieceR,
-                      backgroundColor: isSel ? "#fff9c4" : "#fff",
-                      borderColor: piece.side === RED ? "#c62828" : "#1565c0",
-                      borderWidth: isSel ? 3 : 2,
-                    },
-                  ]}
-                  pointerEvents="none"
-                >
-                  <Image
-                    source={ANIMAL_IMG[piece.animal]}
-                    style={ss.pieceImg}
-                    resizeMode="cover"
-                  />
-                </View>
-              );
-            }),
-          )}
-        </View>
+                    {overlayImgSrc && (
+                      <Image
+                        source={overlayImgSrc}
+                        style={ss.cellOverlayImg}
+                        resizeMode="contain"
+                      />
+                    )}
+                    {isMove(r, c) && <View style={ss.moveOverlay} />}
+                  </TouchableOpacity>
+                );
+              }),
+            )}
+            {board.map((row, ri) =>
+              row.map((piece, ci) => {
+                if (!piece) return null;
+                const isSel =
+                  selected && selected[0] === ri && selected[1] === ci;
+                const pieceR = isTrapCell(ri, ci) ? TRAP_PIECE_R : PIECE_R;
+                return (
+                  <View
+                    key={`p-${ri}-${ci}`}
+                    style={[
+                      ss.piece,
+                      {
+                        left: ci * CELL + CELL / 2 - pieceR,
+                        top: ri * CELL + CELL / 2 - pieceR,
+                        width: pieceR * 2,
+                        height: pieceR * 2,
+                        borderRadius: pieceR,
+                        backgroundColor: isSel ? "#fff9c4" : "#fff",
+                        borderColor: piece.side === RED ? "#c62828" : "#1565c0",
+                        borderWidth: isSel ? 3 : 2,
+                      },
+                    ]}
+                    pointerEvents="none"
+                  >
+                    <Image
+                      source={ANIMAL_IMG[piece.animal]}
+                      style={ss.pieceImg}
+                      resizeMode="cover"
+                    />
+                  </View>
+                );
+              }),
+            )}
+          </View>
+        </ScaledGameBoard>
       </ScrollView>
 
       <View style={ss.legend}>

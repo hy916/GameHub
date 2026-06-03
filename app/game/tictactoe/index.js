@@ -20,6 +20,9 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
@@ -170,6 +173,11 @@ function Mark({ player, index, animate }) {
 }
 
 export default function TicTacToeGame() {
+  const boardPx = CELL * 3;
+  const boardScale = useGameBoardScale(boardPx, boardPx, {
+    reservedHeight: 230,
+    horizontalPadding: 28,
+  });
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
@@ -456,39 +464,41 @@ export default function TicTacToeGame() {
       </View>
 
       <View style={st.boardWrap}>
-        <View style={st.board}>
-          {board.map((row, ri) =>
-            row.map((cell, ci) => (
-              <TouchableOpacity
-                key={`${ri}-${ci}`}
-                style={[
-                  st.cell,
-                  {
-                    width: CELL,
-                    height: CELL,
-                    backgroundColor: isWinCell(ri, ci)
-                      ? "rgba(255,228,100,0.25)"
-                      : "rgba(13,15,33,0.92)",
-                  },
-                  ri < 2 && { borderBottomWidth: 2 },
-                  ci < 2 && { borderRightWidth: 2 },
-                ]}
-                onPress={() => makeMove(ri, ci)}
-                activeOpacity={0.7}
-              >
-                {cell && (
-                  <Mark
-                    player={cell}
-                    index={ri * 3 + ci}
-                    animate={
-                      lastMove && lastMove[0] === ri && lastMove[1] === ci
-                    }
-                  />
-                )}
-              </TouchableOpacity>
-            )),
-          )}
-        </View>
+        <ScaledGameBoard width={boardPx} height={boardPx} scale={boardScale}>
+          <View style={st.board}>
+            {board.map((row, ri) =>
+              row.map((cell, ci) => (
+                <TouchableOpacity
+                  key={`${ri}-${ci}`}
+                  style={[
+                    st.cell,
+                    {
+                      width: CELL,
+                      height: CELL,
+                      backgroundColor: isWinCell(ri, ci)
+                        ? "rgba(255,228,100,0.25)"
+                        : "rgba(13,15,33,0.92)",
+                    },
+                    ri < 2 && { borderBottomWidth: 2 },
+                    ci < 2 && { borderRightWidth: 2 },
+                  ]}
+                  onPress={() => makeMove(ri, ci)}
+                  activeOpacity={0.7}
+                >
+                  {cell && (
+                    <Mark
+                      player={cell}
+                      index={ri * 3 + ci}
+                      animate={
+                        lastMove && lastMove[0] === ri && lastMove[1] === ci
+                      }
+                    />
+                  )}
+                </TouchableOpacity>
+              )),
+            )}
+          </View>
+        </ScaledGameBoard>
       </View>
 
       <GameResultOverlay

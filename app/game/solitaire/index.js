@@ -27,7 +27,7 @@ const TOP_ROW_SLOTS = 7;
 const CARD_GAP = 4;
 const BOARD_PADDING = 8;
 const MIN_CARD_W = 44;
-const MAX_CARD_W = 86;
+const MAX_CARD_W = width >= 768 ? 74 : 86;
 const availW = Math.min(width - BOARD_PADDING * 2, 900);
 const CARD_W = Math.min(
   Math.max(

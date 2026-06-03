@@ -3,7 +3,6 @@ import { Audio } from 'expo-av';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dimensions,
   Image,
   StyleSheet,
   Text,
@@ -18,7 +17,6 @@ import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
 
-const { width: SW } = Dimensions.get('window');
 const GAP = 2;
 const PAD = 12;
 const MODE = { LEVEL: 'level', ENDLESS: 'endless' };
@@ -279,8 +277,16 @@ export default function PopStarGame() {
 
   // 动态计算格子大小
   const cell = useMemo(
-    () => Math.floor((SW - PAD * 2 - GAP * (levelCols - 1)) / levelCols),
-    [levelCols]
+    () => {
+      const maxBoardW = windowWidth - 24;
+      const maxBoardH = windowHeight - insets.top - insets.bottom - 210;
+      const byWidth =
+        (maxBoardW - PAD * 2 - GAP * (levelCols - 1)) / levelCols;
+      const byHeight =
+        (maxBoardH - PAD * 2 - GAP * (levelRows - 1)) / levelRows;
+      return Math.max(24, Math.floor(Math.min(byWidth, byHeight)));
+    },
+    [insets.bottom, insets.top, levelCols, levelRows, windowHeight, windowWidth],
   );
   const boardW = cell * levelCols + GAP * (levelCols - 1) + PAD * 2;
   const boardH = cell * levelRows + GAP * (levelRows - 1) + PAD * 2 + 4;

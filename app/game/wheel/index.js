@@ -27,7 +27,7 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width: SW, height: SH } = Dimensions.get("window");
-const WHEEL_SIZE = SW - 64;
+const WHEEL_SIZE = Math.max(260, Math.min(SW - 64, SH - 260, 520));
 const CENTER = WHEEL_SIZE / 2;
 const RADIUS = CENTER - 6;
 

@@ -35,7 +35,6 @@ import {
   SOUND_BGM,
   SOUND_POP,
   SHOTS_BEFORE_DESCENT,
-  height,
 } from './constants';
 import {
   AIM_THROTTLE_MS,
@@ -325,11 +324,11 @@ export default function BubbleGame() {
       onMoveShouldSetPanResponder: () => true,
       onPanResponderMove: (event) => {
         if (!canShoot || gameStateRef.current !== GAME_STATE.PLAYING) return;
-        updateAimLine(event.nativeEvent.pageX, event.nativeEvent.pageY);
+        updateAimLine(event.nativeEvent.locationX, event.nativeEvent.locationY);
       },
       onPanResponderRelease: (event) => {
         if (!canShoot || gameStateRef.current !== GAME_STATE.PLAYING) return;
-        handleShoot(event.nativeEvent.pageX, event.nativeEvent.pageY);
+        handleShoot(event.nativeEvent.locationX, event.nativeEvent.locationY);
       },
     }),
     [canShoot, handleShoot, updateAimLine],

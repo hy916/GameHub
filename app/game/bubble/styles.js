@@ -10,7 +10,6 @@ import {
   GRID_HEX_WIDTH,
   GRID_ITEM,
   WARNING_LINE_Y,
-  height,
 } from './constants';
 
 const CONTROL_SIZE = 36;

@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Dimensions, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getPipesMaxLevel, savePipesMaxLevel } from "@/utils/storage";
@@ -12,8 +12,6 @@ import { COLORS, LEVELS } from "./constants";
 import GameBoard from "./GameBoard";
 import { generatePuzzle } from "./mazeGenerator";
 import { findWaterFlow } from "./pathFinder";
-
-const { height } = Dimensions.get("window");
 
 export default function Game() {
   const { difficulty: launchDifficulty } = useLocalSearchParams();

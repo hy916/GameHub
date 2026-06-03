@@ -2,10 +2,10 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,10 +14,6 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
-
-const { width, height } = Dimensions.get("window");
-const isTablet = width >= 768;
-const BTN = width >= 768 ? 72 : 56;
 
 function getDegrees(nodes, edges) {
   const deg = Array(nodes.length).fill(0);
@@ -172,9 +168,12 @@ LEVELS.forEach((lvl) => {
 });
 
 export default function Game() {
+  const { width, height } = useWindowDimensions();
+  const isTablet = Math.min(width, height) >= 600;
+  const nodeSize = isTablet ? 72 : 56;
   const [levelIdx, setLevelIdx] = useState(0);
   const level = LEVELS[levelIdx];
-  const boardW = width - 32;
+  const boardW = Math.max(220, Math.min(width - 32, height - 240));
   const boardH = Math.min(boardW, height * 0.55);
 
   const [visitedEdges, setVisitedEdges] = useState(new Set());
@@ -345,11 +344,11 @@ export default function Game() {
             style={[
               st.node,
               {
-                left: node.x * boardW - BTN / 2,
-                top: node.y * boardH - BTN / 2,
-                width: BTN,
-                height: BTN,
-                borderRadius: BTN / 2,
+                left: node.x * boardW - nodeSize / 2,
+                top: node.y * boardH - nodeSize / 2,
+                width: nodeSize,
+                height: nodeSize,
+                borderRadius: nodeSize / 2,
                 backgroundColor: currentNode === idx ? "#42a5f5" : "#fff",
                 borderColor: currentNode === idx ? "#1565c0" : "#42a5f5",
                 borderWidth: currentNode === idx ? 3 : 2,

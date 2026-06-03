@@ -287,19 +287,18 @@ export function LanProvider({ children }) {
       }
 
       case "leave_game": {
-        setOpponentLeft(false);
+        setOpponentLeft(true);
         setRestartOffered(false);
         setRestartSent(false);
+        setStatus("connected");
+        setMyColor(null);
+        gameTypeRef.current = null;
         hostReadyRef.current = false;
         clientReadyRef.current = false;
-        if (!isHostRef.current) {
-          setMyColor(null);
-          setStatus("connected");
-          onMoveRef.current = null;
-          onGameStartRef.current = null;
-          onGameOverRef.current = null;
-          onPhraseRef.current = null;
-        }
+        onMoveRef.current = null;
+        onGameStartRef.current = null;
+        onGameOverRef.current = null;
+        onPhraseRef.current = null;
         break;
       }
 

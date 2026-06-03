@@ -14,7 +14,10 @@ export const GAME_TOP = 60;
 export const GRID_BOTTOM = GAME_TOP + ROW_COUNT * GRID_ITEM;
 export const TOP_BOUNDARY_Y = GAME_TOP + BALL_MARGIN + BALL_SIZE / 2;
 export const WARNING_LINE_Y = GRID_BOTTOM;
-export const CANNON_Y = Math.max(height - 80, GRID_BOTTOM + 80);
+export const CANNON_Y = Math.min(
+  height - 150,
+  Math.max(GRID_BOTTOM + 60, height - 170),
+);
 export const CANNON_X = width / 2;
 export const SHOTS_BEFORE_DESCENT = 10;
 export const SHOT_SPEED = 9;

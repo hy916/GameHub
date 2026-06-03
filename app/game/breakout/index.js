@@ -26,7 +26,7 @@ const SOUND_CLEAR = require("../../../assets/audio/clear.mp3");
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
+const scale = Math.min(width / 390, height / 844, isTablet ? 1.08 : 1.15);
 const PADDLE_WIDTH = Math.floor(80 * scale);
 const PADDLE_HEIGHT = 16;
 const PADDLE_Y_RATIO = 0.7;

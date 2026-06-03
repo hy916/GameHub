@@ -78,7 +78,7 @@ export default function DrawGuessGame() {
   const launchHandledRef = useRef(false);
 
   const {
-    status: onlineStatus, myColor, opponentLeft,
+    status: onlineStatus, opponentLeft,
     joinGame, sendMsg, leaveGame,
   } = useLan();
 
@@ -196,8 +196,8 @@ export default function DrawGuessGame() {
           advanceOnline();
         }
       },
-      onGameStart: () => {
-        const imDrawer = myColor === 'black';
+      onGameStart: ({ color: assignedColor } = {}) => {
+        const imDrawer = assignedColor === 'black';
         setRole(imDrawer ? 'draw' : 'guess');
         strokesRef.current = []; curStrokeRef.current = []; setStrokesVersion(0);
         setPhase('online_playing');

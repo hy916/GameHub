@@ -26,7 +26,7 @@ import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
-const scale = Math.min(width / 390, height / 844, isTablet ? 1.3 : 1.15);
+const scale = Math.min(width / 390, height / 844, isTablet ? 1.08 : 1.15);
 
 const PLAYER_WIDTH = Math.floor(58 * scale);
 const PLAYER_HEIGHT = Math.floor(80 * scale);

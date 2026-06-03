@@ -15,6 +15,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
@@ -201,6 +204,12 @@ function scoreTerritory(board) {
 
 // ==== 游戏 ====
 export default function GoGame() {
+  const boardScale = useGameBoardScale(BOARD_PX, BOARD_PX, {
+    reservedHeight: 250,
+    horizontalPadding: 24,
+    minScale: 0.35,
+    tabletOnly: true,
+  });
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
@@ -602,7 +611,8 @@ export default function GoGame() {
           nestedScrollEnabled
         >
           <View style={ss.boardWrap}>
-            <View style={ss.board}>
+            <ScaledGameBoard width={BOARD_PX} height={BOARD_PX} scale={boardScale}>
+              <View style={ss.board}>
               {Array.from({ length: SIZE }, (_, i) => (
                 <View
                   key={`h-${i}`}
@@ -693,7 +703,8 @@ export default function GoGame() {
                     />
                   );
                 })()}
-            </View>
+              </View>
+            </ScaledGameBoard>
           </View>
         </ScrollView>
       </ScrollView>

@@ -2,10 +2,10 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,7 +15,6 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
-const { width } = Dimensions.get("window");
 const PAD = 8;
 
 const DIFFICULTY = {
@@ -297,6 +296,7 @@ function PlayerLayer({ playerPos, tile, wallThick }) {
 // ─── Game Component ───────────────────────────────────────────────
 
 export default function Game() {
+  const { width, height } = useWindowDimensions();
   const { difficulty: difficultyParam } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(difficultyParam)
     ? difficultyParam[0]
@@ -321,7 +321,11 @@ export default function Game() {
   const swipeRef = useRef(null);
 
   const size = difficulty ? DIFFICULTY[difficulty].size : 0;
-  const tile = size > 0 ? Math.floor((width - PAD * 2 - 4) / size) : 0;
+  const availableBoard = Math.max(
+    220,
+    Math.min(width - PAD * 2 - 4, height - 230),
+  );
+  const tile = size > 0 ? Math.floor(availableBoard / size) : 0;
   const wallThick = Math.max(1, Math.floor(tile * 0.08));
 
   useEffect(() => {

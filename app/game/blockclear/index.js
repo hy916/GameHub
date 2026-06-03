@@ -3,10 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Dimensions,
   PanResponder,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,10 +16,7 @@ import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
-const { width, height } = Dimensions.get('window');
 const GRID_SIZE = 10;
-const CELL_SIZE = Math.floor((width - 32) / GRID_SIZE);
-const BOARD_S = CELL_SIZE * GRID_SIZE;
 const SOUND_POP = require('../../../assets/audio/pop.mp3');
 
 const PIECES = [
@@ -77,6 +74,11 @@ function Overlay({ score, onRestart, onBack, onClose }) {
 }
 
 export default function BlockClearGame() {
+  const { width, height } = useWindowDimensions();
+  const cellSize = Math.floor(
+    Math.max(240, Math.min(width - 32, height - 300)) / GRID_SIZE,
+  );
+  const boardSize = cellSize * GRID_SIZE;
   const [grid, setGrid] = useState(() => createEmptyGrid());
   const [pieces, setPieces] = useState(() => [randomPiece(), randomPiece(), randomPiece()]);
   const [dragState, setDragState] = useState(null);
@@ -249,8 +251,8 @@ export default function BlockClearGame() {
           boardPosRef.current = boardPos;
         }
         if (!boardPos) { setDragState(null); return; }
-        const col = Math.floor((pageX - boardPos.x) / CELL_SIZE);
-        const row = Math.floor((pageY - boardPos.y) / CELL_SIZE);
+        const col = Math.floor((pageX - boardPos.x) / cellSize);
+        const row = Math.floor((pageY - boardPos.y) / cellSize);
         if (canPlace(gridRef.current, piece, row, col)) {
           placePiece(piece, row, col);
         }
@@ -260,7 +262,7 @@ export default function BlockClearGame() {
         setDragState(null);
       },
     });
-  }, [gameOver, canPlace, placePiece]);
+  }, [cellSize, gameOver, canPlace, placePiece]);
 
   // Compute preview position from drag state
   const draggingPiece = dragState?.piece;
@@ -268,8 +270,8 @@ export default function BlockClearGame() {
     if (!dragState || gameOver) return null;
     const bp = boardPosRef.current;
     if (!bp || bp.w === 0) return null;
-    const col = Math.floor((dragState.currentPageX - bp.x) / CELL_SIZE);
-    const row = Math.floor((dragState.currentPageY - bp.y) / CELL_SIZE);
+    const col = Math.floor((dragState.currentPageX - bp.x) / cellSize);
+    const row = Math.floor((dragState.currentPageY - bp.y) / cellSize);
     if (canPlace(gridRef.current, draggingPiece, row, col)) {
       return { row, col };
     }
@@ -302,7 +304,7 @@ export default function BlockClearGame() {
       <View style={styles.boardWrap}>
         <View
           ref={boardRef}
-          style={styles.board}
+          style={[styles.board, { width: boardSize, height: boardSize }]}
           onLayout={() => {
             if (boardRef.current) {
               boardRef.current.measureInWindow((x, y, w, h) => {
@@ -318,10 +320,10 @@ export default function BlockClearGame() {
                 style={[
                   styles.cell,
                   {
-                    left: c * CELL_SIZE + 1,
-                    top: r * CELL_SIZE + 1,
-                    width: CELL_SIZE - 2,
-                    height: CELL_SIZE - 2,
+                    left: c * cellSize + 1,
+                    top: r * cellSize + 1,
+                    width: cellSize - 2,
+                    height: cellSize - 2,
                   },
                   cell !== null && { backgroundColor: COLORS[cell] },
                   previewSet.has(`${r},${c}`) && styles.previewCell,
@@ -371,8 +373,8 @@ export default function BlockClearGame() {
       {/* Floating piece during drag */}
       {dragState && (() => {
         const piece = dragState.piece;
-        const totalW = piece[0].length * CELL_SIZE;
-        const totalH = piece.length * CELL_SIZE;
+        const totalW = piece[0].length * cellSize;
+        const totalH = piece.length * cellSize;
         return (
           <View
             style={[styles.floatingPiece, {
@@ -391,8 +393,8 @@ export default function BlockClearGame() {
                     style={[
                       styles.floatingCell,
                       {
-                        width: CELL_SIZE - 2,
-                        height: CELL_SIZE - 2,
+                        width: cellSize - 2,
+                        height: cellSize - 2,
                         backgroundColor: cell ? 'rgba(66,165,245,0.7)' : 'transparent',
                       },
                     ]}
@@ -421,7 +423,7 @@ const styles = StyleSheet.create({
   restartIcon: sharedStyles.refreshBtnText,
   boardWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   board: {
-    width: BOARD_S, height: BOARD_S, borderRadius: 8,
+    borderRadius: 8,
     backgroundColor: 'rgba(13, 18, 43, 0.5)', position: 'relative',
     borderWidth: 1, borderColor: 'rgba(74, 91, 152, 0.3)',
   },

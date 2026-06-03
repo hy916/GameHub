@@ -20,6 +20,9 @@ import { addGameReward } from '../../../utils/storage';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from '../../../components/game/GameHeader';
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import ScaledGameBoard, {
+  useGameBoardScale,
+} from "../../../components/game/ScaledGameBoard";
 
 const { width } = Dimensions.get('window');
 const MIN_TOUCH = width >= 768 ? 64 : 48;
@@ -270,6 +273,11 @@ function chooseAIMove(board, side) {
 }
 
 export default function ChessGame() {
+  const boardScale = useGameBoardScale(BOARD_PX, BOARD_PX, {
+    reservedHeight: 220,
+    horizontalPadding: 24,
+    minScale: 0.35,
+  });
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
@@ -562,54 +570,56 @@ export default function ChessGame() {
       <ScrollView horizontal contentContainerStyle={s.scrollH} showsHorizontalScrollIndicator={false}>
         <ScrollView contentContainerStyle={s.scrollV} showsVerticalScrollIndicator={false} nestedScrollEnabled>
           <View style={s.boardWrap}>
-            <View style={s.board}>
-              {/* Grid cells */}
-              {Array.from({ length: SIZE }, (_, r) =>
-                Array.from({ length: SIZE }, (_, c) => {
-                  const isLight = (r + c) % 2 === 0;
-                  const isSel = selected && selected[0] === r && selected[1] === c;
-                  const mv = isMove(r, c);
-                  return (
-                    <TouchableOpacity
-                      key={`cell-${r}-${c}`}
-                      style={[s.cell, {
-                        left: c * CELL, top: r * CELL,
-                        width: Math.max(CELL, MIN_TOUCH), height: Math.max(CELL, MIN_TOUCH),
-                        backgroundColor: isSel ? '#ffe082' : mv ? 'rgba(66,165,245,0.3)' : isLight ? '#f0d9b5' : '#b58863',
-                      }]}
-                      onPress={() => selectPiece(r, c)}
-                      activeOpacity={0.7}
-                    >
-                      {mv && !board[r][c] && <View style={s.moveDot} />}
-                      {mv && board[r][c] && <View style={s.captureRing} />}
-                    </TouchableOpacity>
-                  );
-                })
-              )}
+            <ScaledGameBoard width={BOARD_PX} height={BOARD_PX} scale={boardScale}>
+              <View style={s.board}>
+                {/* Grid cells */}
+                {Array.from({ length: SIZE }, (_, r) =>
+                  Array.from({ length: SIZE }, (_, c) => {
+                    const isLight = (r + c) % 2 === 0;
+                    const isSel = selected && selected[0] === r && selected[1] === c;
+                    const mv = isMove(r, c);
+                    return (
+                      <TouchableOpacity
+                        key={`cell-${r}-${c}`}
+                        style={[s.cell, {
+                          left: c * CELL, top: r * CELL,
+                          width: Math.max(CELL, MIN_TOUCH), height: Math.max(CELL, MIN_TOUCH),
+                          backgroundColor: isSel ? '#ffe082' : mv ? 'rgba(66,165,245,0.3)' : isLight ? '#f0d9b5' : '#b58863',
+                        }]}
+                        onPress={() => selectPiece(r, c)}
+                        activeOpacity={0.7}
+                      >
+                        {mv && !board[r][c] && <View style={s.moveDot} />}
+                        {mv && board[r][c] && <View style={s.captureRing} />}
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
 
-              {/* Pieces */}
-              {board.map((row, ri) =>
-                row.map((piece, ci) => {
-                  if (!piece) return null;
-                  return (
-                    <View
-                      key={`p-${ri}-${ci}`}
-                      style={[s.pieceWrap, {
-                        left: ci * CELL, top: ri * CELL,
-                        width: CELL, height: CELL,
-                      }]}
-                      pointerEvents="none"
-                    >
-                      <Text style={[s.pieceText, {
-                        color: piece.side === WHITE ? '#fff' : '#212121',
-                      }]}>
-                        {PIECE_SYM[piece.side][piece.type]}
-                      </Text>
-                    </View>
-                  );
-                })
-              )}
-            </View>
+                {/* Pieces */}
+                {board.map((row, ri) =>
+                  row.map((piece, ci) => {
+                    if (!piece) return null;
+                    return (
+                      <View
+                        key={`p-${ri}-${ci}`}
+                        style={[s.pieceWrap, {
+                          left: ci * CELL, top: ri * CELL,
+                          width: CELL, height: CELL,
+                        }]}
+                        pointerEvents="none"
+                      >
+                        <Text style={[s.pieceText, {
+                          color: piece.side === WHITE ? '#fff' : '#212121',
+                        }]}>
+                          {PIECE_SYM[piece.side][piece.type]}
+                        </Text>
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            </ScaledGameBoard>
           </View>
         </ScrollView>
       </ScrollView>
