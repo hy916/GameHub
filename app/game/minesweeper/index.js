@@ -209,13 +209,7 @@ export default function MineSweeper() {
       <GameHeader
         title="扫雷"
         onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
-        rightContent={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); startNewGame(); }}>
-              <Text style={styles.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); startNewGame(); }}
       />
 
       <ScrollView

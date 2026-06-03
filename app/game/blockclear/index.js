@@ -7,7 +7,6 @@ import {
   PanResponder,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -296,13 +295,7 @@ export default function BlockClearGame() {
       <GameHeader
         title="方块消除"
         onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
-        rightContent={
-          <View style={styles.topActions}>
-            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}>
-              <Text style={styles.restartIcon}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); restart(); }}
       />
       <Text style={styles.scoreText}>得分：{score}</Text>
 

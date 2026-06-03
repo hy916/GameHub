@@ -7,7 +7,6 @@ import {
   PanResponder,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import Animated, {
@@ -555,17 +554,10 @@ export default function BreakoutGame() {
       <GameHeader
         title={`打砖块 ${difficulty.label}`}
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={styles.gameActionBtn}
-            onPress={() => {
-              triggerHaptic();
-              restartGame();
-            }}
-          >
-            <Text style={styles.gameActionText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={() => {
+          triggerHaptic();
+          restartGame();
+        }}
       />
 
       <View style={styles.infoRow}>

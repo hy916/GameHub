@@ -284,17 +284,10 @@ export default function LuckyWheel() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}
-        rightContent={
-          <TouchableOpacity
-            style={styles.restartBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              reset();
-            }}
-          >
-            <Text style={styles.restartText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          reset();
+        }}
       />
 
       {/* Wheel */}

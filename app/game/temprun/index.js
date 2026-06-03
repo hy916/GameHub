@@ -109,7 +109,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="神庙逃亡" onBack={handleBack} />
+      <GameHeader title="神庙逃亡" onBack={handleBack} onRestart={resetGame} />
       <View style={styles.gameWrap} {...panResponder.panHandlers}>
         <GLView style={styles.game} onContextCreate={onContextCreate} />
 

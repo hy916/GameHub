@@ -663,13 +663,7 @@ export default function KlotskiGame() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}
-        rightContent={
-          <View style={s.topRight}>
-            <TouchableOpacity style={s.restartBtn} onPress={() => restart()}>
-              <Text style={s.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={restart}
       />
 
       {/* Info Row */}

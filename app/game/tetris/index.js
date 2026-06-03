@@ -583,11 +583,7 @@ export default function TetrisGame() {
       <GameHeader
         title="俄罗斯方块"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity style={styles.gameActionBtn} onPress={restartGame}>
-            <Text style={styles.gameActionText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={restartGame}
       />
 
       <View style={styles.infoRow}>

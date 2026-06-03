@@ -7,7 +7,6 @@ import {
   PanResponder,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import Animated, {
@@ -343,11 +342,7 @@ export default function Game2048() {
       <GameHeader
         title="2048"
         onBack={() => router.back()}
-        rightContent={
-          <TouchableOpacity style={st.restartBtn} onPress={restart}>
-            <Text style={st.restartText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={restart}
       />
 
       <View style={st.header}>

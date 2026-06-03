@@ -4,9 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
   StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -146,13 +143,7 @@ export default function Game() {
       <GameHeader
         title="接水管"
         onBack={() => router.back()}
-        rightContent={
-          <View style={st.topAct}>
-            <TouchableOpacity style={st.rstBtn} onPress={restart}>
-              <Text style={st.rstText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={restart}
       />
 
       {/* 游戏面板 */}

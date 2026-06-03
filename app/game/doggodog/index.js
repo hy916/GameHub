@@ -544,14 +544,7 @@ export default function DogGoDogGame() {
         <GameHeader
           title="狗了个狗"
           onBack={() => router.back()}
-          rightContent={
-            <Pressable
-              onPress={() => dispatch({ type: "restart" })}
-              style={styles.iconButton}
-            >
-              <Ionicons name="refresh" size={20} color="#FDE68A" />
-            </Pressable>
-          }
+          onRestart={() => dispatch({ type: "restart" })}
         />
         <Text style={styles.subtitle}>
           关卡 {state.level} · 难度 {state.difficulty.name}

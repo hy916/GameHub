@@ -886,13 +886,7 @@ export default function SpaceShooterGame() {
       <GameHeader
         title="太空射击"
         onBack={handleBack}
-        rightContent={
-          <View style={styles.infoActions}>
-            <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
-              <Text style={styles.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={restartGame}
       />
 
       <View style={styles.infoRow}>

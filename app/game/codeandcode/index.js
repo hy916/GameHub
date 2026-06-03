@@ -107,11 +107,7 @@ export default function CodeAndCodeGame() {
         <GameHeader
           title="喵了个喵"
           onBack={() => router.back()}
-          rightContent={
-            <Pressable onPress={handleReset} style={styles.resetButton}>
-              <Ionicons name="refresh" size={17} color="#fff" />
-            </Pressable>
-          }
+          onRestart={handleReset}
         />
         <Text style={styles.subtitle}>复刻三消槽位与遮挡核心玩法</Text>
 

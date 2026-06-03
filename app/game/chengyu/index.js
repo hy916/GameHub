@@ -270,7 +270,7 @@ export default function App() {
           <Home save={save} startGame={startGame} setPage={setPage} />
         </>
       ) : (
-        <GameScreen game={game} pressCard={pressCard} useHint={useHint} setPage={setPage} setModal={setModal} />
+          <GameScreen game={game} pressCard={pressCard} useHint={useHint} restart={() => startGame(game?.level || 0, !!game?.isDaily)} setPage={setPage} setModal={setModal} />
       )}
       {!!toast && <View style={styles.toast}><Text style={styles.toastTitle}>{toast.chengyu}</Text><Text style={styles.toastText}>{toast.def}</Text></View>}
       {scorePopups.map(p => <FloatingScore key={p.id} {...p} onDone={(id) => setScorePopups(prev => prev.filter(i => i.id !== id))} />)}
@@ -302,14 +302,15 @@ function Home({ save, startGame, setPage }) {
   </View>;
 }
 
-function GameScreen({ game, pressCard, useHint, setPage, setModal }) {
+function GameScreen({ game, pressCard, useHint, restart, setPage, setModal }) {
   if (!game) return null;
   const progress = `${game.clearedPairs} / ${game.totalPairs}`;
   return <View style={styles.game}>
     <GameHeader
       title={game.isDaily ? '每日挑战' : game.cfg.name}
       onBack={() => router.back()}
-      rightContent={
+      onRestart={restart}
+      auxiliaryContent={
         <Pressable style={styles.headerBtn} onPress={useHint}>
           <Text style={styles.headerIcon}>💡</Text>
           <Text style={styles.badge}>{game.hints}</Text>

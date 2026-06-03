@@ -856,19 +856,10 @@ export default function Game() {
       <GameHeader
         title="连连看"
         onBack={backToMenu}
-        rightContent={
-          <View style={styles.topActions}>
-            <Pressable
-              style={styles.restartBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                restart();
-              }}
-            >
-              <Text style={styles.restartIcon}>{"↻"}</Text>
-            </Pressable>
-          </View>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          restart();
+        }}
       />
       <View style={styles.topCenter}>
         <Text style={[styles.timerText, timeLeft <= 10 && styles.timerDanger]}>

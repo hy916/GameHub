@@ -547,28 +547,10 @@ export default function GoGame() {
       <GameHeader
         title="围棋"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={[
-              ss.restartBtn,
-              gameMode === MODE.ONLINE &&
-                oppRestart && { backgroundColor: "#4CAF50" },
-            ]}
-            onPress={() =>
-              gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
-            }
-          >
-            <Text style={ss.restartText}>
-              {gameMode === MODE.ONLINE
-                ? oppRestart
-                  ? "✓"
-                  : restartSent
-                    ? "⏳"
-                    : "↻"
-                : "↻"}
-            </Text>
-          </TouchableOpacity>
+        onRestart={() =>
+          gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
         }
+        restartDisabled={gameMode === MODE.ONLINE && restartSent && !oppRestart}
       />
 
       <View style={ss.statusBar}>

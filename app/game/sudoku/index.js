@@ -813,7 +813,8 @@ function GameScreen({ difficulty, onBack }) {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onBack();
         }}
-        rightContent={<Text style={st.timerText}>{formatTime(timer)}</Text>}
+        onRestart={restart}
+        auxiliaryContent={<Text style={st.timerText}>{formatTime(timer)}</Text>}
       />
       <View style={{ alignItems: "center", marginTop: 8 }}>
         <View style={[st.diffChip, { backgroundColor: diffCfg.bg }]}>

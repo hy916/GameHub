@@ -2,7 +2,7 @@ import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ScrollView, Text, TouchableOpacity } from "react-native";
+import { Alert, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
@@ -326,11 +326,7 @@ export default function OthelloGame() {
       <GameHeader
         title="黑白棋"
         onBack={goBack}
-        rightContent={
-          <TouchableOpacity style={styles.restartBtn} onPress={handleRestart}>
-            <Text style={styles.restartText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={handleRestart}
       />
       <StatusPanel
         winner={game.winner}

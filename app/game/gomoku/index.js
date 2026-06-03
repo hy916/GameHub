@@ -1001,7 +1001,16 @@ export default function GomokuGame() {
   // 游戏进行中
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="五子棋" onBack={handleBack} />
+      <GameHeader
+        title="五子棋"
+        onBack={handleBack}
+        onRestart={
+          gameMode === MODE.ONLINE ? handleOnlineRestart : restartGame
+        }
+        restartDisabled={
+          gameMode === MODE.ONLINE && restartSent && !opponentRestart
+        }
+      />
       <View style={styles.matchHeader}>
         <PlayerCard
           name="玩家"

@@ -658,14 +658,7 @@ export default function FindDiffGame() {
       <GameHeader
         title={curLevel.title}
         onBack={() => router.back()}
-        rightContent={
-          <TouchableOpacity
-            style={styles.resetBtn}
-            onPress={() => resetCurrentLevel(curLevelIdx)}
-          >
-            <Text style={styles.btnFont}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={() => resetCurrentLevel(curLevelIdx)}
       />
       <View style={styles.topInfoBar}>
         <Text style={styles.liveTxt}>❤️ {lifeNum}</Text>

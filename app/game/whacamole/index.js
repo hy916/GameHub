@@ -602,17 +602,10 @@ export default function WhackAMoleGame() {
       <GameHeader
         title="打地鼠"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={styles.gameActionBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              restartGame();
-            }}
-          >
-            <Text style={styles.gameActionText}>↻ </Text>
-          </TouchableOpacity>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          restartGame();
+        }}
       />
 
       {screen === "select" ? (

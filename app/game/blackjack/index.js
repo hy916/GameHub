@@ -801,20 +801,11 @@ export default function Blackjack() {
       <GameHeader
         title={`21点${isOnline ? " · 局域网" : ""}`}
         onBack={handleBack}
-        rightContent={
-          <View style={styles.topActions}>
-            <TouchableOpacity
-              style={styles.restartBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                if (isOnline) sendOnlineAction("new_round");
-                else resetLocal();
-              }}
-            >
-              <Text style={styles.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          if (isOnline) sendOnlineAction("new_round");
+          else resetLocal();
+        }}
       />
 
       <View style={styles.chipRow}>

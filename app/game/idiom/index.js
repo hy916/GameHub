@@ -588,26 +588,11 @@ export default function IdiomChain() {
         <GameHeader
           title={`成语接龙 · ${modeLabel}`}
           onBack={handleBack}
-          rightContent={
-            <View style={st.topActions}>
-              <TouchableOpacity
-                style={[
-                  st.restartBtn,
-                  isOnline && opponentRestart && { backgroundColor: '#00a884' },
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  handleRestart();
-                }}
-              >
-                <Text style={st.restartText}>
-                  {isOnline
-                    ? opponentRestart ? '✓' : restartSent ? '…' : '↻'
-                    : '↻'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          }
+          onRestart={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            handleRestart();
+          }}
+          restartDisabled={isOnline && restartSent && !opponentRestart}
         />
 
         <View style={st.statsRow}>

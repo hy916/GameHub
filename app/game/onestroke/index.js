@@ -275,13 +275,7 @@ export default function Game() {
       <GameHeader
         title={`一笔画 · ${level.name}`}
         onBack={() => router.back()}
-        rightContent={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <TouchableOpacity style={st.restartBtn} onPress={restart}>
-              <Text style={st.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={restart}
       />
 
       <View style={st.infoRow}>

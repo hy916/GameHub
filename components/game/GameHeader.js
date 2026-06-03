@@ -7,7 +7,10 @@ const VS_ICON = require("../../assets/images/nexplay/ui-icons/vs-ring.png");
 export default function GameHeader({
   title,
   onBack,
+  onRestart,
+  restartDisabled = false,
   rightContent,
+  auxiliaryContent,
   showVS = false,
   leftPlayer,
   rightPlayer,
@@ -25,9 +28,28 @@ export default function GameHeader({
           {title}
         </Text>
         <View style={styles.rightSlot}>
-          {rightContent ?? <View style={styles.placeholder} />}
+          {onRestart || !rightContent ? (
+            <TouchableOpacity
+              style={[
+                styles.restartBtn,
+                (restartDisabled || !onRestart) && styles.restartBtnDisabled,
+              ]}
+              onPress={onRestart}
+              disabled={restartDisabled || !onRestart}
+              accessibilityRole="button"
+              accessibilityLabel="重新开始"
+            >
+              <Ionicons name="refresh" size={20} color="#050611" />
+            </TouchableOpacity>
+          ) : (
+            rightContent ?? <View style={styles.placeholder} />
+          )}
         </View>
       </View>
+
+      {auxiliaryContent ? (
+        <View style={styles.auxiliaryRow}>{auxiliaryContent}</View>
+      ) : null}
 
       {showVS && (
         <View style={styles.matchHeader}>
@@ -86,6 +108,24 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     width: 40,
+  },
+  restartBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#39e7ff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  restartBtnDisabled: {
+    opacity: 0.45,
+  },
+  auxiliaryRow: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
   matchHeader: {
     flexDirection: "row",

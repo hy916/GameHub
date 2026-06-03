@@ -1446,21 +1446,10 @@ export default function PuzzleGame() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}
-        rightContent={
-          <View style={styles.topRight}>
-            {screen === "game" && (
-              <TouchableOpacity
-                style={styles.restartBtn}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  resetGame(gridSize);
-                }}
-              >
-                <Text style={styles.restartText}>↻</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        }
+        onRestart={screen === "game" ? () => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          resetGame(gridSize);
+        } : undefined}
       />
 
       {screen === "select" ? renderSelectScreen() : renderGameScreen()}

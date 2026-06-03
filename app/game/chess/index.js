@@ -535,17 +535,12 @@ export default function ChessGame() {
 
   return (
     <SafeAreaView style={s.container} edges={["bottom"]}>
-      <GameHeader title={`国际象棋${gameMode === MODE.ONLINE ? ' · 局域网' : gameMode === MODE.AI ? ' · AI' : ''}`} onBack={handleBack} />
-      <View style={s.actionRow}>
-        <TouchableOpacity
-          style={[s.restartBtn, gameMode === MODE.ONLINE && oppRestart && { backgroundColor: '#4CAF50' }]}
-          onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
-        >
-          <Text style={s.restartText}>
-            {gameMode === MODE.ONLINE ? (oppRestart ? '✓' : restartSent ? '⏳' : '↻') : '↻'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <GameHeader
+        title={`国际象棋${gameMode === MODE.ONLINE ? ' · 局域网' : gameMode === MODE.AI ? ' · AI' : ''}`}
+        onBack={handleBack}
+        onRestart={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        restartDisabled={gameMode === MODE.ONLINE && restartSent && !oppRestart}
+      />
 
       <View style={s.status}>
         {winner ? (

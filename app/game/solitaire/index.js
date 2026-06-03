@@ -834,13 +834,7 @@ export default function SolitaireGame() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}
-        rightContent={
-          <View style={st.topActions}>
-            <TouchableOpacity style={st.restartBtn} onPress={restart}>
-              <Text style={st.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={restart}
       />
 
       <ScrollView

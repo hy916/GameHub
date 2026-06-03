@@ -428,26 +428,8 @@ export default function TicTacToeGame() {
       <GameHeader
         title="井字棋"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={[
-              st.restartBtn,
-              gameMode === MODE.ONLINE &&
-                oppRestart && { backgroundColor: "#4CAF50" },
-            ]}
-            onPress={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
-          >
-            <Text style={st.restartText}>
-              {gameMode === MODE.ONLINE
-                ? oppRestart
-                  ? "✓"
-                  : restartSent
-                    ? "⏳"
-                    : "↻"
-                : "↻"}
-            </Text>
-          </TouchableOpacity>
-        }
+        onRestart={gameMode === MODE.ONLINE ? handleOnlineRestart : restart}
+        restartDisabled={gameMode === MODE.ONLINE && restartSent && !oppRestart}
       />
       <View style={st.status}>
         {winner ? (

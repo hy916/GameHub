@@ -109,13 +109,7 @@ export default function GuessNumber() {
       <GameHeader
         title="猜数字"
         onBack={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}
-        rightContent={
-          <View style={styles.topActions}>
-            <TouchableOpacity style={styles.restartBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); reset(); }}>
-              <Text style={styles.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); reset(); }}
       />
 
       <View style={styles.rules}>

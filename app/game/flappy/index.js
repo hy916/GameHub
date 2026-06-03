@@ -515,19 +515,10 @@ export default function FlappyGame() {
       <GameHeader
         title="Flappy Bird"
         onBack={handleBack}
-        rightContent={
-          <View style={styles.gameActions}>
-            <TouchableOpacity
-              style={styles.gameActionBtn}
-              onPress={() => {
-                triggerHaptic();
-                restartGame();
-              }}
-            >
-              <Text style={styles.gameActionText}>↻ 重新开始</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => {
+          triggerHaptic();
+          restartGame();
+        }}
       />
 
       <TouchableOpacity

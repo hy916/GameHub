@@ -384,13 +384,11 @@ export default function BubbleGame() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}
-        rightContent={
+        onRestart={restartGame}
+        auxiliaryContent={
           <View style={styles.topActions}>
             <TouchableOpacity style={styles.iconBtn} onPress={toggleMute}>
               <Text style={styles.iconText}>{isMuted ? '🔇' : '🔊'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.restartBtn} onPress={restartGame}>
-              <Text style={styles.restartText}>↻</Text>
             </TouchableOpacity>
           </View>
         }

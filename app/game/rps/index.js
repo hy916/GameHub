@@ -361,28 +361,11 @@ export default function RockPaperScissors() {
       <GameHeader
         title={`剪刀石头布${isOnline ? " · 局域网" : " · 人机"}`}
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={[
-              st.restartBtn,
-              isOnline && opponentRestart && { backgroundColor: "#4CAF50" },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              handleRestart();
-            }}
-          >
-            <Text style={st.restartText}>
-              {isOnline
-                ? opponentRestart
-                  ? "✓"
-                  : restartSent
-                    ? "⏳"
-                    : "↻"
-                : "↻"}
-            </Text>
-          </TouchableOpacity>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          handleRestart();
+        }}
+        restartDisabled={isOnline && restartSent && !opponentRestart}
       />
       <View style={st.scoreRow}>
         <View style={st.scoreItem}>

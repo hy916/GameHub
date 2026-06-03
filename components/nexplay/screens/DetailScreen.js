@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
   ImageBackground,
@@ -27,6 +27,8 @@ import {
   playOptionConfig,
 } from "../constants";
 import styles from "../styles";
+import LanRoomModal from "../../game/LanRoomModal";
+import { useLan } from "../../../contexts/LanContext";
 
 function DetailScreen({
   game,
@@ -36,6 +38,7 @@ function DetailScreen({
   onToggleFavorite,
 }) {
   const insets = useSafeAreaInsets();
+  const { disconnect } = useLan();
   const currentGame = game ?? gameLibrary[0];
   const playConfig = playOptionConfig[currentGame.id];
   const difficultyConfig = difficultyOptionConfig[currentGame.id];
@@ -49,6 +52,9 @@ function DetailScreen({
   const [selectedLevel, setSelectedLevel] = useState(
     levelConfig?.options[0]?.[0] ?? 0,
   );
+  const [showLanModal, setShowLanModal] = useState(false);
+  const pendingOnlineOptionsRef = useRef(null);
+  const launchingOnlineRef = useRef(false);
 
   useEffect(() => {
     setSelectedMode(playConfig?.options[0]?.[0] ?? "solo");
@@ -62,11 +68,37 @@ function DetailScreen({
 
   const startGame = () => {
     const playParamKey = playConfig?.paramKey ?? "mode";
-    onPlayGame(currentGame, {
+    const options = {
       [playParamKey]: selectedMode,
       difficulty: visibleDifficulty ? selectedDifficulty : undefined,
       ...(levelConfig ? { level: selectedLevel } : {}),
-    });
+    };
+
+    if (playParamKey === "mode" && selectedMode === "online") {
+      pendingOnlineOptionsRef.current = options;
+      launchingOnlineRef.current = false;
+      setShowLanModal(true);
+      return;
+    }
+
+    onPlayGame(currentGame, options);
+  };
+
+  const closeLanModal = () => {
+    setShowLanModal(false);
+    if (!launchingOnlineRef.current) {
+      disconnect();
+      pendingOnlineOptionsRef.current = null;
+    }
+    launchingOnlineRef.current = false;
+  };
+
+  const launchOnlineGame = () => {
+    const options = pendingOnlineOptionsRef.current;
+    if (!options) return;
+
+    launchingOnlineRef.current = true;
+    onPlayGame(currentGame, options);
   };
 
   return (
@@ -250,6 +282,11 @@ function DetailScreen({
           <Ionicons name="share-outline" size={23} color="#fff" />
         </TouchableOpacity>
       </View>
+      <LanRoomModal
+        visible={showLanModal}
+        onClose={closeLanModal}
+        onConnected={launchOnlineGame}
+      />
     </Background>
   );
 }

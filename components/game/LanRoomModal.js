@@ -92,7 +92,6 @@ function IpInput({ onIpChange }) {
 export default function LanRoomModal({ visible, onClose, onConnected }) {
   const {
     status,
-    isHost,
     localIp,
     peerNickname,
     discoveredRooms,
@@ -108,25 +107,32 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [perm, requestPerm] = useCameraPermissions();
+  const connectedHandledRef = useRef(false);
 
   useEffect(() => {
     if (!visible) {
       setStep("menu");
       setJoinIp("");
       setError("");
+      connectedHandledRef.current = false;
     }
   }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
-    if (status === "connected" && step === "joining") {
+    const foundPlayer =
+      status === "connected" &&
+      peerNickname &&
+      (step === "hosting" || step === "joining");
+    if (foundPlayer && !connectedHandledRef.current) {
+      connectedHandledRef.current = true;
       onConnected?.();
-      onClose?.();
+      onClose?.("connected");
     }
     if (status === "playing" && (step === "hosting" || step === "joining")) {
-      onClose?.();
+      onClose?.("playing");
     }
-  }, [visible, status, step, onConnected, onClose]);
+  }, [visible, status, step, peerNickname, onConnected, onClose]);
 
   useEffect(() => {
     if (visible) {
@@ -153,6 +159,11 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     setStep("menu");
     setError("");
     startDiscovery();
+  };
+
+  const handleClose = () => {
+    disconnect();
+    onClose?.("cancel");
   };
 
   const copyIp = async () => {
@@ -191,7 +202,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+          <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
             <Ionicons name="close" size={24} color="#93a1c7" />
           </TouchableOpacity>
 

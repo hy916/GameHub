@@ -340,11 +340,7 @@ export default function DrawGuessGame() {
           }
           router.back();
         }}
-        rightContent={
-          <View style={st.topAct}>
-            <TouchableOpacity style={st.rstBtn} onPress={restart}><Text style={st.rstText}>↻</Text></TouchableOpacity>
-          </View>
-        }
+        onRestart={restart}
       />
 
       {/* 状态栏 */}

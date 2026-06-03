@@ -6,7 +6,6 @@ import {
   PanResponder,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -533,14 +532,7 @@ export default function SnakeGame() {
       <GameHeader
         title="贪吃蛇"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={styles.gameActionBtn}
-            onPress={handleRestart}
-          >
-            <Text style={styles.gameActionText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={handleRestart}
       />
 
       <View style={styles.scoreRow}>

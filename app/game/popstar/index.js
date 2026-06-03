@@ -559,11 +559,7 @@ export default function PopStarGame() {
         <GameHeader
           title="消灭星星 · 无限模式"
           onBack={() => router.back()}
-          rightContent={
-            <TouchableOpacity style={st.rstBtn} onPress={restart}>
-              <Text style={st.rstBtnT}>↻</Text>
-            </TouchableOpacity>
-          }
+          onRestart={restart}
         />
         <View style={st.endlessScoreBar}>
           <Text style={st.endlessModeText}>点击即消 · 顶部补满</Text>
@@ -610,13 +606,7 @@ export default function PopStarGame() {
       <GameHeader
         title="消灭星星"
         onBack={() => router.back()}
-        rightContent={
-          <View style={st.topAct}>
-            <TouchableOpacity style={st.rstBtn} onPress={restart}>
-              <Text style={st.rstBtnT}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={restart}
       />
       <Text style={st.lvText}>{level.label} · {level.desc}</Text>
 

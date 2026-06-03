@@ -7,7 +7,6 @@ import {
   PanResponder,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -736,19 +735,10 @@ export default function FruitCrushGame() {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}
-        rightContent={
-          <View style={styles.topActions}>
-            <TouchableOpacity
-              style={styles.restartBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                resetLevel();
-              }}
-            >
-              <Text style={styles.restartIcon}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          resetLevel();
+        }}
       />
 
       <View style={styles.statusWrap}>

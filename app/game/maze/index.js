@@ -465,19 +465,10 @@ export default function Game() {
       <GameHeader
         title={`迷宫 · ${DIFFICULTY[difficulty].label}`}
         onBack={goBack}
-        rightContent={
-          <View style={st.topActions}>
-            <TouchableOpacity
-              style={st.restartBtn}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                initGame(difficulty);
-              }}
-            >
-              <Text style={st.restartText}>↻</Text>
-            </TouchableOpacity>
-          </View>
-        }
+        onRestart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          initGame(difficulty);
+        }}
       />
 
       <View style={st.infoRow}>

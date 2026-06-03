@@ -590,9 +590,9 @@ export default function AnimalChessGame() {
         </View>
         <LanRoomModal
           visible={showLanModal}
-          onClose={() => {
+          onClose={(reason) => {
             setShowLanModal(false);
-            setGameMode(MODE.LOCAL);
+            if (reason === "cancel") setGameMode(MODE.LOCAL);
           }}
           onConnected={() => enterOnline()}
         />
@@ -611,28 +611,10 @@ export default function AnimalChessGame() {
       <GameHeader
         title="斗兽棋"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={[
-              ss.rstBtn,
-              gameMode === MODE.ONLINE &&
-                oppRestart && { backgroundColor: "#4CAF50" },
-            ]}
-            onPress={() =>
-              gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
-            }
-          >
-            <Text style={ss.rstText}>
-              {gameMode === MODE.ONLINE
-                ? oppRestart
-                  ? "✓"
-                  : restartSent
-                    ? "⏳"
-                    : "↻"
-                : "↻"}
-            </Text>
-          </TouchableOpacity>
+        onRestart={() =>
+          gameMode === MODE.ONLINE ? handleOnlineRestart() : restart()
         }
+        restartDisabled={gameMode === MODE.ONLINE && restartSent && !oppRestart}
       />
 
       <View style={ss.status}>

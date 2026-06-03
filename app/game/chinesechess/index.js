@@ -881,20 +881,14 @@ export default function ChineseChessGame() {
       <GameHeader
         title="中国象棋"
         onBack={handleBack}
-        rightContent={
-          <TouchableOpacity
-            style={s.restartBtn}
-            onPress={() => {
-              if (gameMode === MODE.ONLINE) {
-                handleOnlineRestart();
-              } else {
-                restart();
-              }
-            }}
-          >
-            <Text style={s.restartText}>↻</Text>
-          </TouchableOpacity>
-        }
+        onRestart={() => {
+          if (gameMode === MODE.ONLINE) {
+            handleOnlineRestart();
+          } else {
+            restart();
+          }
+        }}
+        restartDisabled={gameMode === MODE.ONLINE && restartSent && !opponentRestart}
       />
 
       <View style={s.status}>
