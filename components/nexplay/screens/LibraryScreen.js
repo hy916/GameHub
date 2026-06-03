@@ -7,11 +7,13 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 
 import { Background } from "../components";
 import { art, gameLibrary, getGameImage, neon, playOptionConfig, uiIcons } from "../constants";
+import { getGridCardStyle, getNexplayLayout } from "../responsive";
 import styles from "../styles";
 
 const lanGameIds = new Set(Object.keys(playOptionConfig).filter(
@@ -30,6 +32,9 @@ const tabs = [
 ];
 
 function LibraryScreen({ openGameDetail }) {
+  const { width, height } = useWindowDimensions();
+  const layout = getNexplayLayout(width, height);
+  const cardStyle = getGridCardStyle(layout.gridColumns);
   const [activeTab, setActiveTab] = useState("全部");
   const [query, setQuery] = useState("");
   const tabCounts = useMemo(
@@ -65,46 +70,79 @@ function LibraryScreen({ openGameDetail }) {
   }, [query, visibleGames]);
 
   return (
-    <Background tight>
-      <View style={styles.librarySearchRow}>
-        <Image source={art.libraryTitle} style={styles.librarySearchHero} />
-        <View style={styles.librarySearchBox}>
+    <Background tight tabletInset>
+      <View
+        style={[
+          styles.librarySearchRow,
+          layout.isTablet && styles.librarySearchRowTablet,
+        ]}
+      >
+        <Image
+          source={art.libraryTitle}
+          style={[
+            styles.librarySearchHero,
+            layout.isTablet && styles.librarySearchHeroTablet,
+          ]}
+        />
+        <View
+          style={[
+            styles.librarySearchBox,
+            layout.isTablet && styles.librarySearchBoxTablet,
+          ]}
+        >
           <TextInput
             value={query}
             onChangeText={setQuery}
-            style={styles.librarySearchInput}
+            style={[
+              styles.librarySearchInput,
+              layout.isTablet && styles.librarySearchInputTablet,
+            ]}
             placeholder="搜索游戏名称或类型"
             placeholderTextColor={neon.muted}
             returnKeyType="search"
           />
         </View>
-        <Image source={uiIcons.searchGlow} style={styles.librarySearchArt} />
+        <Image
+          source={uiIcons.searchGlow}
+          style={[
+            styles.librarySearchArt,
+            layout.isTablet && styles.librarySearchArtTablet,
+          ]}
+        />
       </View>
       <View style={styles.categoryTabsFrame}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.categoryTabsScroll}
-          contentContainerStyle={styles.categoryTabs}
+          contentContainerStyle={[
+            styles.categoryTabs,
+            layout.isTablet && styles.categoryTabsTablet,
+          ]}
         >
           {tabs.map((tab) => (
             <TouchableOpacity
               key={tab.label}
               style={[
                 styles.categoryPill,
+                layout.isTablet && styles.categoryPillTablet,
                 activeTab === tab.label && styles.categoryActive,
               ]}
               onPress={() => setActiveTab(tab.label)}
             >
               <MaterialCommunityIcons
                 name={tab.icon}
-                size={15}
+                size={layout.isTablet ? 17 : 15}
                 color={activeTab === tab.label ? "#fff" : neon.muted}
-                style={styles.categoryIcon}
+                style={[
+                  styles.categoryIcon,
+                  layout.isTablet && styles.categoryIconTablet,
+                ]}
               />
               <Text
                 style={[
                   styles.categoryText,
+                  layout.isTablet && styles.categoryTextTablet,
                   activeTab === tab.label && styles.categoryTextActive,
                 ]}
               >
@@ -113,6 +151,7 @@ function LibraryScreen({ openGameDetail }) {
               <Text
                 style={[
                   styles.categoryCount,
+                  layout.isTablet && styles.categoryCountTablet,
                   activeTab === tab.label && styles.categoryCountActive,
                 ]}
               >
@@ -123,9 +162,10 @@ function LibraryScreen({ openGameDetail }) {
         </ScrollView>
       </View>
       <FlatList
+        key={`library-${layout.gridColumns}`}
         data={filteredGames}
         keyExtractor={(game) => game.id}
-        numColumns={2}
+        numColumns={layout.gridColumns}
         style={styles.libraryScroll}
         contentContainerStyle={styles.libraryGrid}
         columnWrapperStyle={styles.libraryRow}
@@ -139,13 +179,20 @@ function LibraryScreen({ openGameDetail }) {
         }
         renderItem={({ item: game }) => (
           <TouchableOpacity
-            style={styles.libraryCard}
+            style={[
+              styles.libraryCard,
+              cardStyle,
+              layout.isTablet && styles.libraryCardTablet,
+            ]}
             onPress={() => openGameDetail(game)}
             activeOpacity={0.82}
           >
             <Image
               source={getGameImage(game)}
-              style={styles.libraryImg}
+              style={[
+                styles.libraryImg,
+                layout.isTablet && styles.libraryImgTablet,
+              ]}
               resizeMethod="resize"
               progressiveRenderingEnabled
               fadeDuration={120}

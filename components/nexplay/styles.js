@@ -14,6 +14,12 @@ const styles = StyleSheet.create({
     backgroundColor: neon.bg,
     overflow: "hidden",
   },
+  shellTablet: {
+    marginVertical: 12,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "rgba(91, 123, 255, 0.22)",
+  },
   screenHost: {
     flex: 1,
     overflow: "hidden",
@@ -47,6 +53,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     paddingHorizontal: 16,
+  },
+  safeTabletInset: {
+    paddingTop: 26,
   },
   safeTight: {
     paddingBottom: 88,
@@ -264,6 +273,10 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
     justifyContent: "space-between",
   },
+  homeContentTablet: {
+    paddingTop: 20,
+    justifyContent: "flex-start",
+  },
   hero: {
     height: 158,
     borderRadius: 16,
@@ -271,6 +284,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#0b1026",
     borderWidth: 1,
     borderColor: "#293a6a",
+  },
+  heroTablet: {
+    height: 236,
   },
   heroScroller: {
     flex: 1,
@@ -342,6 +358,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 10,
   },
+  quickRowTablet: {
+    gap: 12,
+    marginTop: 14,
+  },
   quickCard: {
     flex: 1,
     backgroundColor: "rgba(15, 22, 45, 0.94)",
@@ -350,6 +370,10 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     alignItems: "center",
     paddingVertical: 8,
+  },
+  quickCardTablet: {
+    minHeight: 86,
+    paddingVertical: 14,
   },
   quickIcon: {
     width: 34,
@@ -453,6 +477,9 @@ const styles = StyleSheet.create({
     height: 108,
     flexGrow: 0,
   },
+  homeGameStripTablet: {
+    height: 142,
+  },
   smallGame: {
     width: 92,
     height: 108,
@@ -462,10 +489,17 @@ const styles = StyleSheet.create({
     borderColor: neon.stroke,
     overflow: "hidden",
   },
+  smallGameTablet: {
+    width: 122,
+    height: 142,
+  },
   smallGameImg: {
     width: "100%",
     height: 72,
     resizeMode: "cover",
+  },
+  smallGameImgTablet: {
+    height: 96,
   },
   smallGameBody: {
     flex: 1,
@@ -511,6 +545,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  librarySearchRowTablet: {
+    height: 62,
+    gap: 12,
+  },
   librarySearchHero: {
     flex: 1,
     height: "100%",
@@ -518,6 +556,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(133, 112, 255, 0.48)",
     resizeMode: "cover",
+  },
+  librarySearchHeroTablet: {
+    flex: 0,
+    width: 172,
   },
   librarySearchBox: {
     flex: 2,
@@ -529,6 +571,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     justifyContent: "center",
   },
+  librarySearchBoxTablet: {
+    flex: 1,
+  },
   librarySearchInput: {
     height: "100%",
     paddingLeft: 15,
@@ -536,6 +581,11 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 14,
     fontWeight: "600",
+  },
+  librarySearchInputTablet: {
+    paddingLeft: 18,
+    paddingRight: 64,
+    fontSize: 15,
   },
   librarySearchArt: {
     position: "absolute",
@@ -545,6 +595,11 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     pointerEvents: "none",
   },
+  librarySearchArtTablet: {
+    right: 8,
+    width: 50,
+    height: 50,
+  },
   categoryTabsFrame: {
     flexShrink: 0,
     overflow: "hidden",
@@ -552,6 +607,9 @@ const styles = StyleSheet.create({
   categoryTabs: {
     alignItems: "center",
     gap: 8,
+  },
+  categoryTabsTablet: {
+    gap: 10,
   },
   categoryTabsScroll: {
     flexGrow: 0,
@@ -570,6 +628,12 @@ const styles = StyleSheet.create({
     borderColor: neon.stroke,
     overflow: "hidden",
   },
+  categoryPillTablet: {
+    width: 104,
+    height: 38,
+    borderRadius: 19,
+    gap: 7,
+  },
   categoryActive: {
     backgroundColor: neon.blue,
     borderColor: neon.blue,
@@ -580,6 +644,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     includeFontPadding: false,
   },
+  categoryTextTablet: {
+    fontSize: 14,
+  },
   categoryTextActive: {
     color: "#fff",
   },
@@ -589,6 +656,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     textAlign: "center",
     includeFontPadding: false,
+  },
+  categoryIconTablet: {
+    width: 20,
+    height: 20,
+    lineHeight: 20,
   },
   categoryCount: {
     minWidth: 20,
@@ -605,6 +677,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     includeFontPadding: false,
   },
+  categoryCountTablet: {
+    minWidth: 23,
+    height: 23,
+    lineHeight: 23,
+    borderRadius: 12,
+    fontSize: 12,
+  },
   categoryCountActive: {
     color: "#0f2b78",
     backgroundColor: "#fff",
@@ -619,7 +698,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   libraryRow: {
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
+    gap: 12,
     marginBottom: 12,
   },
   libraryEmpty: {
@@ -638,10 +718,16 @@ const styles = StyleSheet.create({
     borderColor: neon.stroke,
     overflow: "hidden",
   },
+  libraryCardTablet: {
+    minHeight: 238,
+  },
   libraryImg: {
     width: "100%",
     height: 132,
     resizeMode: "cover",
+  },
+  libraryImgTablet: {
+    height: 154,
   },
   libraryCardBody: {
     paddingHorizontal: 10,
@@ -1787,11 +1873,15 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     marginTop: 8,
   },
-  tabBar: {
+  tabBarHost: {
     position: "absolute",
     left: 12,
     right: 12,
     bottom: 12,
+    alignItems: "center",
+  },
+  tabBar: {
+    width: "100%",
     height: 64,
     borderRadius: 18,
     backgroundColor: "rgba(9, 14, 30, 0.97)",
@@ -1800,6 +1890,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
+  },
+  tabBarTablet: {
+    maxWidth: 520,
+    width: 520,
   },
   tabItem: {
     width: 72,

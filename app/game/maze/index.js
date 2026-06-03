@@ -16,7 +16,6 @@ import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
 const { width } = Dimensions.get("window");
-const BTN = width >= 768 ? 72 : 56;
 const PAD = 8;
 
 const DIFFICULTY = {
@@ -532,68 +531,6 @@ export default function Game() {
         </View>
       </View>
 
-      <View style={st.controls}>
-        <View style={st.drow}>
-          <View style={{ width: BTN }} />
-          <TouchableOpacity
-            style={[
-              st.dirBtn,
-              { width: BTN, height: BTN, borderRadius: BTN / 4 },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              move(-1, 0);
-            }}
-          >
-            <Text style={[st.dirText, { fontSize: BTN * 0.4 }]}>▲</Text>
-          </TouchableOpacity>
-          <View style={{ width: BTN }} />
-        </View>
-        <View style={st.drow}>
-          <TouchableOpacity
-            style={[
-              st.dirBtn,
-              { width: BTN, height: BTN, borderRadius: BTN / 4 },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              move(0, -1);
-            }}
-          >
-            <Text style={[st.dirText, { fontSize: BTN * 0.4 }]}>◀</Text>
-          </TouchableOpacity>
-          <View style={{ width: BTN }} />
-          <TouchableOpacity
-            style={[
-              st.dirBtn,
-              { width: BTN, height: BTN, borderRadius: BTN / 4 },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              move(0, 1);
-            }}
-          >
-            <Text style={[st.dirText, { fontSize: BTN * 0.4 }]}>▶</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={st.drow}>
-          <View style={{ width: BTN }} />
-          <TouchableOpacity
-            style={[
-              st.dirBtn,
-              { width: BTN, height: BTN, borderRadius: BTN / 4 },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              move(1, 0);
-            }}
-          >
-            <Text style={[st.dirText, { fontSize: BTN * 0.4 }]}>▼</Text>
-          </TouchableOpacity>
-          <View style={{ width: BTN }} />
-        </View>
-      </View>
-
       <GameResultOverlay
         visible={showResultOverlay}
         onClose={() => setShowResultOverlay(false)}
@@ -695,22 +632,6 @@ const st = StyleSheet.create({
   exitIcon: {
     zIndex: 5,
   },
-
-  controls: { alignItems: "center", marginTop: 10 },
-  drow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 4,
-    marginBottom: 4,
-  },
-  dirBtn: {
-    backgroundColor: COLORS.card,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  dirText: { color: "#fff" },
 
   diffContainer: {
     flex: 1,

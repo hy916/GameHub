@@ -1,36 +1,72 @@
-import { Audio } from 'expo-av';
-import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Audio } from "expo-av";
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from 'react-native';
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
-import GameHeader from '../../../components/game/GameHeader';
-import { COLORS, sharedStyles } from '../../../constants/gameStyles';
-import { addGameReward } from '../../../utils/storage';
+import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 const isTablet = width >= 768;
 const PAD = 12;
 
-const EMOJIS = ['🍎','🍋','🍇','🍒','🌟','🎵','🔥','💎','🍕','🎸','🐶','🐱','🦊','🐼','🐨','🐸','🍉','🥝','🍓','🥑','⚡','🌈','❄️','🍀'];
+const EMOJIS = [
+  "🍎",
+  "🍋",
+  "🍇",
+  "🍒",
+  "🌟",
+  "🎵",
+  "🔥",
+  "💎",
+  "🍕",
+  "🎸",
+  "🐶",
+  "🐱",
+  "🦊",
+  "🐼",
+  "🐨",
+  "🐸",
+  "🍉",
+  "🥝",
+  "🍓",
+  "🥑",
+  "⚡",
+  "🌈",
+  "❄️",
+  "🍀",
+];
 
 const DIFFICULTIES = {
-  easy:   { label: '简单', cols: 4, rows: 3, time: 30, desc: '4×3 · 6对 · 30秒' },
-  medium: { label: '中等', cols: 4, rows: 4, time: 45, desc: '4×4 · 8对 · 45秒' },
-  hard:   { label: '困难', cols: 6, rows: 4, time: 60, desc: '6×4 · 12对 · 60秒' },
+  easy: { label: "简单", cols: 4, rows: 3, time: 30, desc: "4×3 · 6对 · 30秒" },
+  medium: {
+    label: "中等",
+    cols: 4,
+    rows: 4,
+    time: 45,
+    desc: "4×4 · 8对 · 45秒",
+  },
+  hard: {
+    label: "困难",
+    cols: 6,
+    rows: 4,
+    time: 60,
+    desc: "6×4 · 12对 · 60秒",
+  },
 };
 
 function shuffle(arr) {
@@ -57,7 +93,7 @@ function generateCards(cols, rows) {
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+  return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
 function getStars(moves, pairCount) {
@@ -70,7 +106,9 @@ function FlipCard({ card, onPress, disabled, tileSize }) {
   const rotateY = useSharedValue(card.flipped || card.matched ? 180 : 0);
 
   useEffect(() => {
-    rotateY.value = withTiming(card.flipped || card.matched ? 180 : 0, { duration: 250 });
+    rotateY.value = withTiming(card.flipped || card.matched ? 180 : 0, {
+      duration: 250,
+    });
   }, [card.flipped, card.matched, rotateY]);
 
   const frontStyle = useAnimatedStyle(() => ({
@@ -99,7 +137,9 @@ function FlipCard({ card, onPress, disabled, tileSize }) {
         <Text style={[st.cardQ, { fontSize: qSize }]}>?</Text>
       </Animated.View>
       <Animated.View style={[st.cardFace, st.cardBack, backStyle]}>
-        <Text style={[st.cardEmoji, { fontSize: emojiSize }]}>{card.emoji}</Text>
+        <Text style={[st.cardEmoji, { fontSize: emojiSize }]}>
+          {card.emoji}
+        </Text>
       </Animated.View>
     </TouchableOpacity>
   );
@@ -112,7 +152,7 @@ export default function Game() {
     : difficultyParam;
   const initialDifficulty = DIFFICULTIES[requestedDifficulty]
     ? requestedDifficulty
-    : 'easy';
+    : "easy";
   const [difficulty, setDifficulty] = useState(initialDifficulty);
   const [config, setConfig] = useState(DIFFICULTIES[initialDifficulty]);
   const [cards, setCards] = useState(() =>
@@ -128,7 +168,9 @@ export default function Game() {
   const [locked, setLocked] = useState(false);
   const [won, setWon] = useState(false);
   const [gameOver, setGameOver] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(DIFFICULTIES[initialDifficulty].time);
+  const [timeLeft, setTimeLeft] = useState(
+    DIFFICULTIES[initialDifficulty].time,
+  );
   const soundRef = useRef(null);
   const timerRef = useRef(null);
   const launchHandledRef = useRef(false);
@@ -140,27 +182,35 @@ export default function Game() {
     (async () => {
       try {
         const { sound } = await Audio.Sound.createAsync(
-          require('../../../assets/audio/yinxiao.mp3'),
-          { volume: 0.5 }
+          require("../../../assets/audio/yinxiao.mp3"),
+          { volume: 0.5 },
         );
         soundRef.current = sound;
       } catch {}
     })();
-    return () => { if (soundRef.current) soundRef.current.unloadAsync(); };
+    return () => {
+      if (soundRef.current) soundRef.current.unloadAsync();
+    };
   }, []);
 
   const playSound = async () => {
-    if (soundRef.current) try { await soundRef.current.replayAsync(); } catch {}
+    if (soundRef.current)
+      try {
+        await soundRef.current.replayAsync();
+      } catch {}
   };
 
   // Timer effect
   useEffect(() => {
     if (!config || won || gameOver) {
-      if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
       return;
     }
     timerRef.current = setInterval(() => {
-      setTimeLeft(prev => {
+      setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
           timerRef.current = null;
@@ -172,7 +222,10 @@ export default function Game() {
       });
     }, 1000);
     return () => {
-      if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
   }, [config, won, gameOver]);
 
@@ -196,69 +249,72 @@ export default function Game() {
   useEffect(() => {
     if (
       launchHandledRef.current ||
-      !DIFFICULTIES[requestedDifficulty || 'easy']
+      !DIFFICULTIES[requestedDifficulty || "easy"]
     ) {
       return;
     }
     launchHandledRef.current = true;
-    startGame(requestedDifficulty || 'easy', false);
+    startGame(requestedDifficulty || "easy", false);
   }, [requestedDifficulty, startGame]);
 
-  const handleCardPress = useCallback((id) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (locked) return;
+  const handleCardPress = useCallback(
+    (id) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (locked) return;
 
-    const card = cards.find(c => c.id === id);
-    if (!card || card.flipped || card.matched) return;
+      const card = cards.find((c) => c.id === id);
+      if (!card || card.flipped || card.matched) return;
 
-    const newCards = cards.map(c =>
-      c.id === id ? { ...c, flipped: true } : c
-    );
-    setCards(newCards);
+      const newCards = cards.map((c) =>
+        c.id === id ? { ...c, flipped: true } : c,
+      );
+      setCards(newCards);
 
-    if (firstPick === null) {
-      setFirstPick(id);
-      playSound();
-      return;
-    }
-
-    if (secondPick === null && firstPick !== id) {
-      setSecondPick(id);
-      setLocked(true);
-      setMoves(m => m + 1);
-      playSound();
-
-      const firstCard = cards.find(c => c.id === firstPick);
-      const secondCard = card;
-
-      if (firstCard.emoji === secondCard.emoji) {
-        // Match!
-        const matched = newCards.map(c =>
-          c.id === firstPick || c.id === id ? { ...c, matched: true } : c
-        );
-        setTimeout(() => {
-          setCards(matched);
-          setFirstPick(null);
-          setSecondPick(null);
-          setLocked(false);
-          const newMatched = matchedPairs + 1;
-          setMatchedPairs(newMatched);
-          if (newMatched >= pairCount) setWon(true);
-        }, 400);
-      } else {
-        // No match
-        setTimeout(() => {
-          const flipped = cards.map(c =>
-            (c.id === firstPick || c.id === id) ? { ...c, flipped: false } : c
-          );
-          setCards(flipped);
-          setFirstPick(null);
-          setSecondPick(null);
-          setLocked(false);
-        }, 800);
+      if (firstPick === null) {
+        setFirstPick(id);
+        playSound();
+        return;
       }
-    }
-  }, [cards, firstPick, secondPick, locked, matchedPairs, pairCount]);
+
+      if (secondPick === null && firstPick !== id) {
+        setSecondPick(id);
+        setLocked(true);
+        setMoves((m) => m + 1);
+        playSound();
+
+        const firstCard = cards.find((c) => c.id === firstPick);
+        const secondCard = card;
+
+        if (firstCard.emoji === secondCard.emoji) {
+          // Match!
+          const matched = newCards.map((c) =>
+            c.id === firstPick || c.id === id ? { ...c, matched: true } : c,
+          );
+          setTimeout(() => {
+            setCards(matched);
+            setFirstPick(null);
+            setSecondPick(null);
+            setLocked(false);
+            const newMatched = matchedPairs + 1;
+            setMatchedPairs(newMatched);
+            if (newMatched >= pairCount) setWon(true);
+          }, 400);
+        } else {
+          // No match
+          setTimeout(() => {
+            const flipped = cards.map((c) =>
+              c.id === firstPick || c.id === id ? { ...c, flipped: false } : c,
+            );
+            setCards(flipped);
+            setFirstPick(null);
+            setSecondPick(null);
+            setLocked(false);
+          }, 800);
+        }
+      }
+    },
+    [cards, firstPick, secondPick, locked, matchedPairs, pairCount],
+  );
 
   const restart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -283,10 +339,7 @@ export default function Game() {
   if (!difficulty || !config) {
     return (
       <SafeAreaView style={st.container} edges={["bottom"]}>
-        <GameHeader
-          title="记忆翻牌"
-          onBack={() => router.back()}
-        />
+        <GameHeader title="记忆配对" onBack={() => router.back()} />
 
         <View style={st.menuWrap}>
           <Text style={st.menuTitle}>选择难度</Text>
@@ -302,7 +355,6 @@ export default function Game() {
             </TouchableOpacity>
           ))}
         </View>
-
       </SafeAreaView>
     );
   }
@@ -312,15 +364,13 @@ export default function Game() {
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
-      <GameHeader
-        title="记忆翻牌"
-        onBack={backToMenu}
-        onRestart={restart}
-      />
+      <GameHeader title="记忆配对" onBack={backToMenu} onRestart={restart} />
 
       <View style={st.infoRow}>
         <Text style={st.infoText}>步数：{moves}</Text>
-        <Text style={st.infoText}>已配对：{matchedPairs}/{pairCount}</Text>
+        <Text style={st.infoText}>
+          已配对：{matchedPairs}/{pairCount}
+        </Text>
         <Text style={[st.infoText, timeLeft <= 10 && st.timeWarn]}>
           ⏱ {formatTime(timeLeft)}
         </Text>
@@ -328,7 +378,7 @@ export default function Game() {
 
       <View style={st.boardWrap}>
         <View style={[st.board, { width: tileSize * config.cols }]}>
-          {cards.map(card => (
+          {cards.map((card) => (
             <FlipCard
               key={card.id}
               card={card}
@@ -342,32 +392,34 @@ export default function Game() {
 
       <GameResultOverlay
         visible={won || (gameOver && !won)}
-        onClose={() => { setGameOver(false); setWon(false); }}
-        result={won ? 'win' : 'lose'}
-        title={won ? '全部配对成功！' : '时间到！'}
+        onClose={() => {
+          setGameOver(false);
+          setWon(false);
+        }}
+        result={won ? "win" : "lose"}
+        title={won ? "全部配对成功！" : "时间到！"}
         reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
         subtitle={
           won
-            ? `${stars >= 1 ? '⭐' : '☆'}${stars >= 2 ? '⭐' : '☆'}${stars >= 3 ? '⭐' : '☆'}`
+            ? `${stars >= 1 ? "⭐" : "☆"}${stars >= 2 ? "⭐" : "☆"}${stars >= 3 ? "⭐" : "☆"}`
             : undefined
         }
         stats={
           won
             ? [
-                { label: '总步数', value: moves },
-                { label: '剩余时间', value: formatTime(timeLeft) },
+                { label: "总步数", value: moves },
+                { label: "剩余时间", value: formatTime(timeLeft) },
               ]
             : [
-                { label: '已配对', value: `${matchedPairs}/${pairCount}` },
-                { label: '总步数', value: moves },
+                { label: "已配对", value: `${matchedPairs}/${pairCount}` },
+                { label: "总步数", value: moves },
               ]
         }
-        primaryLabel={won ? '再来一局' : '再试一次'}
+        primaryLabel={won ? "再来一局" : "再试一次"}
         onPrimaryPress={restart}
         secondaryLabel="返回列表"
         onSecondaryPress={backToMenu}
       />
-
     </SafeAreaView>
   );
 }
@@ -377,54 +429,76 @@ const st = StyleSheet.create({
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
   infoRow: {
-    flexDirection: 'row', justifyContent: 'center', gap: 20,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 20,
     paddingVertical: 8,
   },
   infoText: sharedStyles.infoText,
-  timeWarn: { color: '#ff647a' },
-  boardWrap: { alignItems: 'center', marginTop: 4 },
+  timeWarn: { color: "#ff647a" },
+  boardWrap: { alignItems: "center", marginTop: 4 },
   board: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    justifyContent: 'center',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
   },
   cardWrap: {
     borderRadius: 10,
   },
   cardFace: {
-    position: 'absolute', width: '100%', height: '100%',
-    justifyContent: 'center', alignItems: 'center',
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
     borderRadius: 10,
-    backfaceVisibility: 'hidden',
+    backfaceVisibility: "hidden",
   },
   cardFront: {
-    backgroundColor: '#42a5f5',
-    borderWidth: 2, borderColor: '#1976d2',
+    backgroundColor: "#42a5f5",
+    borderWidth: 2,
+    borderColor: "#1976d2",
   },
   cardBack: {
-    backgroundColor: '#fff',
-    borderWidth: 2, borderColor: '#4caf50',
+    backgroundColor: "#fff",
+    borderWidth: 2,
+    borderColor: "#4caf50",
   },
-  cardQ: { fontWeight: 'bold', color: '#fff' },
-  cardEmoji: { },
+  cardQ: { fontWeight: "bold", color: "#fff" },
+  cardEmoji: {},
   // Difficulty selection screen styles
   menuWrap: {
-    flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
   },
   menuTitle: {
-    fontSize: 28, fontWeight: 'bold', color: '#fff', marginBottom: 32,
+    fontSize: 28,
+    fontWeight: "bold",
+    color: "#fff",
+    marginBottom: 32,
   },
   diffCard: {
-    width: '100%', maxWidth: 320,
-    backgroundColor: COLORS.cardAlt, borderRadius: 16,
-    paddingVertical: 20, paddingHorizontal: 24,
+    width: "100%",
+    maxWidth: 320,
+    backgroundColor: COLORS.cardAlt,
+    borderRadius: 16,
+    paddingVertical: 20,
+    paddingHorizontal: 24,
     marginBottom: 16,
-    borderWidth: 2, borderColor: COLORS.border,
-    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    alignItems: "center",
   },
   diffLabel: {
-    fontSize: 22, fontWeight: 'bold', color: COLORS.text, marginBottom: 6,
+    fontSize: 22,
+    fontWeight: "bold",
+    color: COLORS.text,
+    marginBottom: 6,
   },
   diffDesc: {
-    fontSize: 15, color: COLORS.textMuted,
+    fontSize: 15,
+    color: COLORS.textMuted,
   },
 });

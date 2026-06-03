@@ -1,22 +1,19 @@
-import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Dimensions,
-  StyleSheet,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Dimensions, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
-import GameHeader from '../../../components/game/GameHeader';
-import GameBoard from './GameBoard';
-import { generatePuzzle } from './mazeGenerator';
-import { findWaterFlow } from './pathFinder';
-import { addGameReward, getPipesMaxLevel, savePipesMaxLevel } from '@/utils/storage';
-import { LEVELS, COLORS } from './constants';
-import { sharedStyles } from '../../../constants/gameStyles';
+import { getPipesMaxLevel, savePipesMaxLevel } from "@/utils/storage";
+import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import { sharedStyles } from "../../../constants/gameStyles";
+import { COLORS, LEVELS } from "./constants";
+import GameBoard from "./GameBoard";
+import { generatePuzzle } from "./mazeGenerator";
+import { findWaterFlow } from "./pathFinder";
 
-const { height } = Dimensions.get('window');
+const { height } = Dimensions.get("window");
 
 export default function Game() {
   const { difficulty: launchDifficulty } = useLocalSearchParams();
@@ -47,7 +44,11 @@ export default function Game() {
       if (unlocked > 0) {
         setMaxUnlocked(unlocked);
         const size = LEVELS[unlocked].size;
-        const { grid: newGrid, startPos: sp, endPos: ep } = generatePuzzle(size);
+        const {
+          grid: newGrid,
+          startPos: sp,
+          endPos: ep,
+        } = generatePuzzle(size);
         setLevelIndex(unlocked);
         setGrid(newGrid);
         setStartPos(sp);
@@ -88,7 +89,7 @@ export default function Game() {
     (r, c) => {
       if (won) return;
       const cell = grid[r][c];
-      if (cell.base === 'START' || cell.base === 'END') return;
+      if (cell.base === "START" || cell.base === "END") return;
 
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const newGrid = grid.map((row) => row.map((cell) => ({ ...cell })));
@@ -99,13 +100,17 @@ export default function Game() {
       setGrid(newGrid);
       setMoves((m) => m + 1);
     },
-    [grid, won]
+    [grid, won],
   );
 
   // 重置当前关卡
   const restart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const { grid: newGrid, startPos: sp, endPos: ep } = generatePuzzle(gridSize);
+    const {
+      grid: newGrid,
+      startPos: sp,
+      endPos: ep,
+    } = generatePuzzle(gridSize);
     setGrid(newGrid);
     setStartPos(sp);
     setEndPos(ep);
@@ -114,20 +119,17 @@ export default function Game() {
   }, [gridSize]);
 
   // 切换关卡
-  const changeLevel = useCallback(
-    (newIndex) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const size = LEVELS[newIndex].size;
-      const { grid: newGrid, startPos: sp, endPos: ep } = generatePuzzle(size);
-      setLevelIndex(newIndex);
-      setGrid(newGrid);
-      setStartPos(sp);
-      setEndPos(ep);
-      setMoves(0);
-      setWon(false);
-    },
-    []
-  );
+  const changeLevel = useCallback((newIndex) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const size = LEVELS[newIndex].size;
+    const { grid: newGrid, startPos: sp, endPos: ep } = generatePuzzle(size);
+    setLevelIndex(newIndex);
+    setGrid(newGrid);
+    setStartPos(sp);
+    setEndPos(ep);
+    setMoves(0);
+    setWon(false);
+  }, []);
 
   const handlePrevLevel = () => {
     if (levelIndex > 0) changeLevel(levelIndex - 1);
@@ -141,7 +143,7 @@ export default function Game() {
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
       <GameHeader
-        title="接水管"
+        title="管道连接"
         onBack={() => router.back()}
         onRestart={restart}
       />
@@ -169,12 +171,12 @@ export default function Game() {
         title="水管连通！"
         reward={{ coins: 10, exp: 10 }}
         stats={[
-          { label: '关卡', value: LEVELS[levelIndex].label },
-          { label: '步数', value: moves },
+          { label: "关卡", value: LEVELS[levelIndex].label },
+          { label: "步数", value: moves },
         ]}
         actions={[
           {
-            label: levelIndex < LEVELS.length - 1 ? '下一关' : '再来一局',
+            label: levelIndex < LEVELS.length - 1 ? "下一关" : "再来一局",
             onPress: () => {
               if (levelIndex < LEVELS.length - 1) {
                 changeLevel(levelIndex + 1);
@@ -183,18 +185,17 @@ export default function Game() {
               }
             },
           },
-          { label: '重玩本关', onPress: restart, variant: 'secondary' },
-          { label: '返回首页', onPress: () => router.back(), variant: 'ghost' },
+          { label: "重玩本关", onPress: restart, variant: "secondary" },
+          { label: "返回首页", onPress: () => router.back(), variant: "ghost" },
         ]}
       />
-
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  topAct: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topAct: { flexDirection: "row", alignItems: "center", gap: 8 },
   rstBtn: sharedStyles.refreshBtn,
   rstText: sharedStyles.refreshBtnText,
 });

@@ -24,6 +24,7 @@ import ProfileScreen from "../../components/nexplay/screens/ProfileScreen";
 import RankingScreen from "../../components/nexplay/screens/RankingScreen";
 import ResultScreen from "../../components/nexplay/screens/ResultScreen";
 import RoomScreen from "../../components/nexplay/screens/RoomScreen";
+import { getNexplayLayout } from "../../components/nexplay/responsive";
 import styles from "../../components/nexplay/styles";
 import {
   getFavorites,
@@ -35,7 +36,7 @@ import {
 
 export default function NexplayPrototype() {
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [entered, setEntered] = useState(null);
   const [screen, setScreen] = useState("home");
   const [selectedGame, setSelectedGame] = useState(gameLibrary[0]);
@@ -44,7 +45,7 @@ export default function NexplayPrototype() {
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [recentItems, setRecentItems] = useState([]);
   const [collectionBackTarget, setCollectionBackTarget] = useState("home");
-  const appWidth = Math.min(width, 460);
+  const layout = getNexplayLayout(width, height);
   const favoriteGames = useMemo(
     () => getGamesByIds(favoriteIds),
     [favoriteIds],
@@ -184,7 +185,13 @@ export default function NexplayPrototype() {
   if (!entered) {
     return (
       <View style={styles.desktopStage}>
-        <View style={[styles.shell, { maxWidth: appWidth }]}>
+        <View
+          style={[
+            styles.shell,
+            layout.isTablet && styles.shellTablet,
+            { maxWidth: layout.appWidth },
+          ]}
+        >
           <AuthScreen onEnter={() => setEntered(true)} />
         </View>
       </View>
@@ -196,7 +203,13 @@ export default function NexplayPrototype() {
 
   return (
     <View style={styles.desktopStage}>
-      <View style={[styles.shell, { maxWidth: appWidth }]}>
+      <View
+        style={[
+          styles.shell,
+          layout.isTablet && styles.shellTablet,
+          { maxWidth: layout.appWidth },
+        ]}
+      >
         <View style={styles.screenHost}>
           <View
             style={[

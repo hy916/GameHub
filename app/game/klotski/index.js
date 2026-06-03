@@ -367,7 +367,9 @@ function formatTime(seconds) {
 function getInitialLayoutIdx(levelParam) {
   const requestedLevel = Array.isArray(levelParam) ? levelParam[0] : levelParam;
   const parsedLevel = Number.parseInt(requestedLevel, 10);
-  return Number.isInteger(parsedLevel) && LAYOUTS[parsedLevel] ? parsedLevel : 0;
+  return Number.isInteger(parsedLevel) && LAYOUTS[parsedLevel]
+    ? parsedLevel
+    : 0;
 }
 
 function cloneLayoutBlocks(layoutIdx) {
@@ -378,7 +380,9 @@ export default function KlotskiGame() {
   const { level: levelParam } = useLocalSearchParams();
   const initialLayoutIdx = getInitialLayoutIdx(levelParam);
   const [layoutIdx, setLayoutIdx] = useState(initialLayoutIdx);
-  const [blocks, setBlocks] = useState(() => cloneLayoutBlocks(initialLayoutIdx));
+  const [blocks, setBlocks] = useState(() =>
+    cloneLayoutBlocks(initialLayoutIdx),
+  );
   const [moves, setMoves] = useState(0);
   const [time, setTime] = useState(0);
   const [won, setWon] = useState(false);
@@ -668,39 +672,6 @@ export default function KlotskiGame() {
 
       {/* Info Row */}
       <View style={s.infoRow}>
-        <View style={s.infoChip}>
-          <Text style={s.infoValue}>{currentLayout.name}</Text>
-        </View>
-        <View
-          style={[
-            s.infoChip,
-            {
-              backgroundColor:
-                currentLayout.difficulty === "困难"
-                  ? "#fce4ec"
-                  : currentLayout.difficulty === "中等"
-                    ? "#fff8e1"
-                    : "#e8f5e9",
-            },
-          ]}
-        >
-          <Text
-            style={[
-              s.infoValue,
-              {
-                color:
-                  currentLayout.difficulty === "困难"
-                    ? "#c62828"
-                    : currentLayout.difficulty === "中等"
-                      ? "#e65100"
-                      : "#2e7d32",
-                fontSize: 11,
-              },
-            ]}
-          >
-            {currentLayout.difficulty}
-          </Text>
-        </View>
         <View style={s.infoChip}>
           <Text style={s.infoLabel}>步数 </Text>
           <Text style={s.infoValue}>{moves}</Text>

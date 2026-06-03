@@ -2,7 +2,7 @@
   "expo": {
     "name": "聚玩",
     "slug": "GameHub",
-    "version": "3.0.2",
+    "version": "3.5.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gamehub",
@@ -13,7 +13,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.hy.gamehub",
-      "buildNumber": "5",
+      "buildNumber": "18",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "用于局域网内创建和加入游戏房间",
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.hy.gamehub",
-      "versionCode": 5,
+      "versionCode": 18,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "ACCESS_WIFI_STATE",
@@ -64,13 +64,25 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "resizeMode": "cover",
-          "backgroundColor": "#040714",
-          "dark": {
+          "ios": {
             "image": "./assets/images/splash-icon.png",
             "resizeMode": "cover",
-            "backgroundColor": "#040714"
+            "backgroundColor": "#040714",
+            "enableFullScreenImage_legacy": true,
+            "dark": {
+              "image": "./assets/images/splash-icon.png",
+              "backgroundColor": "#040714"
+            }
+          },
+          "android": {
+            "image": "./assets/images/android-splash-logo.png",
+            "imageWidth": 288,
+            "resizeMode": "contain",
+            "backgroundColor": "#040714",
+            "dark": {
+              "image": "./assets/images/android-splash-logo.png",
+              "backgroundColor": "#040714"
+            }
           }
         }
       ],

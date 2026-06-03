@@ -6,6 +6,7 @@ import {
   ScrollView,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +30,7 @@ import {
 import styles from "../styles";
 import LanRoomModal from "../../game/LanRoomModal";
 import { useLan } from "../../../contexts/LanContext";
+import { getNexplayLayout } from "../responsive";
 
 function DetailScreen({
   game,
@@ -38,6 +40,8 @@ function DetailScreen({
   onToggleFavorite,
 }) {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const layout = getNexplayLayout(width, height);
   const { disconnect } = useLan();
   const currentGame = game ?? gameLibrary[0];
   const playConfig = playOptionConfig[currentGame.id];
@@ -105,7 +109,10 @@ function DetailScreen({
     <Background edges={["bottom"]}>
       <ImageBackground
         source={currentGame.heroImage ?? art.portal}
-        style={styles.detailHero}
+        style={[
+          styles.detailHero,
+          { marginHorizontal: -(layout.isTablet ? layout.contentPadding : 16) },
+        ]}
         imageStyle={[
           styles.detailHeroImage,
           currentGame.heroImage && styles.detailHeroImageLoaded,

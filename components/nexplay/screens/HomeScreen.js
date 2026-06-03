@@ -6,6 +6,7 @@ import {
   ScrollView,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -17,9 +18,8 @@ import {
   Gradient,
 } from "../components";
 import { featuredGames, getGameImage, profileArt, uiIcons } from "../constants";
+import { getNexplayLayout } from "../responsive";
 import styles from "../styles";
-import LanRoomModal from "../../../components/game/LanRoomModal";
-import { useLan } from "../../../contexts/LanContext";
 
 function Header({ profile, onNotify }) {
   const level = getPlayerLevel(profile?.exp);
@@ -55,7 +55,7 @@ function Header({ profile, onNotify }) {
   );
 }
 
-function HeroCarousel({ games, openGameDetail }) {
+function HeroCarousel({ games, openGameDetail, isTablet }) {
   const scrollRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
@@ -91,7 +91,10 @@ function HeroCarousel({ games, openGameDetail }) {
   };
 
   return (
-    <View style={styles.hero} onLayout={handleLayout}>
+    <View
+      style={[styles.hero, isTablet && styles.heroTablet]}
+      onLayout={handleLayout}
+    >
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -137,20 +140,20 @@ function HeroCarousel({ games, openGameDetail }) {
   );
 }
 
-function QuickActions({ onMode, onOpenLan }) {
+function QuickActions({ onMode, isTablet }) {
   const actions = [
-    [uiIcons.feature.local, "局域网", "lan"],
+    [uiIcons.feature.network, "随机匹配", "match"],
     [uiIcons.feature.friends, "好友房间", "room"],
     [uiIcons.feature.points, "段位匹配", "match"],
     [uiIcons.feature.local, "本地双人", "room"],
   ];
   return (
-    <View style={styles.quickRow}>
+    <View style={[styles.quickRow, isTablet && styles.quickRowTablet]}>
       {actions.map(([iconSource, label, target]) => (
         <TouchableOpacity
           key={label}
-          style={styles.quickCard}
-          onPress={() => (target === "lan" ? onOpenLan?.() : onMode(target))}
+          style={[styles.quickCard, isTablet && styles.quickCardTablet]}
+          onPress={() => onMode(target)}
         >
           <Gradient style={styles.quickIcon} radius={18}>
             <AssetIcon source={iconSource} size={34} />
@@ -170,7 +173,7 @@ function EmptyGameStrip({ text }) {
   );
 }
 
-function GamePreviewStrip({ games, emptyText, openGameDetail }) {
+function GamePreviewStrip({ games, emptyText, openGameDetail, isTablet }) {
   if (!games.length) {
     return <EmptyGameStrip text={emptyText} />;
   }
@@ -179,13 +182,14 @@ function GamePreviewStrip({ games, emptyText, openGameDetail }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={styles.homeGameStrip}
+      style={[styles.homeGameStrip, isTablet && styles.homeGameStripTablet]}
       contentContainerStyle={styles.hotStrip}
     >
       {games.slice(0, 10).map((game) => (
         <SmallGameCard
           key={game.id}
           game={game}
+          isTablet={isTablet}
           onPress={() => openGameDetail(game)}
         />
       ))}
@@ -202,15 +206,19 @@ function HomeScreen({
   recentGames,
   favoriteGames,
 }) {
-  const { status: lanStatus, isHost, disconnect } = useLan();
-  const [showLan, setShowLan] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const layout = getNexplayLayout(width, height);
 
   return (
-    <Background tight>
+    <Background tight tabletInset>
       <Header profile={profile} onNotify={openNotify} />
-      <View style={styles.homeContent}>
-        <HeroCarousel games={featuredGames} openGameDetail={openGameDetail} />
-        <QuickActions onMode={setScreen} onOpenLan={() => setShowLan(true)} />
+      <View style={[styles.homeContent, layout.isTablet && styles.homeContentTablet]}>
+        <HeroCarousel
+          games={featuredGames}
+          openGameDetail={openGameDetail}
+          isTablet={layout.isTablet}
+        />
+        <QuickActions onMode={setScreen} isTablet={layout.isTablet} />
         <SectionTitle
           title="最近玩过"
           action="更多"
@@ -222,6 +230,7 @@ function HomeScreen({
           games={recentGames}
           emptyText="还没有最近玩过的游戏"
           openGameDetail={openGameDetail}
+          isTablet={layout.isTablet}
         />
         <SectionTitle
           title="我的收藏"
@@ -234,13 +243,9 @@ function HomeScreen({
           games={favoriteGames}
           emptyText="收藏会显示在这里"
           openGameDetail={openGameDetail}
+          isTablet={layout.isTablet}
         />
       </View>
-      <LanRoomModal
-        visible={showLan}
-        onClose={() => setShowLan(false)}
-        onConnected={() => setShowLan(false)}
-      />
     </Background>
   );
 }
@@ -262,10 +267,16 @@ function SectionTitle({ title, action, onAction }) {
   );
 }
 
-function SmallGameCard({ game, onPress }) {
+function SmallGameCard({ game, onPress, isTablet }) {
   return (
-    <TouchableOpacity style={styles.smallGame} onPress={onPress}>
-      <Image source={getGameImage(game)} style={styles.smallGameImg} />
+    <TouchableOpacity
+      style={[styles.smallGame, isTablet && styles.smallGameTablet]}
+      onPress={onPress}
+    >
+      <Image
+        source={getGameImage(game)}
+        style={[styles.smallGameImg, isTablet && styles.smallGameImgTablet]}
+      />
       <View style={styles.smallGameBody}>
         <Text style={styles.smallGameTitle} numberOfLines={1}>
           {game.title}

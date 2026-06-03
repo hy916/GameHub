@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,6 +21,7 @@ import Svg, {
 
 import { getAvatarFrameLevel } from "../../utils/storage";
 import { art, avatarFrames, opponentStones, profileArt } from "./constants";
+import { getNexplayLayout } from "./responsive";
 import styles from "./styles";
 
 function Gradient({
@@ -178,7 +180,18 @@ function AvatarWithFrame({ profile, size = 76, editable = false, onEdit }) {
   );
 }
 
-function Background({ children, tight = false, edges = ["top", "bottom"] }) {
+function Background({
+  children,
+  tight = false,
+  edges = ["top", "bottom"],
+  tabletInset = false,
+}) {
+  const { width, height } = useWindowDimensions();
+  const layout = getNexplayLayout(width, height);
+  const tabletPadding = tabletInset
+    ? layout.isWideTablet ? 44 : 36
+    : layout.contentPadding;
+
   return (
     <ImageBackground
       source={art.pageBackground}
@@ -187,7 +200,12 @@ function Background({ children, tight = false, edges = ["top", "bottom"] }) {
     >
       <View style={styles.starWash} />
       <SafeAreaView
-        style={[styles.safe, tight && styles.safeTight]}
+        style={[
+          styles.safe,
+          layout.isTablet && { paddingHorizontal: tabletPadding },
+          layout.isTablet && tabletInset && styles.safeTabletInset,
+          tight && styles.safeTight,
+        ]}
         edges={edges}
       >
         {children}

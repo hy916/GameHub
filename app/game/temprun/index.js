@@ -20,8 +20,8 @@ import { PanResponder, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { sharedStyles } from "../../../constants/gameStyles";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { createTempleRunGame } from "./createTempleRunGame";
 
 export default function App() {
@@ -109,7 +109,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader title="神庙逃亡" onBack={handleBack} onRestart={resetGame} />
+      <GameHeader title="疯狂酷跑" onBack={handleBack} onRestart={resetGame} />
       <View style={styles.gameWrap} {...panResponder.panHandlers}>
         <GLView style={styles.game} onContextCreate={onContextCreate} />
 

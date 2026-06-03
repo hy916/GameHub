@@ -1,8 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
-import { FlatList, Image, Text, TouchableOpacity, View } from "react-native";
+import {
+  FlatList,
+  Image,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { Background } from "../components";
 import { getGameImage, neon } from "../constants";
+import { getGridCardStyle, getNexplayLayout } from "../responsive";
 import styles from "../styles";
 
 function GameCollectionScreen({
@@ -12,6 +20,10 @@ function GameCollectionScreen({
   openGameDetail,
   onBack,
 }) {
+  const { width, height } = useWindowDimensions();
+  const layout = getNexplayLayout(width, height);
+  const cardStyle = getGridCardStyle(layout.gridColumns);
+
   return (
     <Background edges={["top"]}>
       <View style={styles.collectionHeader}>
@@ -21,9 +33,10 @@ function GameCollectionScreen({
         <Text style={styles.collectionTitle}>{title}</Text>
       </View>
       <FlatList
+        key={`collection-${layout.gridColumns}`}
         data={games}
         keyExtractor={(game) => game.id}
-        numColumns={2}
+        numColumns={layout.gridColumns}
         style={styles.collectionScroll}
         contentContainerStyle={styles.collectionGrid}
         columnWrapperStyle={styles.libraryRow}
@@ -33,13 +46,20 @@ function GameCollectionScreen({
         }
         renderItem={({ item: game }) => (
           <TouchableOpacity
-            style={styles.libraryCard}
+            style={[
+              styles.libraryCard,
+              cardStyle,
+              layout.isTablet && styles.libraryCardTablet,
+            ]}
             onPress={() => openGameDetail(game)}
             activeOpacity={0.82}
           >
             <Image
               source={getGameImage(game)}
-              style={styles.libraryImg}
+              style={[
+                styles.libraryImg,
+                layout.isTablet && styles.libraryImgTablet,
+              ]}
               resizeMethod="resize"
               progressiveRenderingEnabled
               fadeDuration={120}
@@ -64,4 +84,3 @@ function GameCollectionScreen({
 }
 
 export default GameCollectionScreen;
-

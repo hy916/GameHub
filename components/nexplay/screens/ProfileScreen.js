@@ -52,7 +52,7 @@ function ProfileScreen({ profile, setScreen, openCollectionList }) {
   const openList = openCollectionList ?? ((target) => setScreen(target));
 
   return (
-    <Background tight>
+    <Background tight tabletInset>
       <ScrollView
         contentContainerStyle={styles.profileContent}
         showsVerticalScrollIndicator={false}

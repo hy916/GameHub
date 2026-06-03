@@ -1,18 +1,26 @@
 import { Ionicons } from "@expo/vector-icons";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { SafeAreaView } from "react-native-safe-area-context";
+
 import { useLan } from "../../contexts/LanContext";
+import { getNexplayLayout } from "../nexplay/responsive";
+
+const DEFAULT_ROOM_NAME = "玩家的对战房间";
+const ROOM_NAME_MAX = 16;
 
 function IpInput({ onIpChange }) {
   const [o1, setO1] = useState("");
@@ -46,7 +54,7 @@ function IpInput({ onIpChange }) {
         keyboardType="number-pad"
         maxLength={3}
         placeholder="192"
-        placeholderTextColor="#66708e"
+        placeholderTextColor="#687294"
         returnKeyType="next"
       />
       <Text style={styles.ipDot}>.</Text>
@@ -58,7 +66,7 @@ function IpInput({ onIpChange }) {
         keyboardType="number-pad"
         maxLength={3}
         placeholder="168"
-        placeholderTextColor="#66708e"
+        placeholderTextColor="#687294"
         returnKeyType="next"
       />
       <Text style={styles.ipDot}>.</Text>
@@ -70,7 +78,7 @@ function IpInput({ onIpChange }) {
         keyboardType="number-pad"
         maxLength={3}
         placeholder="0"
-        placeholderTextColor="#66708e"
+        placeholderTextColor="#687294"
         returnKeyType="next"
       />
       <Text style={styles.ipDot}>.</Text>
@@ -82,19 +90,51 @@ function IpInput({ onIpChange }) {
         keyboardType="number-pad"
         maxLength={3}
         placeholder="1"
-        placeholderTextColor="#66708e"
+        placeholderTextColor="#687294"
         returnKeyType="done"
       />
     </View>
   );
 }
 
+function SectionTitle({ color, title, trailing }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <View style={[styles.sectionMark, { backgroundColor: color }]} />
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionSpacer} />
+      {trailing}
+    </View>
+  );
+}
+
+function TabButton({ active, color, icon, label, onPress }) {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.tabButton,
+        active && { borderColor: color, backgroundColor: `${color}18` },
+      ]}
+      onPress={onPress}
+      activeOpacity={0.88}
+    >
+      <Ionicons name={icon} size={19} color={active ? color : "#7883a6"} />
+      <Text style={[styles.tabText, active && { color }]}>{label}</Text>
+      {active && <View style={[styles.tabPointer, { borderTopColor: color }]} />}
+    </TouchableOpacity>
+  );
+}
+
 export default function LanRoomModal({ visible, onClose, onConnected }) {
+  const { width, height } = useWindowDimensions();
+  const layout = getNexplayLayout(width, height);
   const {
     status,
     localIp,
     peerNickname,
     discoveredRooms,
+    discoveryActive,
+    roomName,
     startDiscovery,
     refreshDiscovery,
     startHost,
@@ -102,17 +142,22 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     disconnect,
   } = useLan();
 
-  const [step, setStep] = useState("menu");
+  const [activeTab, setActiveTab] = useState("create");
+  const [step, setStep] = useState("idle");
   const [joinIp, setJoinIp] = useState("");
+  const [createRoomName, setCreateRoomName] = useState(DEFAULT_ROOM_NAME);
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [perm, requestPerm] = useCameraPermissions();
   const connectedHandledRef = useRef(false);
+  const scannedRef = useRef(false);
 
   useEffect(() => {
     if (!visible) {
-      setStep("menu");
+      setActiveTab("create");
+      setStep("idle");
       setJoinIp("");
+      setCreateRoomName(DEFAULT_ROOM_NAME);
       setError("");
       connectedHandledRef.current = false;
     }
@@ -135,20 +180,31 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
   }, [visible, status, step, peerNickname, onConnected, onClose]);
 
   useEffect(() => {
-    if (visible) {
-      startDiscovery();
-      const timer = setInterval(() => refreshDiscovery(), 3000);
-      return () => clearInterval(timer);
-    }
+    if (!visible) return undefined;
+    startDiscovery();
+    const timer = setInterval(() => refreshDiscovery(), 3000);
+    return () => clearInterval(timer);
   }, [visible, startDiscovery, refreshDiscovery]);
 
+  useEffect(() => {
+    if (scanning) scannedRef.current = false;
+  }, [scanning]);
+
   const handleHost = async () => {
+    const nextRoomName = createRoomName.trim();
+    if (!nextRoomName) {
+      setError("请输入房间名称");
+      return;
+    }
+    setActiveTab("create");
     setStep("hosting");
     setError("");
-    await startHost();
+    await startHost({ roomName: nextRoomName });
   };
 
   const handleJoin = (ip) => {
+    if (!ip) return;
+    setActiveTab("join");
     setStep("joining");
     setError("");
     joinHost(ip);
@@ -156,7 +212,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
 
   const handleCancel = () => {
     disconnect();
-    setStep("menu");
+    setStep("idle");
     setError("");
     startDiscovery();
   };
@@ -181,12 +237,6 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     setScanning(true);
   };
 
-  const scannedRef = useRef(false);
-
-  useEffect(() => {
-    if (scanning) scannedRef.current = false;
-  }, [scanning]);
-
   const handleScan = ({ data }) => {
     if (!data || scannedRef.current) return;
     scannedRef.current = true;
@@ -195,87 +245,283 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     const parts = ip.split(".");
     if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
       setJoinIp(ip);
+      setActiveTab("join");
     }
   };
 
-  return (
-    <Modal visible={visible} transparent animationType="fade">
-      <View style={styles.overlay}>
-        <View style={styles.card}>
-          <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
-            <Ionicons name="close" size={24} color="#93a1c7" />
-          </TouchableOpacity>
+  const renderCreate = () => (
+    <>
+      <View style={styles.panel}>
+        <SectionTitle color="#b76cff" title="房间设置" />
+        <Text style={styles.fieldLabel}>房间名称</Text>
+        <View style={styles.textInputWrap}>
+          <TextInput
+            style={styles.roomNameInput}
+            value={createRoomName}
+            onChangeText={(text) => {
+              setCreateRoomName(text.slice(0, ROOM_NAME_MAX));
+              if (error) setError("");
+            }}
+            maxLength={ROOM_NAME_MAX}
+            placeholder="请输入房间名称"
+            placeholderTextColor="#687294"
+            returnKeyType="done"
+          />
+          <Text style={styles.inputCount}>
+            {createRoomName.length}/{ROOM_NAME_MAX}
+          </Text>
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+      </View>
 
-          {step === "menu" && (
-            <>
-              <Text style={styles.title}>局域网对战</Text>
-              <Text style={styles.subtitle}>
-                两台手机连接同一个 WiFi，一人创建房间，另一人加入即可对战。
-              </Text>
+      <TouchableOpacity style={styles.createCta} onPress={handleHost} activeOpacity={0.9}>
+        <Ionicons name="home" size={25} color="#06111f" />
+        <Text style={styles.createCtaText}>创建房间</Text>
+      </TouchableOpacity>
 
-              <TouchableOpacity style={styles.hostBtn} onPress={handleHost}>
-                <Ionicons name="home" size={22} color="#050611" />
-                <Text style={styles.hostBtnText}>创建房间</Text>
+      <View style={styles.bottomHint}>
+        <Ionicons name="lock-closed-outline" size={13} color="#6f7ca0" />
+        <Text style={styles.bottomHintText}>
+          创建后，其他玩家可通过列表、扫码或输入 IP 加入
+        </Text>
+      </View>
+    </>
+  );
+
+  const renderJoin = () => (
+    <>
+      <View style={styles.panel}>
+        <SectionTitle
+          color="#39e7ff"
+          title="自动搜索房间"
+          trailing={
+            discoveryActive ? (
+              <ActivityIndicator size="small" color="#9b68ff" />
+            ) : null
+          }
+        />
+        <Text style={styles.panelSub}>正在搜索同一局域网内的房间...</Text>
+
+        <View style={styles.roomList}>
+          {discoveredRooms.length > 0 ? (
+            discoveredRooms.map((room) => (
+              <TouchableOpacity
+                key={room.ip}
+                style={styles.roomItem}
+                onPress={() => handleJoin(room.ip)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="cellular" size={22} color="#4be28a" />
+                <View style={styles.roomCopy}>
+                  <Text style={styles.roomName}>
+                    {room.roomName || `${room.nickname || "玩家"}的对战房间`}
+                  </Text>
+                  <Text style={styles.roomMeta}>{room.ip}</Text>
+                </View>
+                <Text style={styles.roomJoinText}>加入</Text>
               </TouchableOpacity>
-
-              {discoveredRooms.length > 0 && (
-                <View style={styles.roomsSection}>
-                  <View style={styles.sectionHeader}>
-                    <Ionicons name="wifi" size={16} color="#39e7ff" />
-                    <Text style={styles.sectionTitle}>
-                      发现 {discoveredRooms.length} 个房间
-                    </Text>
-                  </View>
-                  <ScrollView
-                    style={styles.roomsList}
-                    contentContainerStyle={{ gap: 8 }}
-                  >
-                    {discoveredRooms.map((room) => (
-                      <TouchableOpacity
-                        key={room.ip}
-                        style={styles.roomItem}
-                        onPress={() => handleJoin(room.ip)}
-                      >
-                        <Ionicons name="game-controller" size={18} color="#39e7ff" />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.roomIp}>{room.nickname || "玩家"}</Text>
-                          <Text style={styles.roomIpSub}>{room.ip}</Text>
-                        </View>
-                        <Text style={styles.roomHint}>加入</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-
-              {discoveredRooms.length === 0 && (
-                <View style={styles.noRooms}>
-                  <ActivityIndicator size="small" color="#39e7ff" />
-                  <Text style={styles.noRoomsText}>正在扫描局域网房间...</Text>
-                </View>
-              )}
-
-              <TouchableOpacity style={styles.scanBtn} onPress={openScanner}>
-                <Ionicons name="scan-outline" size={20} color="#39e7ff" />
-                <Text style={styles.scanBtnText}>扫一扫</Text>
-              </TouchableOpacity>
-
-              <View style={styles.manualSection}>
-                <Text style={styles.manualLabel}>或手动输入 IP 加入</Text>
-                <View style={styles.manualRow}>
-                  <IpInput onIpChange={setJoinIp} />
-                  <TouchableOpacity
-                    style={[styles.joinBtn, !joinIp && styles.joinBtnDisabled]}
-                    onPress={() => handleJoin(joinIp)}
-                    disabled={!joinIp}
-                  >
-                    <Text style={styles.joinBtnText}>加入</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-            </>
+            ))
+          ) : (
+            <View style={styles.noRooms}>
+              <ActivityIndicator size="small" color="#39e7ff" />
+              <Text style={styles.noRoomsText}>正在扫描局域网房间...</Text>
+            </View>
           )}
+        </View>
+
+        <TouchableOpacity
+          style={styles.refreshBtn}
+          onPress={refreshDiscovery}
+          activeOpacity={0.9}
+        >
+          <Ionicons name="refresh" size={22} color="#d9f9ff" />
+          <Text style={styles.refreshText}>刷新列表</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.dividerRow}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>或</Text>
+        <View style={styles.dividerLine} />
+      </View>
+
+      <View style={styles.panel}>
+        <SectionTitle color="#39e7ff" title="输入 IP 加入" />
+        <View style={styles.manualRow}>
+          <IpInput onIpChange={setJoinIp} />
+          <TouchableOpacity style={styles.scanSquare} onPress={openScanner}>
+            <Ionicons name="scan-outline" size={28} color="#d7c4ff" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        style={[styles.joinCta, !joinIp && styles.ctaDisabled]}
+        onPress={() => handleJoin(joinIp)}
+        disabled={!joinIp}
+        activeOpacity={0.9}
+      >
+        <Ionicons name="enter" size={26} color="#fff" />
+        <Text style={styles.joinCtaText}>加入房间</Text>
+      </TouchableOpacity>
+
+      <View style={styles.bottomHint}>
+        <Ionicons name="shield-checkmark-outline" size={13} color="#6f7ca0" />
+        <Text style={styles.bottomHintText}>向房主索要 IP 即可快速加入</Text>
+      </View>
+    </>
+  );
+
+  const renderHosting = () => {
+    if (status === "idle") {
+      return (
+        <View style={styles.statePanel}>
+          <Ionicons name="warning" size={44} color="#ff647a" />
+          <Text style={[styles.stateTitle, { color: "#ff647a" }]}>创建失败</Text>
+          <Text style={styles.stateText}>无法获取 IP 地址，请确认已连接 WiFi 后重试</Text>
+          <TouchableOpacity style={styles.createCta} onPress={handleHost}>
+            <Text style={styles.createCtaText}>重试</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.ghostBtn} onPress={handleCancel}>
+            <Text style={styles.ghostBtnText}>返回</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    if (!localIp) {
+      return (
+        <View style={styles.statePanel}>
+          <ActivityIndicator size="large" color="#39e7ff" />
+          <Text style={styles.stateTitle}>正在创建房间...</Text>
+          <TouchableOpacity style={styles.ghostBtn} onPress={handleCancel}>
+            <Text style={styles.ghostBtnText}>取消</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return (
+      <>
+        <View style={styles.panel}>
+          <SectionTitle color="#39e7ff" title="房间已创建" />
+          <Text style={styles.createdName}>{roomName || createRoomName}</Text>
+          <Text style={styles.panelSub}>等待对手加入你的房间</Text>
+
+          <View style={styles.qrWrap}>
+            <QRCode
+              value={localIp}
+              size={136}
+              color="#050611"
+              backgroundColor="#ffffff"
+            />
+          </View>
+
+          <View style={styles.ipBox}>
+            <Text style={styles.ipLabel}>你的 IP 地址</Text>
+            <View style={styles.ipRow}>
+              <Text style={styles.ipText}>{localIp}</Text>
+              <TouchableOpacity onPress={copyIp} hitSlop={10}>
+                <Ionicons name="copy-outline" size={22} color="#39e7ff" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.ipHint}>让对手扫描二维码或手动输入此 IP 加入</Text>
+          </View>
+
+          {peerNickname ? (
+            <View style={styles.joinedBox}>
+              <Ionicons name="checkmark-circle" size={23} color="#4be28a" />
+              <Text style={styles.joinedText}>{peerNickname} 已加入房间</Text>
+            </View>
+          ) : (
+            <View style={styles.waitingRow}>
+              <ActivityIndicator size="small" color="#39e7ff" />
+              <Text style={styles.waitingForPlayer}>等待玩家加入...</Text>
+            </View>
+          )}
+        </View>
+
+        <TouchableOpacity style={styles.ghostWideBtn} onPress={handleCancel}>
+          <Text style={styles.ghostBtnText}>关闭房间</Text>
+        </TouchableOpacity>
+      </>
+    );
+  };
+
+  const renderJoining = () => (
+    <View style={styles.statePanel}>
+      <ActivityIndicator size="large" color="#9b68ff" />
+      <Text style={styles.stateTitle}>正在连接房间...</Text>
+      {joinIp ? <Text style={styles.stateText}>{joinIp}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <TouchableOpacity style={styles.ghostBtn} onPress={handleCancel}>
+        <Text style={styles.ghostBtnText}>取消</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const showTabs = step === "idle";
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
+      <KeyboardAvoidingView style={styles.modalRoot} behavior="padding">
+        <SafeAreaView
+          style={[styles.safeArea, layout.isTablet && styles.safeAreaTablet]}
+        >
+          <View style={styles.backgroundGlow} />
+          <View style={styles.header}>
+            <TouchableOpacity style={styles.headerIcon} onPress={handleClose}>
+              <Ionicons name="chevron-back" size={32} color="#aeb9dc" />
+            </TouchableOpacity>
+            <Text style={styles.title}>局域网对战</Text>
+            <TouchableOpacity style={styles.headerIcon}>
+              <Ionicons name="help-circle-outline" size={28} color="#aeb9dc" />
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.subtitle}>
+            确保所有设备连接到同一局域网，即可创建或加入房间进行对战
+          </Text>
+
+          {showTabs && (
+            <View style={styles.tabs}>
+              <TabButton
+                active={activeTab === "create"}
+                color="#39e7ff"
+                icon="home"
+                label="创建房间"
+                onPress={() => {
+                  setActiveTab("create");
+                  setError("");
+                }}
+              />
+              <TabButton
+                active={activeTab === "join"}
+                color="#9b68ff"
+                icon="enter"
+                label="加入房间"
+                onPress={() => {
+                  setActiveTab("join");
+                  setError("");
+                }}
+              />
+            </View>
+          )}
+
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {step === "hosting"
+              ? renderHosting()
+              : step === "joining"
+                ? renderJoining()
+                : activeTab === "create"
+                  ? renderCreate()
+                  : renderJoin()}
+          </ScrollView>
 
           <Modal visible={scanning} animationType="slide">
             <View style={styles.scannerOverlay}>
@@ -284,325 +530,409 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={scanning ? handleScan : undefined}
               />
-              <View style={styles.scannerFrame}>
-                <View style={styles.scannerCorners} />
-              </View>
+              <View style={styles.scannerFrame} />
               <TouchableOpacity
                 style={styles.scannerClose}
                 onPress={() => setScanning(false)}
               >
                 <Ionicons name="close-circle" size={48} color="#fff" />
               </TouchableOpacity>
-              <Text style={styles.scannerHint}>
-                将二维码对准框内自动扫描
-              </Text>
+              <Text style={styles.scannerHint}>将二维码对准框内自动扫描</Text>
             </View>
           </Modal>
-
-          {step === "hosting" && (
-            <View style={styles.hostingWrap}>
-              {status === "idle" ? (
-                <>
-                  <Ionicons name="warning" size={40} color="#ff647a" />
-                  <Text style={[styles.hostingTitle, { color: "#ff647a" }]}>
-                    创建失败
-                  </Text>
-                  <Text style={styles.hostingDesc}>
-                    无法获取 IP 地址，请确认已连接 WiFi 后重试
-                  </Text>
-                  <TouchableOpacity style={styles.hostBtn} onPress={handleHost}>
-                    <Text style={styles.hostBtnText}>重试</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                    <Text style={styles.cancelBtnText}>返回</Text>
-                  </TouchableOpacity>
-                </>
-              ) : localIp ? (
-                <>
-                  <Ionicons name="home" size={40} color="#39e7ff" />
-                  <Text style={styles.hostingTitle}>房间已创建</Text>
-                  <Text style={styles.hostingDesc}>
-                    等待对手加入你的房间
-                  </Text>
-
-                  <View style={styles.qrWrap}>
-                    <QRCode
-                      value={localIp}
-                      size={130}
-                      color="#050611"
-                      backgroundColor="#ffffff"
-                    />
-                  </View>
-
-                  <View style={styles.ipBox}>
-                    <Text style={styles.ipLabel}>你的 IP 地址</Text>
-                    <View style={styles.ipRow}>
-                      <Text style={styles.ipText}>{localIp}</Text>
-                      <TouchableOpacity onPress={copyIp}>
-                        <Ionicons name="copy-outline" size={20} color="#39e7ff" />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={styles.ipHint}>
-                      让对手扫描二维码或手动输入此 IP 加入
-                    </Text>
-                  </View>
-
-                  {peerNickname ? (
-                    <View style={styles.joinedBox}>
-                      <Ionicons name="checkmark-circle" size={22} color="#4caf50" />
-                      <Text style={styles.joinedText}>
-                        {peerNickname} 已加入房间
-                      </Text>
-                    </View>
-                  ) : (
-                    <>
-                      <ActivityIndicator size="small" color="#39e7ff" />
-                      <Text style={styles.waitingForPlayer}>等待玩家加入...</Text>
-                    </>
-                  )}
-
-                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                    <Text style={styles.cancelBtnText}>关闭房间</Text>
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <>
-                  <ActivityIndicator size="large" color="#39e7ff" />
-                  <Text style={styles.waitingText}>正在创建房间...</Text>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                    <Text style={styles.cancelBtnText}>取消</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-            </View>
-          )}
-
-          {step === "joining" && (
-            <View style={styles.waitingWrap}>
-              <ActivityIndicator size="large" color="#39e7ff" />
-              <Text style={styles.waitingText}>正在连接房间...</Text>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-              <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                <Text style={styles.cancelBtnText}>取消</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  modalRoot: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
+    backgroundColor: "#030612",
   },
-  card: {
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#030612",
+  },
+  safeAreaTablet: {
     width: "100%",
-    maxWidth: 360,
-    maxHeight: "85%",
-    backgroundColor: "rgba(13, 15, 33, 0.98)",
-    borderRadius: 20,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: "rgba(139, 154, 190, 0.5)",
+    maxWidth: 720,
+    alignSelf: "center",
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: "rgba(104, 116, 160, 0.28)",
   },
-  closeBtn: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
+  backgroundGlow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(21, 29, 64, 0.42)",
   },
-  title: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#fff",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: "#93a1c7",
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 20,
-  },
-  hostBtn: {
+  header: {
+    height: 62,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#39e7ff",
-    borderRadius: 14,
-    paddingVertical: 16,
-    marginBottom: 16,
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
   },
-  hostBtnText: {
-    color: "#050611",
-    fontSize: 17,
+  headerIcon: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    color: "#f4f8ff",
+    fontSize: 25,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  subtitle: {
+    color: "#9ca8ca",
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 24,
+    textAlign: "center",
+    paddingHorizontal: 44,
+    marginBottom: 22,
+  },
+  tabs: {
+    flexDirection: "row",
+    gap: 14,
+    paddingHorizontal: 24,
+    marginBottom: 22,
+  },
+  tabButton: {
+    flex: 1,
+    height: 62,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(75, 86, 125, 0.28)",
+    backgroundColor: "rgba(19, 26, 52, 0.74)",
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  tabText: {
+    color: "#7883a6",
+    fontSize: 18,
     fontWeight: "900",
   },
-  roomsSection: {
-    marginBottom: 16,
+  tabPointer: {
+    position: "absolute",
+    bottom: -10,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 10,
+    borderRightWidth: 10,
+    borderTopWidth: 10,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    gap: 20,
+  },
+  panel: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(104, 116, 160, 0.42)",
+    backgroundColor: "rgba(9, 15, 34, 0.78)",
+    padding: 16,
+    gap: 14,
   },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginBottom: 8,
+    minHeight: 26,
+  },
+  sectionMark: {
+    width: 3,
+    height: 24,
+    borderRadius: 2,
+    marginRight: 8,
   },
   sectionTitle: {
+    color: "#f4f8ff",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  sectionSpacer: {
+    flex: 1,
+  },
+  fieldLabel: {
+    color: "#b7c1de",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  textInputWrap: {
+    height: 58,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(111, 124, 170, 0.52)",
+    backgroundColor: "rgba(255,255,255,0.045)",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+  },
+  roomNameInput: {
+    flex: 1,
+    color: "#f4f8ff",
+    fontSize: 17,
+    fontWeight: "800",
+    paddingVertical: 0,
+  },
+  inputCount: {
+    color: "#9ca8ca",
+    fontSize: 14,
+    fontWeight: "700",
+    marginLeft: 10,
+  },
+  error: {
+    color: "#ff647a",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  createCta: {
+    height: 72,
+    borderRadius: 14,
+    backgroundColor: "#39e7ff",
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 12,
+  },
+  createCtaText: {
+    color: "#06111f",
+    fontSize: 21,
+    fontWeight: "900",
+  },
+  joinCta: {
+    height: 72,
+    borderRadius: 14,
+    backgroundColor: "#8d58ff",
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 12,
+  },
+  ctaDisabled: {
+    opacity: 0.42,
+  },
+  joinCtaText: {
+    color: "#fff",
+    fontSize: 21,
+    fontWeight: "900",
+  },
+  bottomHint: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+  },
+  bottomHintText: {
+    color: "#6f7ca0",
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  panelSub: {
+    color: "#8c97ba",
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 21,
+  },
+  roomList: {
+    gap: 10,
+  },
+  roomItem: {
+    minHeight: 78,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(111, 124, 170, 0.44)",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  roomCopy: {
+    flex: 1,
+  },
+  roomName: {
+    color: "#eef4ff",
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  roomMeta: {
+    color: "#8c97ba",
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 5,
+  },
+  roomJoinText: {
     color: "#39e7ff",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  noRooms: {
+    minHeight: 72,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  noRoomsText: {
+    color: "#8c97ba",
     fontSize: 14,
     fontWeight: "700",
   },
-  roomsList: {
-    maxHeight: 120,
-  },
-  roomItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: "rgba(57, 231, 255, 0.08)",
+  refreshBtn: {
+    height: 56,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(57, 231, 255, 0.2)",
-  },
-  roomIp: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  roomIpSub: {
-    color: "#66708e",
-    fontSize: 12,
-    fontWeight: "400",
-    marginTop: 2,
-  },
-  roomHint: {
-    color: "#39e7ff",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  noRooms: {
-    flexDirection: "row",
+    borderColor: "#39e7ff",
+    backgroundColor: "rgba(57, 231, 255, 0.12)",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 16,
-  },
-  noRoomsText: {
-    color: "#66708e",
-    fontSize: 13,
-  },
-  manualSection: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(139, 154, 190, 0.2)",
-    paddingTop: 14,
+    flexDirection: "row",
     gap: 10,
   },
-  manualLabel: {
-    fontSize: 13,
-    color: "#93a1c7",
-    fontWeight: "600",
+  refreshText: {
+    color: "#d9f9ff",
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "rgba(111, 124, 170, 0.32)",
+  },
+  dividerText: {
+    color: "#8c97ba",
+    fontSize: 15,
+    fontWeight: "800",
   },
   manualRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 12,
     alignItems: "center",
   },
   ipFieldsRow: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 0,
   },
   ipField: {
     flex: 1,
-    height: 46,
+    height: 52,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(139, 154, 190, 0.5)",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "700",
+    borderColor: "rgba(111, 124, 170, 0.52)",
+    backgroundColor: "rgba(255,255,255,0.045)",
+    color: "#f4f8ff",
+    fontSize: 15,
+    fontWeight: "900",
     textAlign: "center",
-    paddingHorizontal: 4,
-  },
-  ipDot: {
-    color: "#66708e",
-    fontSize: 18,
-    fontWeight: "700",
     paddingHorizontal: 2,
   },
-  joinBtn: {
-    height: 46,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    backgroundColor: "#39e7ff",
+  ipDot: {
+    color: "#687294",
+    fontSize: 18,
+    fontWeight: "900",
+    paddingHorizontal: 2,
+  },
+  scanSquare: {
+    width: 58,
+    height: 58,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#9b68ff",
+    backgroundColor: "rgba(155, 104, 255, 0.14)",
     alignItems: "center",
     justifyContent: "center",
   },
-  joinBtnDisabled: {
-    opacity: 0.4,
+  statePanel: {
+    minHeight: 360,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(104, 116, 160, 0.42)",
+    backgroundColor: "rgba(9, 15, 34, 0.78)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 22,
+    gap: 16,
   },
-  joinBtnText: {
-    color: "#050611",
+  stateTitle: {
+    color: "#f4f8ff",
+    fontSize: 21,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  stateText: {
+    color: "#9ca8ca",
+    fontSize: 15,
+    fontWeight: "700",
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  ghostBtn: {
+    minWidth: 118,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(156, 168, 202, 0.52)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 18,
+  },
+  ghostWideBtn: {
+    height: 54,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "rgba(156, 168, 202, 0.52)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ghostBtnText: {
+    color: "#d7def6",
     fontSize: 15,
     fontWeight: "800",
   },
-  error: {
-    color: "#ff647a",
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 8,
-  },
-  hostingWrap: {
-    alignItems: "center",
-    gap: 16,
-    paddingVertical: 8,
-  },
-  hostingTitle: {
-    fontSize: 20,
+  createdName: {
+    color: "#f4f8ff",
+    fontSize: 21,
     fontWeight: "900",
-    color: "#39e7ff",
-  },
-  hostingDesc: {
-    fontSize: 14,
-    color: "#93a1c7",
     textAlign: "center",
   },
   qrWrap: {
+    alignSelf: "center",
     padding: 12,
     backgroundColor: "#ffffff",
     borderRadius: 14,
   },
   ipBox: {
-    width: "100%",
     padding: 16,
     borderRadius: 14,
-    backgroundColor: "rgba(57, 231, 255, 0.06)",
+    backgroundColor: "rgba(57, 231, 255, 0.08)",
     borderWidth: 1,
-    borderColor: "rgba(57, 231, 255, 0.18)",
+    borderColor: "rgba(57, 231, 255, 0.22)",
     alignItems: "center",
     gap: 6,
   },
   ipLabel: {
-    fontSize: 11,
-    color: "#93a1c7",
-    fontWeight: "600",
+    color: "#9ca8ca",
+    fontSize: 12,
+    fontWeight: "800",
   },
   ipRow: {
     flexDirection: "row",
@@ -610,76 +940,44 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   ipText: {
-    fontSize: 28,
-    fontWeight: "900",
     color: "#39e7ff",
-    letterSpacing: 3,
+    fontSize: 25,
+    fontWeight: "900",
   },
   ipHint: {
-    fontSize: 12,
-    color: "#66708e",
+    color: "#8c97ba",
+    fontSize: 13,
+    fontWeight: "700",
     textAlign: "center",
-    lineHeight: 18,
-  },
-  waitingForPlayer: {
-    fontSize: 14,
-    color: "#d7def6",
-    fontWeight: "600",
+    lineHeight: 19,
   },
   joinedBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    height: 48,
     borderRadius: 12,
-    backgroundColor: "rgba(76, 175, 80, 0.12)",
+    backgroundColor: "rgba(75, 226, 138, 0.13)",
     borderWidth: 1,
-    borderColor: "rgba(76, 175, 80, 0.3)",
-  },
-  joinedText: {
-    color: "#4caf50",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  waitingWrap: {
-    alignItems: "center",
-    gap: 16,
-    paddingVertical: 16,
-  },
-  waitingText: {
-    fontSize: 17,
-    color: "#d7def6",
-    fontWeight: "700",
-  },
-  cancelBtn: {
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "rgba(139, 154, 190, 0.5)",
-  },
-  cancelBtnText: {
-    color: "#d7def6",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  scanBtn: {
+    borderColor: "rgba(75, 226, 138, 0.32)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: "rgba(57, 231, 255, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(57, 231, 255, 0.3)",
-    marginBottom: 14,
   },
-  scanBtnText: {
-    color: "#39e7ff",
-    fontSize: 16,
-    fontWeight: "700",
+  joinedText: {
+    color: "#4be28a",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  waitingRow: {
+    height: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  waitingForPlayer: {
+    color: "#d7def6",
+    fontSize: 15,
+    fontWeight: "800",
   },
   scannerOverlay: {
     flex: 1,
@@ -691,8 +989,8 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderWidth: 2,
-    borderColor: "rgba(57, 231, 255, 0.6)",
-    borderRadius: 16,
+    borderColor: "rgba(57, 231, 255, 0.72)",
+    borderRadius: 18,
   },
   scannerClose: {
     position: "absolute",
@@ -702,8 +1000,8 @@ const styles = StyleSheet.create({
   scannerHint: {
     position: "absolute",
     bottom: 100,
-    color: "rgba(255,255,255,0.7)",
+    color: "rgba(255,255,255,0.72)",
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 });
