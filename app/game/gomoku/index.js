@@ -900,20 +900,6 @@ export default function GomokuGame() {
     }
   }, [opponentLeft, leaveGame]);
 
-  const colorLabel = (c) => (c === BLACK ? "黑棋" : "白棋");
-  const lastMoveColor = lastMove ? board[lastMove.row][lastMove.col] : null;
-  const lastMoveText = lastMove
-    ? `${colorLabel(lastMoveColor)} 落子：${COLUMN_LABELS[lastMove.col]}${lastMove.row + 1}`
-    : "点击棋盘交点直接落子";
-  const statusText = winner
-    ? winner === "draw"
-      ? "平局"
-      : `${colorLabel(winner)}获胜`
-    : gameMode === MODE.ONLINE
-      ? isMyOnlineTurn
-        ? "轮到你"
-        : "等待对手"
-      : `当前：${colorLabel(currentPlayer)}${gameMode === MODE.AI && currentPlayer === WHITE ? " AI 思考中" : ""}`;
   const opponentName =
     gameMode === MODE.AI ? "AI" : gameMode === MODE.ONLINE ? "对手" : "玩家2";
   const opponentScore = gameMode === MODE.AI ? "980" : "0";
@@ -934,29 +920,6 @@ export default function GomokuGame() {
 
     return "win";
   };
-
-  const openPhrasePicker = useCallback(() => {
-    if (winnerRef.current) return;
-
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    Alert.alert("选择语音", "请选择要发送的语音", [
-      ...PHRASES.map((phrase) => ({
-        text: phrase.label,
-        onPress: () => {
-          if (gameModeRef.current === MODE.ONLINE) {
-            ctxSendPhrase(phrase.key);
-          }
-
-          playPhrase(phrase.key);
-        },
-      })),
-      {
-        text: "取消",
-        style: "cancel",
-      },
-    ]);
-  }, [ctxSendPhrase, playPhrase]);
 
   const resign = useCallback(() => {
     if (winnerRef.current) return;
@@ -1011,9 +974,7 @@ export default function GomokuGame() {
       <GameHeader
         title="五子棋"
         onBack={handleBack}
-        onRestart={
-          gameMode === MODE.ONLINE ? handleOnlineRestart : restartGame
-        }
+        onRestart={gameMode === MODE.ONLINE ? handleOnlineRestart : restartGame}
         restartDisabled={
           gameMode === MODE.ONLINE && restartSent && !opponentRestart
         }
@@ -1071,10 +1032,6 @@ export default function GomokuGame() {
           >
             <Text style={[styles.actionText, styles.resignText]}>投降</Text>
           </TouchableOpacity>
-        </View>
-        <View style={styles.moveLog}>
-          <Text style={styles.moveLogText}>{lastMoveText}</Text>
-          <Text style={styles.statusHint}>{statusText}</Text>
         </View>
       </View>
       {winner && showResultOverlay && (
@@ -1268,15 +1225,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   bottomPanel: sharedStyles.bottomPanel,
-  actionRow: sharedStyles.actionRow,
-  actionButton: sharedStyles.actionButton,
+  actionRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 12,
+  },
+  actionButton: sharedStyles.sudokuActionButton,
   actionDisabled: sharedStyles.actionButtonDisabled,
-  actionText: sharedStyles.actionText,
+  actionText: sharedStyles.sudokuActionText,
   resignButton: sharedStyles.dangerButton,
   resignText: sharedStyles.dangerText,
-  moveLog: sharedStyles.infoPanel,
-  moveLogText: sharedStyles.infoText,
-  statusHint: sharedStyles.statusHint,
   board: {
     width: BOARD_PX,
     height: BOARD_PX,

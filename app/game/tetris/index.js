@@ -614,7 +614,7 @@ export default function TetrisGame() {
         <View style={[styles.infoChip, styles.nextChip]}>
           {renderNextPiece()}
         </View>
-        <TouchableOpacity style={styles.infoChip} onPress={togglePause}>
+        <TouchableOpacity style={styles.pauseActionBtn} onPress={togglePause}>
           <Text style={styles.gameActionText}>{paused ? "▶" : "Ⅱ"}</Text>
         </TouchableOpacity>
       </View>
@@ -767,6 +767,7 @@ const styles = StyleSheet.create({
   dropBtn: {
     backgroundColor: "#ff647a",
   },
+  pauseActionBtn: sharedStyles.sudokuActionButton,
   gameActionBtn: {
     minWidth: 42,
     paddingHorizontal: 12,
@@ -778,9 +779,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   gameActionText: {
-    width: 20,
+    minWidth: 20,
+    textAlign: "center",
     color: COLORS.textMuted,
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: "900",
   },
   pauseMask: {

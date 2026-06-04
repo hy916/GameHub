@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,7 +19,7 @@ import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
-import { addGameReward } from "../../../utils/storage";
+import { addGameReward, getPlayerProfile } from "../../../utils/storage";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
 
@@ -48,6 +49,7 @@ const RANKS = [
 ];
 const MODE = { LOCAL: "local", ONLINE: "online" };
 const PLAYERS = ["black", "white"];
+const BET_AMOUNTS = [100, 300, 500, 1000];
 
 function createDeck() {
   const deck = [];
@@ -220,6 +222,24 @@ function nextActivePlayer(state) {
 }
 
 export default function Blackjack() {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 600;
+  const cardMetrics = useMemo(
+    () => ({
+      normal: {
+        width: isTablet ? 64 : 40,
+        height: isTablet ? 90 : 56,
+      },
+      small: {
+        width: isTablet ? 54 : 34,
+        height: isTablet ? 76 : 48,
+      },
+      fontSize: isTablet ? 24 : 16,
+      smallFontSize: isTablet ? 20 : 16,
+      emptyFontSize: isTablet ? 22 : 14,
+    }),
+    [isTablet],
+  );
   const { mode: launchMode } = useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const initialMode =
@@ -230,7 +250,7 @@ export default function Blackjack() {
   const [deck, setDeck] = useState(() => shuffle(createDeck()));
   const [playerHand, setPlayerHand] = useState([]);
   const [dealerHand, setDealerHand] = useState([]);
-  const [chips, setChips] = useState(DEFAULT_CHIPS);
+  const [chips, setChips] = useState(0);
   const [bet, setBet] = useState(DEFAULT_BET);
   const [gameState, setGameState] = useState("betting");
   const [message, setMessage] = useState("请下注");
@@ -275,6 +295,29 @@ export default function Blackjack() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    getPlayerProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        const coins = Number(profile?.coins || 0);
+        setChips(coins);
+        setBet((current) => {
+          if (coins <= 0) return current;
+          const affordableBets = BET_AMOUNTS.filter((amount) => amount <= coins);
+          return affordableBets.length
+            ? Math.min(current, affordableBets[affordableBets.length - 1])
+            : BET_AMOUNTS[0];
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const playCardSound = useCallback(() => {
     const sound = soundRef.current;
     if (!sound) return;
@@ -293,7 +336,7 @@ export default function Blackjack() {
   const onlineRound = onlineState.round;
   const myOnlineResult = resultForPlayer(myOnlineColor, onlineState);
   const opponentResult = resultForPlayer(opponentColor, onlineState);
-  const betAmounts = [100, 300, 500, 1000];
+  const betAmounts = BET_AMOUNTS;
 
   const broadcastOnlineState = useCallback(
     (nextState) => {
@@ -507,7 +550,6 @@ export default function Blackjack() {
   );
 
   const resetLocal = useCallback(() => {
-    setChips(DEFAULT_CHIPS);
     setBet(DEFAULT_BET);
     setGameState("betting");
     setPlayerHand([]);
@@ -524,7 +566,11 @@ export default function Blackjack() {
       setDeck(finalDeck);
       setPlayerHand(finalPlayerHand);
       setDealerHand(revealHand(finalDealerHand));
-      setChips((c) => c + Math.floor(bet * settlement.payout));
+      const payout = Math.floor(bet * settlement.payout);
+      if (payout > 0) {
+        setChips((c) => c + payout);
+        addGameReward({ coins: payout, exp: 0 }).catch(() => {});
+      }
       setGameState("over");
       setMessage(settlement.title);
       setShowOverlay(true);
@@ -573,6 +619,7 @@ export default function Blackjack() {
     setPlayerHand(pHand);
     setDealerHand(dHand);
     setChips((c) => c - bet);
+    addGameReward({ coins: -bet, exp: 0 }).catch(() => {});
     setShowOverlay(false);
     rewardGivenRef.current = false;
 
@@ -702,9 +749,8 @@ export default function Blackjack() {
         : message.includes("赢")
           ? "win"
           : "lose";
-      const coins = res === "win" ? 10 : 5;
       const exp = res === "win" ? 10 : 5;
-      addGameReward({ coins, exp }).catch(() => {});
+      addGameReward({ coins: 0, exp }).catch(() => {});
     } else if (isOnline && onlineRound === "over" && myOnlineResult) {
       rewardGivenRef.current = true;
       const res = myOnlineResult.title.includes("平")
@@ -712,9 +758,8 @@ export default function Blackjack() {
         : myOnlineResult.title.includes("赢")
           ? "win"
           : "lose";
-      const coins = res === "win" ? 10 : 5;
       const exp = res === "win" ? 10 : 5;
-      addGameReward({ coins, exp }).catch(() => {});
+      addGameReward({ coins: 0, exp }).catch(() => {});
     }
   }, [showOverlay, isOnline, onlineRound, myOnlineResult, message]);
 
@@ -816,6 +861,156 @@ export default function Blackjack() {
             {onlineState.chips[opponentColor]} 筹码
           </Text>
         )}
+      </View>
+
+      <View style={styles.gameArea}>
+        <View style={styles.handSection}>
+          <Text style={styles.handLabel}>庄家</Text>
+          <View style={styles.handValue}>
+            <Text style={styles.handValueText}>{display.dealerValue}</Text>
+          </View>
+          <View style={styles.cardsRow}>
+            {display.dealerHand.map((card, i) => (
+              <View
+                key={i}
+                style={[styles.card, styles.cardSmall, cardMetrics.small]}
+              >
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[
+                    styles.cardText,
+                    {
+                      color: cardColor(card),
+                      fontSize: cardMetrics.smallFontSize,
+                    },
+                  ]}
+                >
+                  {cardLabel(card)}
+                </Text>
+              </View>
+            ))}
+            {display.dealerHand.length === 0 && (
+              <View
+                style={[
+                  styles.card,
+                  styles.cardSmall,
+                  styles.cardEmpty,
+                  cardMetrics.small,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.cardEmptyText,
+                    { fontSize: cardMetrics.emptyFontSize },
+                  ]}
+                >
+                  🂠
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {isOnline && (
+          <>
+            <View style={styles.divider} />
+            <View style={styles.handSection}>
+              <Text style={styles.handLabel}>对手</Text>
+              <View style={styles.handValue}>
+                <Text style={styles.handValueText}>
+                  {display.opponentValue}
+                </Text>
+              </View>
+              <View style={styles.cardsRow}>
+                {display.opponentHand.map((card, i) => (
+                  <View
+                    key={i}
+                    style={[styles.card, styles.cardSmall, cardMetrics.small]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[
+                        styles.cardText,
+                        {
+                          color: cardColor(card),
+                          fontSize: cardMetrics.smallFontSize,
+                        },
+                      ]}
+                    >
+                      {cardLabel(card)}
+                    </Text>
+                  </View>
+                ))}
+                {display.opponentHand.length === 0 && (
+                  <View
+                    style={[
+                      styles.card,
+                      styles.cardSmall,
+                      styles.cardEmpty,
+                      cardMetrics.small,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.cardEmptyText,
+                        { fontSize: cardMetrics.emptyFontSize },
+                      ]}
+                    >
+                      🂠
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </>
+        )}
+
+        <View style={styles.divider} />
+
+        <View style={styles.handSection}>
+          <Text style={styles.handLabel}>你</Text>
+          <View style={styles.handValue}>
+            <Text style={styles.handValueText}>{display.playerValue}</Text>
+          </View>
+          <View style={styles.cardsRow}>
+            {display.playerHand.map((card, i) => (
+              <View key={i} style={[styles.card, cardMetrics.normal]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[
+                    styles.cardText,
+                    {
+                      color: cardColor(card),
+                      fontSize: cardMetrics.fontSize,
+                    },
+                  ]}
+                >
+                  {cardLabel(card)}
+                </Text>
+              </View>
+            ))}
+            {display.playerHand.length === 0 && (
+              <View style={[styles.card, styles.cardEmpty, cardMetrics.normal]}>
+                <Text
+                  style={[
+                    styles.cardEmptyText,
+                    { fontSize: cardMetrics.emptyFontSize },
+                  ]}
+                >
+                  🂠
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </View>
+
+      <Text style={styles.msg}>{display.message}</Text>
+
+      <View style={styles.actions}>
         {((!isOnline && gameState === "betting") ||
           (isOnline &&
             onlineRound === "betting" &&
@@ -853,91 +1048,6 @@ export default function Blackjack() {
             ))}
           </View>
         )}
-      </View>
-
-      <View style={styles.gameArea}>
-        <View style={styles.handSection}>
-          <Text style={styles.handLabel}>庄家</Text>
-          <View style={styles.handValue}>
-            <Text style={styles.handValueText}>{display.dealerValue}</Text>
-          </View>
-          <View style={styles.cardsRow}>
-            {display.dealerHand.map((card, i) => (
-              <View key={i} style={[styles.card, styles.cardSmall]}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.cardText, { color: cardColor(card) }]}
-                >
-                  {cardLabel(card)}
-                </Text>
-              </View>
-            ))}
-            {display.dealerHand.length === 0 && (
-              <View style={[styles.card, styles.cardSmall, styles.cardEmpty]}>
-                <Text style={styles.cardEmptyText}>🂠</Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        {isOnline && (
-          <>
-            <View style={styles.divider} />
-            <View style={styles.handSection}>
-              <Text style={styles.handLabel}>对手</Text>
-              <View style={styles.handValue}>
-                <Text style={styles.handValueText}>
-                  {display.opponentValue}
-                </Text>
-              </View>
-              <View style={styles.cardsRow}>
-                {display.opponentHand.map((card, i) => (
-                  <View key={i} style={[styles.card, styles.cardSmall]}>
-                    <Text style={[styles.cardText, { color: cardColor(card) }]}>
-                      {cardLabel(card)}
-                    </Text>
-                  </View>
-                ))}
-                {display.opponentHand.length === 0 && (
-                  <View
-                    style={[styles.card, styles.cardSmall, styles.cardEmpty]}
-                  >
-                    <Text style={styles.cardEmptyText}>🂠</Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </>
-        )}
-
-        <View style={styles.divider} />
-
-        <View style={styles.handSection}>
-          <Text style={styles.handLabel}>你</Text>
-          <View style={styles.handValue}>
-            <Text style={styles.handValueText}>{display.playerValue}</Text>
-          </View>
-          <View style={styles.cardsRow}>
-            {display.playerHand.map((card, i) => (
-              <View key={i} style={styles.card}>
-                <Text style={[styles.cardText, { color: cardColor(card) }]}>
-                  {cardLabel(card)}
-                </Text>
-              </View>
-            ))}
-            {display.playerHand.length === 0 && (
-              <View style={[styles.card, styles.cardEmpty]}>
-                <Text style={styles.cardEmptyText}>🂠</Text>
-              </View>
-            )}
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.msg}>{display.message}</Text>
-
-      <View style={styles.actions}>
         {!isOnline && gameState === "betting" && (
           <TouchableOpacity
             style={[
@@ -1050,10 +1160,6 @@ export default function Blackjack() {
           }
           title={message}
           onClose={() => setShowOverlay(false)}
-          reward={{
-            coins: message.includes("赢") ? 10 : 5,
-            exp: message.includes("赢") ? 10 : 5,
-          }}
           stats={[{ label: "剩余筹码", value: chips }]}
           primaryLabel="再来一局"
           onPrimaryPress={() => {
@@ -1075,10 +1181,6 @@ export default function Blackjack() {
           result={myOnlineResult.outcome}
           title={myOnlineResult.title}
           onClose={handleBack}
-          reward={{
-            coins: myOnlineResult.outcome === "win" ? 10 : 5,
-            exp: myOnlineResult.outcome === "win" ? 10 : 5,
-          }}
           stats={[
             { label: "你", value: myOnlineResult.playerVal },
             { label: "庄家", value: myOnlineResult.dealerVal },
@@ -1118,7 +1220,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
-  betRow: { flexDirection: "row", gap: 8, marginTop: 8 },
+  betRow: { flexDirection: "row", gap: 8 },
   betBtn: {
     width: 44,
     height: 32,
@@ -1195,7 +1297,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 32,
   },
-  actions: { alignItems: "center", paddingVertical: 8 },
+  actions: { alignItems: "center", paddingVertical: 8, gap: 10 },
   actionRow: { flexDirection: "row", gap: 16 },
   actionBtn: {
     paddingHorizontal: 28,

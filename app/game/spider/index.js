@@ -266,10 +266,10 @@ async function lockLandscape() {
 async function restorePortrait() {
   try {
     await ScreenOrientation.lockAsync(
-      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+      ScreenOrientation.OrientationLock.DEFAULT,
     );
   } catch (error) {
-    if (__DEV__) console.warn("蜘蛛纸牌竖屏恢复失败", error);
+    if (__DEV__) console.warn("蜘蛛纸牌方向恢复失败", error);
   }
 }
 

@@ -41,6 +41,21 @@ export const sharedStyles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "900",
   },
+  sudokuActionButton: {
+    width: 80,
+    height: 50,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sudokuActionText: {
+    color: COLORS.text,
+    fontSize: 22,
+    fontWeight: "900",
+  },
   dangerButton: {
     borderColor: COLORS.dangerBorder,
   },

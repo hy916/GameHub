@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -567,62 +566,60 @@ export default function ChessGame() {
         )}
       </View>
 
-      <ScrollView horizontal contentContainerStyle={s.scrollH} showsHorizontalScrollIndicator={false}>
-        <ScrollView contentContainerStyle={s.scrollV} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-          <View style={s.boardWrap}>
-            <ScaledGameBoard width={BOARD_PX} height={BOARD_PX} scale={boardScale}>
-              <View style={s.board}>
-                {/* Grid cells */}
-                {Array.from({ length: SIZE }, (_, r) =>
-                  Array.from({ length: SIZE }, (_, c) => {
-                    const isLight = (r + c) % 2 === 0;
-                    const isSel = selected && selected[0] === r && selected[1] === c;
-                    const mv = isMove(r, c);
-                    return (
-                      <TouchableOpacity
-                        key={`cell-${r}-${c}`}
-                        style={[s.cell, {
-                          left: c * CELL, top: r * CELL,
-                          width: Math.max(CELL, MIN_TOUCH), height: Math.max(CELL, MIN_TOUCH),
-                          backgroundColor: isSel ? '#ffe082' : mv ? 'rgba(66,165,245,0.3)' : isLight ? '#f0d9b5' : '#b58863',
-                        }]}
-                        onPress={() => selectPiece(r, c)}
-                        activeOpacity={0.7}
-                      >
-                        {mv && !board[r][c] && <View style={s.moveDot} />}
-                        {mv && board[r][c] && <View style={s.captureRing} />}
-                      </TouchableOpacity>
-                    );
-                  })
-                )}
+      <View style={s.boardCenter}>
+        <View style={s.boardWrap}>
+          <ScaledGameBoard width={BOARD_PX} height={BOARD_PX} scale={boardScale}>
+            <View style={s.board}>
+              {/* Grid cells */}
+              {Array.from({ length: SIZE }, (_, r) =>
+                Array.from({ length: SIZE }, (_, c) => {
+                  const isLight = (r + c) % 2 === 0;
+                  const isSel = selected && selected[0] === r && selected[1] === c;
+                  const mv = isMove(r, c);
+                  return (
+                    <TouchableOpacity
+                      key={`cell-${r}-${c}`}
+                      style={[s.cell, {
+                        left: c * CELL, top: r * CELL,
+                        width: Math.max(CELL, MIN_TOUCH), height: Math.max(CELL, MIN_TOUCH),
+                        backgroundColor: isSel ? '#ffe082' : mv ? 'rgba(66,165,245,0.3)' : isLight ? '#f0d9b5' : '#b58863',
+                      }]}
+                      onPress={() => selectPiece(r, c)}
+                      activeOpacity={0.7}
+                    >
+                      {mv && !board[r][c] && <View style={s.moveDot} />}
+                      {mv && board[r][c] && <View style={s.captureRing} />}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
 
-                {/* Pieces */}
-                {board.map((row, ri) =>
-                  row.map((piece, ci) => {
-                    if (!piece) return null;
-                    return (
-                      <View
-                        key={`p-${ri}-${ci}`}
-                        style={[s.pieceWrap, {
-                          left: ci * CELL, top: ri * CELL,
-                          width: CELL, height: CELL,
-                        }]}
-                        pointerEvents="none"
-                      >
-                        <Text style={[s.pieceText, {
-                          color: piece.side === WHITE ? '#fff' : '#212121',
-                        }]}>
-                          {PIECE_SYM[piece.side][piece.type]}
-                        </Text>
-                      </View>
-                    );
-                  })
-                )}
-              </View>
-            </ScaledGameBoard>
-          </View>
-        </ScrollView>
-      </ScrollView>
+              {/* Pieces */}
+              {board.map((row, ri) =>
+                row.map((piece, ci) => {
+                  if (!piece) return null;
+                  return (
+                    <View
+                      key={`p-${ri}-${ci}`}
+                      style={[s.pieceWrap, {
+                        left: ci * CELL, top: ri * CELL,
+                        width: CELL, height: CELL,
+                      }]}
+                      pointerEvents="none"
+                    >
+                      <Text style={[s.pieceText, {
+                        color: piece.side === WHITE ? '#fff' : '#212121',
+                      }]}>
+                        {PIECE_SYM[piece.side][piece.type]}
+                      </Text>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+          </ScaledGameBoard>
+        </View>
+      </View>
 
       <GameResultOverlay
         visible={!!winner}
@@ -677,8 +674,11 @@ const s = StyleSheet.create({
   status: { alignItems: 'center', paddingVertical: 6 },
   winText: { fontSize: 18, fontWeight: 'bold', color: '#ff4578' },
   turnText: { fontSize: 16, fontWeight: '600', color: '#d7def6' },
-  scrollH: { alignItems: 'center', justifyContent: 'center' },
-  scrollV: { alignItems: 'center', justifyContent: 'center' },
+  boardCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   boardWrap: { padding: 8 },
   board: {
     width: BOARD_PX, height: BOARD_PX,
