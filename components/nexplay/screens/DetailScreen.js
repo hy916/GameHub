@@ -11,6 +11,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useLan } from "../../../contexts/LanContext";
+import LanRoomModal from "../../game/LanRoomModal";
 import {
   AssetIcon,
   Background,
@@ -18,7 +20,6 @@ import {
   PrimaryButton,
 } from "../components";
 import {
-  art,
   difficultyOptionConfig,
   gameDescriptions,
   gameLibrary,
@@ -27,10 +28,8 @@ import {
   neon,
   playOptionConfig,
 } from "../constants";
-import styles from "../styles";
-import LanRoomModal from "../../game/LanRoomModal";
-import { useLan } from "../../../contexts/LanContext";
 import { getNexplayLayout } from "../responsive";
+import styles from "../styles";
 
 function DetailScreen({
   game,
@@ -108,7 +107,7 @@ function DetailScreen({
   return (
     <Background edges={["bottom"]}>
       <ImageBackground
-        source={currentGame.heroImage ?? art.portal}
+        source={currentGame.heroImage}
         style={[
           styles.detailHero,
           { marginHorizontal: -(layout.isTablet ? layout.contentPadding : 16) },

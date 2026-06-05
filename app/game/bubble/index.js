@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Canvas,
   Circle,
@@ -23,6 +22,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import PanGestureView from "../../../components/game/PanGestureView";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import { addGameReward } from "../../../utils/storage";
 import {
   BASE_HEIGHT,
@@ -36,15 +36,15 @@ import {
   makeLevel,
   randomColor,
   resolveShot,
-} from "../../../constants/bubble";
+} from "./constants";
 
 const BUBBLE_IMAGES = {
-  red: require("../../../assets/balls/ball_red.png"),
-  blue: require("../../../assets/balls/ball_blue.png"),
-  green: require("../../../assets/balls/ball_green.png"),
-  yellow: require("../../../assets/balls/ball_yellow.png"),
-  purple: require("../../../assets/balls/ball_purple.png"),
-  orange: require("../../../assets/balls/ball_orange.png"),
+  red: require("./img/ball_red.png"),
+  blue: require("./img/ball_blue.png"),
+  green: require("./img/ball_green.png"),
+  yellow: require("./img/ball_yellow.png"),
+  purple: require("./img/ball_purple.png"),
+  orange: require("./img/ball_orange.png"),
 };
 
 const SOUND_BGM = require("../../../assets/audio/bgm.mp3");

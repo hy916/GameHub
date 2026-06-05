@@ -1,10 +1,11 @@
 import React from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { GAME_CONFIG } from "../../constants/codeandcode/config";
+import { GAME_CONFIG } from "../constants/config";
 import { CardTile } from "./CardTile";
 
 const boardWidth =
-  GAME_CONFIG.boardColumns * GAME_CONFIG.sceneUnit + GAME_CONFIG.boardPadding * 2;
+  GAME_CONFIG.boardColumns * GAME_CONFIG.sceneUnit +
+  GAME_CONFIG.boardPadding * 2;
 const boardHeight =
   GAME_CONFIG.boardRows * GAME_CONFIG.sceneUnit + GAME_CONFIG.boardPadding * 2;
 
@@ -33,7 +34,9 @@ export function GameBoard({ tiles, onPick, onLockedPress }) {
           },
         ]}
       >
-        <View style={[styles.board, { width: boardWidth, height: boardHeight }]}>
+        <View
+          style={[styles.board, { width: boardWidth, height: boardHeight }]}
+        >
           {activeTiles.map((tile) => (
             <CardTile
               key={tile.id}

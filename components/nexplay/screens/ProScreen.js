@@ -1,8 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 
-import { AssetIcon, Background, PrimaryButton } from "../components";
-import { neon, uiIcons } from "../constants";
+import { Background, PrimaryButton } from "../components";
 import styles from "../styles";
 
 function ProScreen({ setScreen }) {
@@ -16,13 +14,13 @@ function ProScreen({ setScreen }) {
       <View style={styles.proScreen}>
         <Text style={styles.proLogo}>NEXPLAY PRO</Text>
         <Text style={styles.proHeadline}>解锁完整竞技体验</Text>
-        <View style={styles.proBenefits}>
+        {/* <View style={styles.proBenefits}>
           {[
-            [uiIcons.feature.points, "解锁高级段位房"],
-            [uiIcons.achievements[2], "专属游戏皮肤"],
-            [uiIcons.feature.network, "无广告体验"],
-            [uiIcons.profile.rank, "战绩复盘分析"],
-            [uiIcons.achievements[3], "云端存档同步"],
+            ["解锁高级段位房"],
+            ["专属游戏皮肤"],
+            ["无广告体验"],
+            ["战绩复盘分析"],
+            ["云端存档同步"],
           ].map(([iconSource, text]) => (
             <View key={text} style={styles.benefitRow}>
               <AssetIcon
@@ -34,7 +32,7 @@ function ProScreen({ setScreen }) {
               <Ionicons name="chevron-forward" size={16} color={neon.muted} />
             </View>
           ))}
-        </View>
+        </View> */}
         <View style={styles.plans}>
           {plans.map(([name, price], i) => (
             <TouchableOpacity
@@ -64,4 +62,3 @@ function ProScreen({ setScreen }) {
 }
 
 export default ProScreen;
-

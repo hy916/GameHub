@@ -7,7 +7,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { GAME_CONFIG } from "../../constants/codeandcode/config";
+import { GAME_CONFIG } from "../constants/config";
 import { CODEANDCODE_SVG_ICONS } from "./SvgIcons";
 
 export function SlotBar({ slot }) {
@@ -16,7 +16,7 @@ export function SlotBar({ slot }) {
   useEffect(() => {
     scale.value = withSequence(
       withTiming(1.035, { duration: 80 }),
-      withSpring(1)
+      withSpring(1),
     );
   }, [scale, slot.length]);
 
@@ -30,7 +30,7 @@ export function SlotBar({ slot }) {
         const item = slot[index];
         const meta = item?.icon ?? null;
         const SlotIcon = meta
-          ? CODEANDCODE_SVG_ICONS[meta.iconIndex] ?? CODEANDCODE_SVG_ICONS[0]
+          ? (CODEANDCODE_SVG_ICONS[meta.iconIndex] ?? CODEANDCODE_SVG_ICONS[0])
           : null;
 
         return (

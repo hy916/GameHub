@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -15,16 +15,15 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { sharedStyles } from "../../../constants/gameStyles";
-import { addGameReward } from '../../../utils/storage';
-import { useLan } from '../../../contexts/LanContext';
-import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
+import { useLan } from "../../../contexts/LanContext";
+import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import {
   countNextIdioms,
   getHintIdiom,
@@ -33,27 +32,26 @@ import {
   getRandomIdiom,
   getRandomStartChar,
   getStrategicIdiom,
-  IDIOM_DICT,
   IDIOM_SET,
   searchIdiomsByPrefix,
-} from '../../../constants/idioms';
+} from "./idioms";
 
-const { width, height } = Dimensions.get('window');
+const { width, height } = Dimensions.get("window");
 
-const MODE = { SOLO: 'solo', AI: 'ai', ONLINE: 'online' };
+const MODE = { SOLO: "solo", AI: "ai", ONLINE: "online" };
 
 const DIFFICULTIES = [
-  { key: 'easy', label: '简单', desc: '助手随机接龙' },
-  { key: 'normal', label: '适中', desc: '助手略微卡位' },
-  { key: 'hard', label: '困难', desc: '助手优先选最难接的词' },
+  { key: "easy", label: "简单", desc: "助手随机接龙" },
+  { key: "normal", label: "适中", desc: "助手略微卡位" },
+  { key: "hard", label: "困难", desc: "助手优先选最难接的词" },
 ];
 
 function getLastWord(chain) {
-  return chain.length > 0 ? chain[chain.length - 1] : '';
+  return chain.length > 0 ? chain[chain.length - 1] : "";
 }
 
 function getLastChar(word) {
-  return word ? word[word.length - 1] : '';
+  return word ? word[word.length - 1] : "";
 }
 
 function OnlineWaiting({ onCancel }) {
@@ -68,15 +66,22 @@ function OnlineWaiting({ onCancel }) {
   );
 }
 
-function Overlay({ title, subtitle, onRestart, onRestartLabel, onBack, onClose }) {
-  const won = title?.includes('赢') || title?.includes('胜');
+function Overlay({
+  title,
+  subtitle,
+  onRestart,
+  onRestartLabel,
+  onBack,
+  onClose,
+}) {
+  const won = title?.includes("赢") || title?.includes("胜");
   return (
     <GameResultOverlay
-      result={won ? 'win' : 'lose'}
+      result={won ? "win" : "lose"}
       title={title}
       subtitle={subtitle}
       onClose={onClose}
-      primaryLabel={onRestartLabel || '再来一局'}
+      primaryLabel={onRestartLabel || "再来一局"}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"
       onSecondaryPress={onBack}
@@ -89,18 +94,23 @@ function IdiomDetailModal({ idiom, visible, onClose }) {
 
   const detail = getIdiomDetail(idiom);
   const rows = [
-    ['拼音', detail?.pinyin],
-    ['解释', detail?.explanation],
-    ['出处', detail?.derivation],
-    ['例句', detail?.example],
-    ['简拼', detail?.abbreviation],
-  ].filter(([, value]) => Boolean(value && value !== '无' && value !== 'nan'));
+    ["拼音", detail?.pinyin],
+    ["解释", detail?.explanation],
+    ["出处", detail?.derivation],
+    ["例句", detail?.example],
+    ["简拼", detail?.abbreviation],
+  ].filter(([, value]) => Boolean(value && value !== "无" && value !== "nan"));
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={st.modalOverlay}>
         <View style={st.detailCard}>
-          <Text style={st.detailTitle}>{idiom || '成语介绍'}</Text>
+          <Text style={st.detailTitle}>{idiom || "成语介绍"}</Text>
           <ScrollView style={st.detailBody} showsVerticalScrollIndicator>
             {rows.length > 0 ? (
               rows.map(([label, value]) => (
@@ -123,23 +133,28 @@ function IdiomDetailModal({ idiom, visible, onClose }) {
 }
 
 function LookupModal({ visible, onClose, onOpenDetail }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const results = useMemo(
     () => searchIdiomsByPrefix(query.trim(), [], 40),
     [query],
   );
 
   useEffect(() => {
-    if (!visible) setQuery('');
+    if (!visible) setQuery("");
   }, [visible]);
 
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         style={st.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={st.lookupCard}>
           <View style={st.lookupHeader}>
@@ -156,7 +171,10 @@ function LookupModal({ visible, onClose, onOpenDetail }) {
             placeholderTextColor="#9aa3af"
             autoCorrect={false}
           />
-          <ScrollView style={st.lookupResults} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={st.lookupResults}
+            keyboardShouldPersistTaps="handled"
+          >
             {query.trim() ? (
               results.length > 0 ? (
                 results.map((word) => (
@@ -169,14 +187,18 @@ function LookupModal({ visible, onClose, onOpenDetail }) {
                     }}
                   >
                     <Text style={st.lookupWord}>{word}</Text>
-                    <Text style={st.lookupPinyin}>{getIdiomDetail(word)?.pinyin}</Text>
+                    <Text style={st.lookupPinyin}>
+                      {getIdiomDetail(word)?.pinyin}
+                    </Text>
                   </TouchableOpacity>
                 ))
               ) : (
                 <Text style={st.lookupEmpty}>没有找到匹配成语</Text>
               )
             ) : (
-              <Text style={st.lookupEmpty}>可按首字或前缀搜索，例如“一”“一心”。</Text>
+              <Text style={st.lookupEmpty}>
+                可按首字或前缀搜索，例如“一”“一心”。
+              </Text>
             )}
           </ScrollView>
         </View>
@@ -186,7 +208,8 @@ function LookupModal({ visible, onClose, onOpenDetail }) {
 }
 
 export default function IdiomChain() {
-  const { mode: launchMode, difficulty: launchDifficulty } = useLocalSearchParams();
+  const { mode: launchMode, difficulty: launchDifficulty } =
+    useLocalSearchParams();
   const requestedMode = Array.isArray(launchMode) ? launchMode[0] : launchMode;
   const requestedDifficulty = Array.isArray(launchDifficulty)
     ? launchDifficulty[0]
@@ -199,19 +222,19 @@ export default function IdiomChain() {
     (item) => item.key === requestedDifficulty,
   )
     ? requestedDifficulty
-    : 'normal';
+    : "normal";
   const [gameMode, setGameMode] = useState(initialMode);
   const [aiDifficulty, setAiDifficulty] = useState(initialDifficulty);
-  const [seedChar, setSeedChar] = useState('');
+  const [seedChar, setSeedChar] = useState("");
   const [chain, setChain] = useState([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [score, setScore] = useState(0);
-  const [hint, setHint] = useState('');
+  const [hint, setHint] = useState("");
   const [hintStep, setHintStep] = useState(0);
-  const [hintTarget, setHintTarget] = useState('');
-  const [message, setMessage] = useState('');
+  const [hintTarget, setHintTarget] = useState("");
+  const [message, setMessage] = useState("");
   const [showLookup, setShowLookup] = useState(false);
-  const [detailWord, setDetailWord] = useState('');
+  const [detailWord, setDetailWord] = useState("");
   const [gameOver, setGameOver] = useState(false);
   const [result, setResult] = useState(null);
   const [showLanModal, setShowLanModal] = useState(false);
@@ -252,15 +275,15 @@ export default function IdiomChain() {
 
   const resetGame = useCallback((mode = gameModeRef.current) => {
     const promptMode = mode === MODE.SOLO || mode === MODE.AI;
-    const first = promptMode ? '' : getRandomIdiom();
-    setSeedChar(promptMode ? getRandomStartChar() : '');
+    const first = promptMode ? "" : getRandomIdiom();
+    setSeedChar(promptMode ? getRandomStartChar() : "");
     setChain(promptMode ? [] : [first]);
     setScore(0);
-    setInput('');
-    setHint('');
+    setInput("");
+    setHint("");
     setHintStep(0);
-    setHintTarget('');
-    setMessage('');
+    setHintTarget("");
+    setMessage("");
     setGameOver(false);
     setResult(null);
     gameOverRef.current = false;
@@ -268,17 +291,17 @@ export default function IdiomChain() {
   }, []);
 
   const enterOnline = useCallback(() => {
-    if (onlineStatus === 'idle') {
+    if (onlineStatus === "idle") {
       setShowLanModal(true);
       return;
     }
-    if (onlineStatus === 'playing') {
-      alert('当前已有对局进行中');
+    if (onlineStatus === "playing") {
+      alert("当前已有对局进行中");
       return;
     }
     setGameMode(MODE.ONLINE);
     resetGame(MODE.ONLINE);
-    joinGame('idiom', {
+    joinGame("idiom", {
       onMove: (data) => {
         if (gameOverRef.current) return;
         if (data.idiom) {
@@ -297,7 +320,7 @@ export default function IdiomChain() {
             const next = [...current, idiom];
             if (data.win) {
               setResult({
-                title: '你被对手卡住了',
+                title: "你被对手卡住了",
                 subtitle: `对手接出「${idiom}」，当前共 ${next.length} 个成语`,
               });
               setGameOver(true);
@@ -306,29 +329,29 @@ export default function IdiomChain() {
             return next;
           });
           myTurnRef.current = true;
-          setMessage(data.win ? '本局结束' : '轮到你了');
+          setMessage(data.win ? "本局结束" : "轮到你了");
         } else if (data.first) {
           if (!IDIOM_SET.has(data.first)) return;
-          setSeedChar('');
+          setSeedChar("");
           setChain([data.first]);
           myTurnRef.current = true;
-          setMessage('轮到你了');
+          setMessage("轮到你了");
         }
       },
       onGameStart: (data) => {
         resetGame(MODE.ONLINE);
-        if (data.color === 'black') {
+        if (data.color === "black") {
           const first = getRandomIdiom();
-          setSeedChar('');
+          setSeedChar("");
           setChain([first]);
-          sendMsg({ type: 'move', first });
+          sendMsg({ type: "move", first });
           myTurnRef.current = false;
-          setMessage('等待对手接龙...');
+          setMessage("等待对手接龙...");
         } else {
           myTurnRef.current = false;
-          setSeedChar('');
+          setSeedChar("");
           setChain([]);
-          setMessage('等待对手出题...');
+          setMessage("等待对手出题...");
         }
       },
     });
@@ -353,11 +376,11 @@ export default function IdiomChain() {
 
   const handleBack = () => {
     if (gameMode === MODE.ONLINE) {
-      Alert.alert('退出对战', '确定要退出当前对局吗？', [
-        { text: '取消', style: 'cancel' },
+      Alert.alert("退出对战", "确定要退出当前对局吗？", [
+        { text: "取消", style: "cancel" },
         {
-          text: '确定退出',
-          style: 'destructive',
+          text: "确定退出",
+          style: "destructive",
           onPress: () => {
             leaveGame();
             backWithoutExitConfirm();
@@ -371,8 +394,14 @@ export default function IdiomChain() {
 
   useEffect(() => {
     if (gameModeRef.current === MODE.ONLINE && opponentLeft) {
-      Alert.alert('对手已退出', '对手已退出对战，你获胜了！', [
-        { text: '确定', onPress: () => { leaveGame(); backWithoutExitConfirm(); } },
+      Alert.alert("对手已退出", "对手已退出对战，你获胜了！", [
+        {
+          text: "确定",
+          onPress: () => {
+            leaveGame();
+            backWithoutExitConfirm();
+          },
+        },
       ]);
     }
   }, [opponentLeft, leaveGame]);
@@ -380,18 +409,22 @@ export default function IdiomChain() {
   const findHint = useCallback(() => {
     const requiredChar = getRequiredChar();
     if (!requiredChar) {
-      setHint('当前还没有可提示的开头字。');
+      setHint("当前还没有可提示的开头字。");
       return;
     }
 
     const used = chainRef.current;
     const canReuseTarget =
-      hintTarget && hintTarget[0] === requiredChar && !used.includes(hintTarget);
-    const target = canReuseTarget ? hintTarget : getHintIdiom(requiredChar, used);
+      hintTarget &&
+      hintTarget[0] === requiredChar &&
+      !used.includes(hintTarget);
+    const target = canReuseTarget
+      ? hintTarget
+      : getHintIdiom(requiredChar, used);
 
     if (!target) {
       setHint(`找不到以「${requiredChar}」开头的可用成语。`);
-      setHintTarget('');
+      setHintTarget("");
       setHintStep(0);
       return;
     }
@@ -400,12 +433,14 @@ export default function IdiomChain() {
     const detail = getIdiomDetail(target);
 
     if (nextStep === 1) {
-      setHint(`提示：${detail?.explanation || `这是一个以「${requiredChar}」开头的成语。`}`);
+      setHint(
+        `提示：${detail?.explanation || `这是一个以「${requiredChar}」开头的成语。`}`,
+      );
     } else if (nextStep === 2) {
       setHint(`再提示：${target.slice(0, 3)}...`);
     } else if (nextStep === 3) {
       const candidates = searchIdiomsByPrefix(requiredChar, used, 8);
-      setHint(`看看：${candidates.join('、') || target}`);
+      setHint(`看看：${candidates.join("、") || target}`);
     } else {
       setHint(`答案：${target}`);
     }
@@ -417,20 +452,22 @@ export default function IdiomChain() {
   const showCandidates = useCallback(() => {
     const requiredChar = getRequiredChar();
     if (!requiredChar) {
-      setHint('当前还没有可查看的开头字。');
+      setHint("当前还没有可查看的开头字。");
       return;
     }
     const candidates = searchIdiomsByPrefix(requiredChar, chainRef.current, 12);
-    setHint(candidates.length
-      ? `候选：${candidates.join('、')}`
-      : `没有找到以「${requiredChar}」开头的可用成语。`);
+    setHint(
+      candidates.length
+        ? `候选：${candidates.join("、")}`
+        : `没有找到以「${requiredChar}」开头的可用成语。`,
+    );
   }, [getRequiredChar]);
 
   const openCurrentDetail = useCallback(() => {
     const last = getLastWord(chainRef.current);
     const word = last || hintTarget;
     if (!word) {
-      setMessage('先接一个成语，或先点提示获得候选。');
+      setMessage("先接一个成语，或先点提示获得候选。");
       return;
     }
     setDetailWord(word);
@@ -442,20 +479,20 @@ export default function IdiomChain() {
     const activeMode = gameModeRef.current;
     const isOnline = activeMode === MODE.ONLINE;
     if (isOnline && !myTurnRef.current) {
-      setMessage('还没轮到你');
+      setMessage("还没轮到你");
       return;
     }
 
-    const trimmed = input.replace(/\s/g, '').trim();
+    const trimmed = input.replace(/\s/g, "").trim();
     const currentChain = chainRef.current;
     const requiredChar = getRequiredChar(currentChain);
 
     if (!trimmed) {
-      setMessage('请输入成语');
+      setMessage("请输入成语");
       return;
     }
     if (trimmed.length !== 4) {
-      setMessage('成语必须是四个字');
+      setMessage("成语必须是四个字");
       return;
     }
     if (!IDIOM_SET.has(trimmed)) {
@@ -463,7 +500,7 @@ export default function IdiomChain() {
       return;
     }
     if (currentChain.includes(trimmed)) {
-      setMessage('成语不能重复使用');
+      setMessage("成语不能重复使用");
       return;
     }
     if (requiredChar && trimmed[0] !== requiredChar) {
@@ -473,10 +510,10 @@ export default function IdiomChain() {
 
     const userChain = [...currentChain, trimmed];
     const nextScore = scoreRef.current + 10;
-    setInput('');
-    setHint('');
+    setInput("");
+    setHint("");
     setHintStep(0);
-    setHintTarget('');
+    setHintTarget("");
     setScore(nextScore);
 
     if (activeMode === MODE.AI) {
@@ -489,9 +526,9 @@ export default function IdiomChain() {
       if (!bot) {
         setChain(userChain);
         setScore(nextScore + 30);
-        setMessage('助手接不上了');
+        setMessage("助手接不上了");
         setResult({
-          title: '你赢了',
+          title: "你赢了",
           subtitle: `助手无法接「${getLastChar(trimmed)}」，本局 ${userChain.length} 个成语`,
         });
         setGameOver(true);
@@ -509,7 +546,7 @@ export default function IdiomChain() {
       } else {
         setMessage(`助手接：${bot}`);
         setResult({
-          title: '助手把你难住了',
+          title: "助手把你难住了",
           subtitle: `「${bot}」之后暂时没有可用成语`,
         });
         setGameOver(true);
@@ -519,18 +556,18 @@ export default function IdiomChain() {
     }
 
     setChain(userChain);
-    setMessage('接上了，得分 +10');
+    setMessage("接上了，得分 +10");
 
     if (isOnline) {
       const nextChar = getLastChar(trimmed);
       const opponentCanMove = getNextIdioms(nextChar, userChain).length > 0;
-      sendMsg({ type: 'move', idiom: trimmed, win: !opponentCanMove });
+      sendMsg({ type: "move", idiom: trimmed, win: !opponentCanMove });
       myTurnRef.current = false;
       if (opponentCanMove) {
-        setMessage('等待对手接龙...');
+        setMessage("等待对手接龙...");
       } else {
         setResult({
-          title: '你赢了',
+          title: "你赢了",
           subtitle: `对手无法接「${nextChar}」，本局 ${userChain.length} 个成语`,
         });
         setGameOver(true);
@@ -550,7 +587,14 @@ export default function IdiomChain() {
     } else {
       resetGame(gameMode);
     }
-  }, [gameMode, opponentRestart, restartSent, acceptRestart, offerRestart, resetGame]);
+  }, [
+    gameMode,
+    opponentRestart,
+    restartSent,
+    acceptRestart,
+    offerRestart,
+    resetGame,
+  ]);
 
   // Auto-start with SOLO mode when no params (detail page handles mode selection)
   useEffect(() => {
@@ -561,7 +605,7 @@ export default function IdiomChain() {
     }
   }, [gameMode, resetGame]);
 
-  if (gameMode === MODE.ONLINE && onlineStatus !== 'playing') {
+  if (gameMode === MODE.ONLINE && onlineStatus !== "playing") {
     return (
       <SafeAreaView style={st.container} edges={["bottom"]}>
         <GameHeader title="成语接龙" onBack={cancelMatch} />
@@ -573,17 +617,19 @@ export default function IdiomChain() {
   const isOnline = gameMode === MODE.ONLINE;
   const isAi = gameMode === MODE.AI;
   const isMyTurn = !isOnline || myTurnRef.current;
-  const modeLabel = isOnline ? '局域网' : isAi ? '人机' : '练习';
+  const modeLabel = isOnline ? "局域网" : isAi ? "人机" : "练习";
   const requiredChar = getRequiredChar(chain);
-  const candidateCount = requiredChar ? countNextIdioms(requiredChar, chain) : 0;
+  const candidateCount = requiredChar
+    ? countNextIdioms(requiredChar, chain)
+    : 0;
   const lastWord = getLastWord(chain);
 
   return (
     <SafeAreaView style={st.container} edges={["bottom"]}>
       <KeyboardAvoidingView
         style={st.keyboardAvoid}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
       >
         <GameHeader
           title={`成语接龙 · ${modeLabel}`}
@@ -612,21 +658,21 @@ export default function IdiomChain() {
 
         <View style={st.promptPanel}>
           <View style={st.promptCharWrap}>
-            <Text style={st.promptLabel}>{lastWord ? '末字' : '开局字'}</Text>
-            <Text style={st.promptChar}>{requiredChar || '-'}</Text>
+            <Text style={st.promptLabel}>{lastWord ? "末字" : "开局字"}</Text>
+            <Text style={st.promptChar}>{requiredChar || "-"}</Text>
           </View>
           <View style={st.promptCopy}>
             <Text style={st.promptTitle}>
               {isOnline && !isMyTurn
-                ? '等待对手接龙'
-                : `请以「${requiredChar || '？'}」开头`}
+                ? "等待对手接龙"
+                : `请以「${requiredChar || "？"}」开头`}
             </Text>
             <Text style={st.promptDesc}>
               {isAi
                 ? `人机难度：${DIFFICULTIES.find((item) => item.key === aiDifficulty)?.label}`
                 : lastWord
                   ? `上一个成语：${lastWord}`
-                  : '从随机开局字开始'}
+                  : "从随机开局字开始"}
             </Text>
           </View>
         </View>
@@ -646,7 +692,7 @@ export default function IdiomChain() {
               <View style={st.emptyChain}>
                 <Text style={st.emptyChainTitle}>还没有成语</Text>
                 <Text style={st.emptyChainText}>
-                  输入一个以「{requiredChar || '？'}」开头的四字成语开始。
+                  输入一个以「{requiredChar || "？"}」开头的四字成语开始。
                 </Text>
               </View>
             }
@@ -654,7 +700,7 @@ export default function IdiomChain() {
               const isAssistant = isAi && index % 2 === 1;
               const isOpp = isOnline && index > 0 && index % 2 === 1;
               const alignRight = isAssistant || isOpp;
-              const tag = isAssistant ? '助手' : isOpp ? '对手' : '你';
+              const tag = isAssistant ? "助手" : isOpp ? "对手" : "你";
               return (
                 <TouchableOpacity
                   style={[st.chainItem, alignRight && st.chainItemRight]}
@@ -664,7 +710,7 @@ export default function IdiomChain() {
                   <Text style={st.chainIdx}>{index + 1}</Text>
                   <View style={[st.idiomBox, alignRight && st.idiomBoxAlt]}>
                     <View style={st.wordRow}>
-                      {item.split('').map((char, ci) => (
+                      {item.split("").map((char, ci) => (
                         <Text
                           key={`${item}-${ci}`}
                           style={[
@@ -679,7 +725,9 @@ export default function IdiomChain() {
                         </Text>
                       ))}
                     </View>
-                    <Text style={[st.chainTag, alignRight && st.chainTagAlt]}>{tag}</Text>
+                    <Text style={[st.chainTag, alignRight && st.chainTagAlt]}>
+                      {tag}
+                    </Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -688,7 +736,7 @@ export default function IdiomChain() {
         </View>
 
         {message ? (
-          <Text style={[st.msg, message.includes('接上') && st.msgOk]}>
+          <Text style={[st.msg, message.includes("接上") && st.msgOk]}>
             {message}
           </Text>
         ) : null}
@@ -737,7 +785,10 @@ export default function IdiomChain() {
               <TouchableOpacity style={st.toolBtn} onPress={openCurrentDetail}>
                 <Text style={st.toolBtnText}>介绍</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={st.toolBtn} onPress={() => setShowLookup(true)}>
+              <TouchableOpacity
+                style={st.toolBtn}
+                onPress={() => setShowLookup(true)}
+              >
                 <Text style={st.toolBtnText}>查词</Text>
               </TouchableOpacity>
             </View>
@@ -759,18 +810,25 @@ export default function IdiomChain() {
           onRestart={isOnline ? handleRestart : () => resetGame(gameMode)}
           onRestartLabel={
             isOnline
-              ? opponentRestart ? '同意重新开始' : restartSent ? '已发送请求' : '重新开始'
-              : '再来一局'
+              ? opponentRestart
+                ? "同意重新开始"
+                : restartSent
+                  ? "已发送请求"
+                  : "重新开始"
+              : "再来一局"
           }
           onBack={handleBack}
-          onClose={() => { setGameOver(false); setResult(null); }}
+          onClose={() => {
+            setGameOver(false);
+            setResult(null);
+          }}
         />
       )}
 
       <IdiomDetailModal
         visible={Boolean(detailWord)}
         idiom={detailWord}
-        onClose={() => setDetailWord('')}
+        onClose={() => setDetailWord("")}
       />
 
       <LookupModal
@@ -783,7 +841,6 @@ export default function IdiomChain() {
         onClose={() => setShowLanModal(false)}
         onConnected={() => enterOnline()}
       />
-
     </SafeAreaView>
   );
 }
@@ -791,265 +848,323 @@ export default function IdiomChain() {
 const st = StyleSheet.create({
   container: sharedStyles.container,
   keyboardAvoid: { flex: 1 },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   restartBtn: sharedStyles.refreshBtn,
   restartText: sharedStyles.refreshBtnText,
 
   statsRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
     paddingHorizontal: 16,
     marginBottom: 10,
   },
   statBox: {
     flex: 1,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    borderColor: "rgba(139, 154, 190, 0.5)",
     borderRadius: 8,
     paddingVertical: 10,
-    alignItems: 'center',
+    alignItems: "center",
   },
-  statLabel: { color: '#d7def6', fontSize: 12, fontWeight: '700' },
-  statValue: { marginTop: 3, color: '#fff', fontSize: 20, fontWeight: '900' },
+  statLabel: { color: "#d7def6", fontSize: 12, fontWeight: "700" },
+  statValue: { marginTop: 3, color: "#fff", fontSize: 20, fontWeight: "900" },
   promptPanel: {
     marginHorizontal: 16,
     marginBottom: 10,
     borderRadius: 8,
-    backgroundColor: '#102a43',
+    backgroundColor: "#102a43",
     minHeight: 94,
     padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 14,
   },
   promptCharWrap: {
     width: 68,
     height: 68,
     borderRadius: 8,
-    backgroundColor: '#f2c94c',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#f2c94c",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  promptLabel: { color: '#4b3a00', fontSize: 11, fontWeight: '800' },
-  promptChar: { color: '#111827', fontSize: 34, fontWeight: '900', lineHeight: 42 },
+  promptLabel: { color: "#4b3a00", fontSize: 11, fontWeight: "800" },
+  promptChar: {
+    color: "#111827",
+    fontSize: 34,
+    fontWeight: "900",
+    lineHeight: 42,
+  },
   promptCopy: { flex: 1 },
-  promptTitle: { color: '#fff', fontSize: 19, fontWeight: '900' },
-  promptDesc: { marginTop: 7, color: '#cbd5e1', fontSize: 13, lineHeight: 18 },
+  promptTitle: { color: "#fff", fontSize: 19, fontWeight: "900" },
+  promptDesc: { marginTop: 7, color: "#cbd5e1", fontSize: 13, lineHeight: 18 },
   chainWrap: { flex: 1, paddingHorizontal: 16 },
   chainListContent: { flexGrow: 1, paddingBottom: 12 },
   emptyChain: {
     flex: 1,
     minHeight: 180,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.3)',
+    borderColor: "rgba(139, 154, 190, 0.3)",
     borderRadius: 8,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     paddingHorizontal: 20,
   },
-  emptyChainTitle: { fontSize: 18, fontWeight: '900', color: '#fff', marginBottom: 8 },
-  emptyChainText: { fontSize: 14, color: '#d7def6', textAlign: 'center', lineHeight: 20 },
+  emptyChainTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#fff",
+    marginBottom: 8,
+  },
+  emptyChainText: {
+    fontSize: 14,
+    color: "#d7def6",
+    textAlign: "center",
+    lineHeight: 20,
+  },
   chainItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     paddingVertical: 5,
-    alignSelf: 'flex-start',
-    maxWidth: '96%',
+    alignSelf: "flex-start",
+    maxWidth: "96%",
   },
-  chainItemRight: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
+  chainItemRight: { alignSelf: "flex-end", flexDirection: "row-reverse" },
   chainIdx: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#dbeafe',
-    textAlign: 'center',
+    backgroundColor: "#dbeafe",
+    textAlign: "center",
     lineHeight: 28,
     fontSize: 12,
-    fontWeight: '900',
-    color: '#1d4ed8',
+    fontWeight: "900",
+    color: "#1d4ed8",
   },
   idiomBox: {
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
-  idiomBoxAlt: { backgroundColor: 'rgba(17, 35, 33, 0.92)', borderColor: 'rgba(57, 231, 255, 0.3)' },
-  wordRow: { flexDirection: 'row', gap: 4 },
-  idiomChar: { fontSize: 19, fontWeight: '800', color: '#fff' },
-  altChar: { color: '#39e7ff' },
-  lastChar: { color: '#ff647a', fontWeight: '900' },
-  chainTag: { marginTop: 3, fontSize: 11, color: '#39e7ff', fontWeight: '800' },
-  chainTagAlt: { color: '#39e7ff' },
+  idiomBoxAlt: {
+    backgroundColor: "rgba(17, 35, 33, 0.92)",
+    borderColor: "rgba(57, 231, 255, 0.3)",
+  },
+  wordRow: { flexDirection: "row", gap: 4 },
+  idiomChar: { fontSize: 19, fontWeight: "800", color: "#fff" },
+  altChar: { color: "#39e7ff" },
+  lastChar: { color: "#ff647a", fontWeight: "900" },
+  chainTag: { marginTop: 3, fontSize: 11, color: "#39e7ff", fontWeight: "800" },
+  chainTagAlt: { color: "#39e7ff" },
   msg: {
-    textAlign: 'center',
+    textAlign: "center",
     fontSize: 14,
-    fontWeight: '800',
-    color: '#ff647a',
+    fontWeight: "800",
+    color: "#ff647a",
     paddingHorizontal: 16,
     marginBottom: 6,
   },
-  msgOk: { color: '#39e7ff' },
+  msgOk: { color: "#39e7ff" },
   hintBox: {
     marginHorizontal: 16,
-    backgroundColor: 'rgba(57, 231, 255, 0.1)',
+    backgroundColor: "rgba(57, 231, 255, 0.1)",
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(57, 231, 255, 0.3)',
+    borderColor: "rgba(57, 231, 255, 0.3)",
   },
-  hintText: { fontSize: 15, fontWeight: '700', color: '#39e7ff', lineHeight: 21, textAlign: 'center' },
+  hintText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#39e7ff",
+    lineHeight: 21,
+    textAlign: "center",
+  },
   inputPanel: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
-    backgroundColor: '#050611',
+    backgroundColor: "#050611",
     borderTopWidth: 1,
-    borderTopColor: 'rgba(139, 154, 190, 0.3)',
+    borderTopColor: "rgba(139, 154, 190, 0.3)",
   },
-  inputRow: { flexDirection: 'row', gap: 8 },
+  inputRow: { flexDirection: "row", gap: 8 },
   input: {
     flex: 1,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 18,
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-    color: '#fff',
+    borderColor: "rgba(139, 154, 190, 0.5)",
+    color: "#fff",
   },
   submitBtn: {
-    backgroundColor: '#39e7ff',
+    backgroundColor: "#39e7ff",
     borderRadius: 8,
     paddingHorizontal: 22,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
-  submitText: { color: '#050611', fontSize: 16, fontWeight: '900' },
-  toolRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  submitText: { color: "#050611", fontSize: 16, fontWeight: "900" },
+  toolRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   toolBtn: {
     flex: 1,
     height: 38,
     borderRadius: 8,
-    backgroundColor: 'rgba(13, 15, 33, 0.92)',
+    backgroundColor: "rgba(13, 15, 33, 0.92)",
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: "rgba(139, 154, 190, 0.5)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  toolBtnText: { color: '#d7def6', fontSize: 13, fontWeight: '900' },
+  toolBtnText: { color: "#d7def6", fontSize: 13, fontWeight: "900" },
   waitingTurn: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
     paddingVertical: 12,
     gap: 8,
   },
-  waitingTurnText: { fontSize: 14, color: '#d7def6', fontWeight: '700' },
-  waitingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 },
-  waitingText: { fontSize: 18, color: '#d7def6', fontWeight: '800' },
+  waitingTurnText: { fontSize: 14, color: "#d7def6", fontWeight: "700" },
+  waitingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 20,
+  },
+  waitingText: { fontSize: 18, color: "#d7def6", fontWeight: "800" },
   cancelBtn: {
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: "rgba(255,255,255,0.1)",
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
-  cancelBtnText: { fontSize: 16, color: '#d7def6', fontWeight: '800' },
+  cancelBtnText: { fontSize: 16, color: "#d7def6", fontWeight: "800" },
 
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15,23,42,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(15,23,42,0.55)",
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 100,
   },
   overlayCard: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 8,
     padding: 28,
-    alignItems: 'center',
+    alignItems: "center",
     width: Math.min(width - 48, 340),
-    shadowColor: '#0f172a',
+    shadowColor: "#0f172a",
     shadowOffset: { width: 0, height: 14 },
     shadowOpacity: 0.2,
     shadowRadius: 24,
     elevation: 10,
   },
-  overlayTitle: { fontSize: 24, fontWeight: '900', color: '#111827', marginBottom: 8, textAlign: 'center' },
-  overlaySubtitle: { fontSize: 15, color: '#4b5563', fontWeight: '700', marginBottom: 18, textAlign: 'center', lineHeight: 21 },
+  overlayTitle: {
+    fontSize: 24,
+    fontWeight: "900",
+    color: "#111827",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+  overlaySubtitle: {
+    fontSize: 15,
+    color: "#4b5563",
+    fontWeight: "700",
+    marginBottom: 18,
+    textAlign: "center",
+    lineHeight: 21,
+  },
   overlayBtn: {
-    backgroundColor: '#2f80ed',
+    backgroundColor: "#2f80ed",
     paddingHorizontal: 30,
     paddingVertical: 12,
     borderRadius: 8,
     marginBottom: 10,
   },
-  overlayBtnText: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  overlayBtnText: { color: "#fff", fontSize: 16, fontWeight: "900" },
   overlayBackBtn: { paddingVertical: 8 },
-  overlayBackText: { color: '#6b7280', fontSize: 14, fontWeight: '800' },
+  overlayBackText: { color: "#6b7280", fontSize: 14, fontWeight: "800" },
 
   modalOverlay: sharedStyles.helpModalOverlay,
   primaryBtn: sharedStyles.helpModalCloseBtn,
   primaryBtnText: sharedStyles.helpModalCloseText,
   detailCard: {
-    backgroundColor: 'rgba(13, 15, 33, 0.98)',
+    backgroundColor: "rgba(13, 15, 33, 0.98)",
     borderRadius: 8,
     padding: 22,
     width: Math.min(width - 40, 440),
     maxHeight: height * 0.78,
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
-  detailTitle: { fontSize: 26, fontWeight: '900', color: '#fff', textAlign: 'center', marginBottom: 14 },
+  detailTitle: {
+    fontSize: 26,
+    fontWeight: "900",
+    color: "#fff",
+    textAlign: "center",
+    marginBottom: 14,
+  },
   detailBody: { maxHeight: height * 0.55 },
   detailRow: { marginBottom: 14 },
-  detailLabel: { fontSize: 13, color: '#39e7ff', fontWeight: '900', marginBottom: 5 },
-  detailText: { fontSize: 15, color: '#d7def6', lineHeight: 23 },
+  detailLabel: {
+    fontSize: 13,
+    color: "#39e7ff",
+    fontWeight: "900",
+    marginBottom: 5,
+  },
+  detailText: { fontSize: 15, color: "#d7def6", lineHeight: 23 },
   lookupCard: {
-    backgroundColor: 'rgba(13, 15, 33, 0.98)',
+    backgroundColor: "rgba(13, 15, 33, 0.98)",
     borderRadius: 8,
     padding: 18,
     width: Math.min(width - 36, 460),
     maxHeight: height * 0.78,
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    borderColor: "rgba(139, 154, 190, 0.5)",
   },
   lookupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
-  lookupTitle: { fontSize: 21, fontWeight: '900', color: '#fff' },
+  lookupTitle: { fontSize: 21, fontWeight: "900", color: "#fff" },
   lookupClose: { paddingVertical: 6, paddingHorizontal: 8 },
-  lookupCloseText: { color: '#39e7ff', fontSize: 15, fontWeight: '900' },
+  lookupCloseText: { color: "#39e7ff", fontSize: 15, fontWeight: "900" },
   lookupInput: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: "rgba(255,255,255,0.06)",
     borderWidth: 1,
-    borderColor: 'rgba(139, 154, 190, 0.5)',
+    borderColor: "rgba(139, 154, 190, 0.5)",
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 16,
-    color: '#fff',
+    color: "#fff",
     marginBottom: 10,
   },
   lookupResults: { maxHeight: height * 0.52 },
   lookupItem: {
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(139, 154, 190, 0.2)',
+    borderBottomColor: "rgba(139, 154, 190, 0.2)",
   },
-  lookupWord: { fontSize: 18, color: '#fff', fontWeight: '900' },
-  lookupPinyin: { marginTop: 3, color: '#d7def6', fontSize: 13 },
-  lookupEmpty: { paddingVertical: 26, textAlign: 'center', color: '#d7def6', lineHeight: 22 },
+  lookupWord: { fontSize: 18, color: "#fff", fontWeight: "900" },
+  lookupPinyin: { marginTop: 3, color: "#d7def6", fontSize: 13 },
+  lookupEmpty: {
+    paddingVertical: 26,
+    textAlign: "center",
+    color: "#d7def6",
+    lineHeight: 22,
+  },
 });

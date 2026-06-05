@@ -2,21 +2,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useReducer, useRef } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { GameBoard } from "../../../components/codeandcode/GameBoard";
-import { LottieEffectLayer } from "../../../components/codeandcode/LottieEffectLayer";
-import { ScoreBar } from "../../../components/codeandcode/ScoreBar";
-import { SlotBar } from "../../../components/codeandcode/SlotBar";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
-import { GAME_MODES } from "../../../constants/codeandcode/config";
-import {
-  createInitialState,
-  gameReducer,
-} from "../../../constants/codeandcode/reducer";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { codeAudio } from "../../../utils/codeandcode/audio";
 import { codeHaptics } from "../../../utils/codeandcode/haptics";
 import { addGameReward } from "../../../utils/storage";
+
+import { GAME_MODES } from "./constants/config";
+import { createInitialState, gameReducer } from "./constants/reducer";
+
+import { GameBoard } from "./components/GameBoard";
+import { LottieEffectLayer } from "./components/LottieEffectLayer";
+import { ScoreBar } from "./components/ScoreBar";
+import { SlotBar } from "./components/SlotBar";
 
 export default function CodeAndCodeGame() {
   const { mode: launchMode } = useLocalSearchParams();
@@ -24,7 +23,11 @@ export default function CodeAndCodeGame() {
   const initialMode = Object.values(GAME_MODES).includes(requestedMode)
     ? requestedMode
     : GAME_MODES.BASIC;
-  const [state, dispatch] = useReducer(gameReducer, initialMode, createInitialState);
+  const [state, dispatch] = useReducer(
+    gameReducer,
+    initialMode,
+    createInitialState,
+  );
   const previousStatus = useRef("playing");
   const rewardGivenRef = useRef(false);
 

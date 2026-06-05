@@ -1,6 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "react";
 import {
   Pressable,
   SafeAreaView,
@@ -9,20 +15,21 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { DOGGODOG_SVG_ICONS } from "../../../components/doggodog/SvgIcons";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import PanGestureView from "../../../components/game/PanGestureView";
+import { sharedStyles } from "../../../constants/gameStyles";
+import { codeAudio } from "../../../utils/codeandcode/audio";
+import { codeHaptics } from "../../../utils/codeandcode/haptics";
+import { addGameReward } from "../../../utils/storage";
 import {
   DOG_CONFIG,
   DOG_DIFFICULTY,
   getDogColor,
   getDogGlow,
-} from "../../../constants/doggodog/config";
-import { sharedStyles } from "../../../constants/gameStyles";
-import { codeAudio } from "../../../utils/codeandcode/audio";
-import { codeHaptics } from "../../../utils/codeandcode/haptics";
-import { addGameReward } from "../../../utils/storage";
+} from "./constants/config";
+
+import { DOGGODOG_SVG_ICONS } from "./components/SvgIcons";
 
 const EMPTY = -1;
 
@@ -520,9 +527,7 @@ export default function DogGoDogGame() {
   );
   const draggingKeys = useMemo(
     () =>
-      new Set(
-        state.dragging?.chain.map((item) => `${item.r}-${item.c}`) ?? [],
-      ),
+      new Set(state.dragging?.chain.map((item) => `${item.r}-${item.c}`) ?? []),
     [state.dragging?.chain],
   );
   const candidateKeys = useMemo(
@@ -718,64 +723,48 @@ const Brick = React.memo(function Brick({
     [],
   );
 
-  const dragHandlers = useMemo(
-    () => {
-      const cancelQueuedDrag = () => {
-        if (dragFrame.current !== null) {
-          cancelAnimationFrame(dragFrame.current);
-          dragFrame.current = null;
-        }
+  const dragHandlers = useMemo(() => {
+    const cancelQueuedDrag = () => {
+      if (dragFrame.current !== null) {
+        cancelAnimationFrame(dragFrame.current);
+        dragFrame.current = null;
+      }
+      pendingDrag.current = null;
+    };
+    const queueDrag = (pan) => {
+      pendingDrag.current = {
+        type: "drag",
+        r,
+        c,
+        dx: pan.dx,
+        dy: pan.dy,
+        cell: step,
+      };
+      if (dragFrame.current !== null) return;
+      dragFrame.current = requestAnimationFrame(() => {
+        dragFrame.current = null;
+        const action = pendingDrag.current;
         pendingDrag.current = null;
-      };
-      const queueDrag = (pan) => {
-        pendingDrag.current = {
-          type: "drag",
-          r,
-          c,
-          dx: pan.dx,
-          dy: pan.dy,
-          cell: step,
-        };
-        if (dragFrame.current !== null) return;
-        dragFrame.current = requestAnimationFrame(() => {
-          dragFrame.current = null;
-          const action = pendingDrag.current;
-          pendingDrag.current = null;
-          if (action) dispatch(action);
-        });
-      };
+        if (action) dispatch(action);
+      });
+    };
 
-      return {
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => {
-          cancelQueuedDrag();
-          moved.current = false;
-        },
-        onPanResponderMove: (_, pan) => {
-          if (Math.abs(pan.dx) >= 6 || Math.abs(pan.dy) >= 6) {
-            moved.current = true;
-            queueDrag(pan);
-          }
-        },
-        onPanResponderRelease: (_, pan) => {
-          cancelQueuedDrag();
-          if (moved.current) {
-            dispatch({
-              type: "release",
-              r,
-              c,
-              dx: pan.dx,
-              dy: pan.dy,
-              cell: step,
-            });
-          } else {
-            dispatch({ type: "click", r, c });
-          }
-          onFeedback();
-        },
-        onPanResponderTerminate: (_, pan) => {
-          cancelQueuedDrag();
+    return {
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        cancelQueuedDrag();
+        moved.current = false;
+      },
+      onPanResponderMove: (_, pan) => {
+        if (Math.abs(pan.dx) >= 6 || Math.abs(pan.dy) >= 6) {
+          moved.current = true;
+          queueDrag(pan);
+        }
+      },
+      onPanResponderRelease: (_, pan) => {
+        cancelQueuedDrag();
+        if (moved.current) {
           dispatch({
             type: "release",
             r,
@@ -784,11 +773,24 @@ const Brick = React.memo(function Brick({
             dy: pan.dy,
             cell: step,
           });
-        },
-      };
-    },
-    [c, dispatch, onFeedback, r, step],
-  );
+        } else {
+          dispatch({ type: "click", r, c });
+        }
+        onFeedback();
+      },
+      onPanResponderTerminate: (_, pan) => {
+        cancelQueuedDrag();
+        dispatch({
+          type: "release",
+          r,
+          c,
+          dx: pan.dx,
+          dy: pan.dy,
+          cell: step,
+        });
+      },
+    };
+  }, [c, dispatch, onFeedback, r, step]);
 
   return (
     <PanGestureView

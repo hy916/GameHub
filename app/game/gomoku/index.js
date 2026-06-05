@@ -1,7 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   ActivityIndicator,
   Alert,
@@ -32,6 +31,7 @@ import ScaledGameBoard, {
 import { sharedStyles } from "../../../constants/gameStyles";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import { addGameReward } from "../../../utils/storage";
 import { getAIMove } from "./gomoku-ai";
 
@@ -56,7 +56,8 @@ const SOUND_KUAIDIAN = require("../../../assets/audio/kuaidian.mp3");
 const SOUND_NIHAO = require("../../../assets/audio/nihao.mp3");
 const GAME_ICON = require("../../../assets/images/icon.png");
 const VS_ICON = require("../../../assets/images/nexplay/ui-icons/vs-ring.png");
-const FRAME_IMAGE = require("../../../assets/images/gomoku/neon-frame.png");
+
+const FRAME_IMAGE = require("./img/neon-frame.png");
 
 const COLUMN_LABELS = "ABCDEFGHIJKLMNO".split("");
 const STAR_POINTS = [

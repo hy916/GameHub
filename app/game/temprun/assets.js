@@ -17,18 +17,18 @@ import { loadTextureAsync } from "expo-three";
  * 所以默认路径多加了一个 ../。
  */
 export const IMAGE_ASSETS = {
-  coin: require("../../../assets/images/temprun/coin.png"),
-  player: require("../../../assets/images/temprun/player.png"),
+  coin: require("./img/coin.png"),
+  player: require("./img/player.png"),
   trees: [
-    require("../../../assets/images/temprun/tree_1.png"),
-    require("../../../assets/images/temprun/tree_2.png"),
-    require("../../../assets/images/temprun/tree_3.png"),
-    require("../../../assets/images/temprun/tree_4.png"),
+    require("./img/tree_1.png"),
+    require("./img/tree_2.png"),
+    require("./img/tree_3.png"),
+    require("./img/tree_4.png"),
   ],
   obstacles: {
-    long: require("../../../assets/images/temprun/obstacle_long.png"),
-    slide: require("../../../assets/images/temprun/obstacle_slide.png"),
-    jump: require("../../../assets/images/temprun/obstacle_jump.png"),
+    long: require("./img/obstacle_long.png"),
+    slide: require("./img/obstacle_slide.png"),
+    jump: require("./img/obstacle_jump.png"),
   },
 };
 

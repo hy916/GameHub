@@ -8,7 +8,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { GAME_CONFIG } from "../../constants/codeandcode/config";
+import { GAME_CONFIG } from "../constants/config";
 import { CODEANDCODE_SVG_ICONS } from "./SvgIcons";
 
 export function CardTile({ tile, zIndex, onPick, onLockedPress }) {
@@ -39,7 +39,7 @@ export function CardTile({ tile, zIndex, onPick, onLockedPress }) {
     if (tile.isCover) {
       scale.value = withSequence(
         withTiming(0.94, { duration: 70 }),
-        withSpring(1)
+        withSpring(1),
       );
       onLockedPress?.();
       return;
@@ -49,7 +49,7 @@ export function CardTile({ tile, zIndex, onPick, onLockedPress }) {
       withTiming(1.08, { duration: 70 }),
       withTiming(0.78, { duration: 100 }, () => {
         runOnJS(onPick)(tile);
-      })
+      }),
     );
   };
 

@@ -1,7 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   Image,
@@ -18,6 +17,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
@@ -74,17 +74,17 @@ const ENEMY_CONFIG = {
 };
 
 const SPACE_ASSET_SLOTS = {
-  background: require("../../../assets/images/spaceshooter/background.png"),
-  playerFighter: require("../../../assets/images/spaceshooter/player.png"),
-  playerShieldFighter: require("../../../assets/images/spaceshooter/player-shield.png"),
-  playerSpreadFighter: require("../../../assets/images/spaceshooter/player-spread.png"),
-  enemyBasicFighter: require("../../../assets/images/spaceshooter/enemy.png"),
-  enemyFastFighter: require("../../../assets/images/spaceshooter/enemy.png"),
-  enemyRedFighter: require("../../../assets/images/spaceshooter/enemy.png"),
-  playerBullet: require("../../../assets/images/spaceshooter/bullet.png"),
+  background: require("./img/background.png"),
+  playerFighter: require("./img/player.png"),
+  playerShieldFighter: require("./img/player-shield.png"),
+  playerSpreadFighter: require("./img/player-spread.png"),
+  enemyBasicFighter: require("./img/enemy.png"),
+  enemyFastFighter: require("./img/enemy.png"),
+  enemyRedFighter: require("./img/enemy.png"),
+  playerBullet: require("./img/bullet.png"),
   enemyExplosion: null,
-  spreadPowerup: require("../../../assets/images/spaceshooter/powerup-spread.png"),
-  shieldPowerup: require("../../../assets/images/spaceshooter/powerup-shield.png"),
+  spreadPowerup: require("./img/powerup-spread.png"),
+  shieldPowerup: require("./img/powerup-shield.png"),
 };
 
 const SOUND_EXPLOSION = require("../../../assets/audio/feijibaozha.mp3");

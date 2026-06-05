@@ -23,8 +23,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 // 用横屏虚拟尺寸做游戏坐标，避免手机未完成旋转时仍按竖屏比例计算。
@@ -181,18 +181,18 @@ const TUNING_FIELDS = [
 ];
 
 const RUNNER_ASSETS = {
-  bgUnderground: require("../../../assets/images/runner/bg_underground.png"),
-  playerRun: require("../../../assets/images/runner/player_run.png"),
-  playerDuck: require("../../../assets/images/runner/player_duck.png"),
-  playerShielded: require("../../../assets/images/runner/player_shielded.png"),
-  shield: require("../../../assets/images/runner/power_shield.png"),
+  bgUnderground: require("./img/bg_underground.png"),
+  playerRun: require("./img/player_run.png"),
+  playerDuck: require("./img/player_duck.png"),
+  playerShielded: require("./img/player_shielded.png"),
+  shield: require("./img/power_shield.png"),
   obstacles: {
-    rock: require("../../../assets/images/runner/obstacle_rock.png"),
-    snail: require("../../../assets/images/runner/obstacle_snail.png"),
-    turtle: require("../../../assets/images/runner/obstacle_turtle.png"),
-    cactus: require("../../../assets/images/runner/obstacle_cactus.png"),
-    tire: require("../../../assets/images/runner/obstacle_tire.png"),
-    spider: require("../../../assets/images/runner/obstacle_spider.png"),
+    rock: require("./img/obstacle_rock.png"),
+    snail: require("./img/obstacle_snail.png"),
+    turtle: require("./img/obstacle_turtle.png"),
+    cactus: require("./img/obstacle_cactus.png"),
+    tire: require("./img/obstacle_tire.png"),
+    spider: require("./img/obstacle_spider.png"),
   },
 };
 

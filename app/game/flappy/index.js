@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   StyleSheet,
@@ -19,6 +18,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
@@ -62,8 +62,8 @@ const BEST_SCORE_KEY = "flappyBirdBestScore";
 const HAPTIC_THROTTLE_MS = 70;
 const SOUND_THROTTLE_MS = 50;
 
-const TOP_PIPE_IMAGE = require("../../../assets/images/flappy/top-pipe.png");
-const BOTTOM_PIPE_IMAGE = require("../../../assets/images/flappy/bottom-pipe.png");
+const TOP_PIPE_IMAGE = require("./img/top-pipe.png");
+const BOTTOM_PIPE_IMAGE = require("./img/bottom-pipe.png");
 const SOUND_CLICK = require("../../../assets/audio/dianji.mp3");
 
 const PipePair = memo(function PipePair({ pipe, distance }) {

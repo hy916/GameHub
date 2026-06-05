@@ -17,8 +17,6 @@ const neon = {
 const art = {
   pageBackground: require("../../assets/images/nexplay/page-background.png"),
   libraryTitle: require("../../assets/images/nexplay/library-title-art.png"),
-  portal: require("../../assets/images/spaceshooter/background.png"),
-  ship: require("../../assets/images/spaceshooter/player.png"),
   shooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
   login: require("../../assets/images/nexplay/login.png"),
 
@@ -51,7 +49,7 @@ const art = {
   flappy: require("../../assets/images/nexplay/optimized/flappy.jpg"),
   runner: require("../../assets/images/nexplay/optimized/runner.jpg"),
   spaceshooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
-  spacejump: require("../../app/game/spacejump/images/bg.png"),
+  spacejump: require("../../assets/images/nexplay/optimized/spacejump.jpg"),
   stickmanarcher: require("../../assets/images/nexplay/optimized/stickmanarcher.jpg"),
   bubble: require("../../assets/images/nexplay/optimized/bubble.jpg"),
   klotski: require("../../assets/images/nexplay/optimized/klotski.jpg"),
@@ -86,12 +84,7 @@ const uiIcons = {
   },
   vs: require("../../assets/images/nexplay/ui-icons/vs-ring.png"),
   searchGlow: require("../../assets/images/nexplay/ui-icons/search-glow.png"),
-  achievements: [
-    require("../../assets/images/nexplay/ui-icons/ach-newbie.png"),
-    require("../../assets/images/nexplay/ui-icons/ach-versus.png"),
-    require("../../assets/images/nexplay/ui-icons/ach-strategy.png"),
-    require("../../assets/images/nexplay/ui-icons/ach-champion.png"),
-  ],
+
   profile: {
     rank: require("../../assets/images/nexplay/ui-icons/func-rank.png"),
     favorite: require("../../assets/images/nexplay/ui-icons/func-favorite.png"),
