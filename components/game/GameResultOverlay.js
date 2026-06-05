@@ -9,9 +9,9 @@ import {
 import { profileArt } from "../nexplay/constants";
 
 const resultArt = {
-  win: require("../../assets/images/nexplay/ui-icons/victory.png"),
-  lose: require("../../assets/images/nexplay/ui-icons/defeat.png"),
-  draw: require("../../assets/images/nexplay/ui-icons/vs-ring.png"),
+  win: require("../../assets/images/nexplay/profile/victory.png"),
+  lose: require("../../assets/images/nexplay/profile/defeat.png"),
+  draw: require("../../assets/images/nexplay/profile/vs-ring.png"),
 };
 
 const resultConfig = {

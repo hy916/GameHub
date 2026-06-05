@@ -55,7 +55,7 @@ const SOUND_PLACE = require("../../../assets/audio/yinxiao.mp3");
 const SOUND_KUAIDIAN = require("../../../assets/audio/kuaidian.mp3");
 const SOUND_NIHAO = require("../../../assets/audio/nihao.mp3");
 const GAME_ICON = require("../../../assets/images/icon.png");
-const VS_ICON = require("../../../assets/images/nexplay/ui-icons/vs-ring.png");
+const VS_ICON = require("../../../assets/images/nexplay/profile/vs-ring.png");
 
 const FRAME_IMAGE = require("./img/neon-frame.png");
 

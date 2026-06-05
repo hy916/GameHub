@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const VS_ICON = require("../../assets/images/nexplay/ui-icons/vs-ring.png");
+const VS_ICON = require("../../assets/images/nexplay/profile/vs-ring.png");
 
 export default function GameHeader({
   title,
@@ -42,7 +42,7 @@ export default function GameHeader({
               <Ionicons name="refresh" size={20} color="#050611" />
             </TouchableOpacity>
           ) : (
-            rightContent ?? <View style={styles.placeholder} />
+            (rightContent ?? <View style={styles.placeholder} />)
           )}
         </View>
       </View>

@@ -17,7 +17,7 @@ import {
   Background,
   Gradient,
 } from "../components";
-import { featuredGames, getGameImage, profileArt, uiIcons } from "../constants";
+import { featuredGames, getGameImage, profileArt } from "../constants";
 import { getNexplayLayout } from "../responsive";
 import styles from "../styles";
 
@@ -142,10 +142,10 @@ function HeroCarousel({ games, openGameDetail, isTablet }) {
 
 function QuickActions({ onMode, isTablet }) {
   const actions = [
-    [uiIcons.feature.network, "随机匹配", "match"],
-    [uiIcons.feature.friends, "好友房间", "room"],
-    [uiIcons.feature.points, "段位匹配", "match"],
-    [uiIcons.feature.local, "本地双人", "room"],
+    [profileArt.feature.friends, "随机匹配", "match"],
+    [profileArt.feature.friends, "好友房间", "room"],
+    [profileArt.feature.friends, "段位匹配", "match"],
+    [profileArt.feature.friends, "本地双人", "room"],
   ];
   return (
     <View style={[styles.quickRow, isTablet && styles.quickRowTablet]}>
@@ -212,7 +212,12 @@ function HomeScreen({
   return (
     <Background tight tabletInset>
       <Header profile={profile} onNotify={openNotify} />
-      <View style={[styles.homeContent, layout.isTablet && styles.homeContentTablet]}>
+      <View
+        style={[
+          styles.homeContent,
+          layout.isTablet && styles.homeContentTablet,
+        ]}
+      >
         <HeroCarousel
           games={featuredGames}
           openGameDetail={openGameDetail}

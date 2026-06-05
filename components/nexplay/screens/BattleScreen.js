@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Text, TouchableOpacity, View } from "react-native";
 
 import { AssetIcon, Background, GomokuBoard, PlayerBadge } from "../components";
-import { neon, uiIcons } from "../constants";
+import { neon, profileArt } from "../constants";
 import styles from "../styles";
 
 function BattleScreen({ profile, setScreen }) {
@@ -17,7 +17,7 @@ function BattleScreen({ profile, setScreen }) {
           profile={profile}
         />
         <View style={styles.vsBlock}>
-          <AssetIcon source={uiIcons.vs} size={78} style={styles.vsAsset} />
+          <AssetIcon source={profileArt.vs} size={78} style={styles.vsAsset} />
           <Text style={styles.battleTime}>09:45</Text>
         </View>
         <PlayerBadge name="Tom" score="980" color={neon.red} />
@@ -55,4 +55,3 @@ function BattleScreen({ profile, setScreen }) {
 }
 
 export default BattleScreen;
-

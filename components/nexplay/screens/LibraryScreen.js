@@ -12,13 +12,22 @@ import {
 } from "react-native";
 
 import { Background } from "../components";
-import { art, gameLibrary, getGameImage, neon, playOptionConfig, uiIcons } from "../constants";
+import {
+  art,
+  gameLibrary,
+  getGameImage,
+  neon,
+  playOptionConfig,
+  profileArt,
+} from "../constants";
 import { getGridCardStyle, getNexplayLayout } from "../responsive";
 import styles from "../styles";
 
-const lanGameIds = new Set(Object.keys(playOptionConfig).filter(
-  (id) => playOptionConfig[id]?.options?.some(([key]) => key === "online")
-));
+const lanGameIds = new Set(
+  Object.keys(playOptionConfig).filter((id) =>
+    playOptionConfig[id]?.options?.some(([key]) => key === "online"),
+  ),
+);
 
 const tabs = [
   { label: "全部", icon: "apps" },
@@ -44,18 +53,19 @@ function LibraryScreen({ openGameDetail }) {
           ...counts,
           [game.tag]: (counts[game.tag] ?? 0) + 1,
         }),
-        { 全部: gameLibrary.length, 联机: gameLibrary.filter((g) => lanGameIds.has(g.id)).length },
+        {
+          全部: gameLibrary.length,
+          联机: gameLibrary.filter((g) => lanGameIds.has(g.id)).length,
+        },
       ),
     [],
   );
-  const visibleGames = useMemo(
-    () => {
-      if (activeTab === "全部") return gameLibrary;
-      if (activeTab === "联机") return gameLibrary.filter((game) => lanGameIds.has(game.id));
-      return gameLibrary.filter((game) => game.tag === activeTab);
-    },
-    [activeTab],
-  );
+  const visibleGames = useMemo(() => {
+    if (activeTab === "全部") return gameLibrary;
+    if (activeTab === "联机")
+      return gameLibrary.filter((game) => lanGameIds.has(game.id));
+    return gameLibrary.filter((game) => game.tag === activeTab);
+  }, [activeTab]);
   const filteredGames = useMemo(() => {
     const text = query.trim().toLowerCase();
     if (!text) return visibleGames;
@@ -103,7 +113,7 @@ function LibraryScreen({ openGameDetail }) {
           />
         </View>
         <Image
-          source={uiIcons.searchGlow}
+          source={profileArt.searchGlow}
           style={[
             styles.librarySearchArt,
             layout.isTablet && styles.librarySearchArtTablet,

@@ -69,39 +69,6 @@ const art = {
   wheel: require("../../assets/images/nexplay/optimized/wheel.jpg"),
 };
 
-const uiIcons = {
-  nav: {
-    home: require("../../assets/images/nexplay/ui-icons/nav-home.png"),
-    homeActive: require("../../assets/images/nexplay/ui-icons/nav-home-active.png"),
-    library: require("../../assets/images/nexplay/ui-icons/nav-library.png"),
-    libraryActive: require("../../assets/images/nexplay/ui-icons/nav-library-active.png"),
-    profile: require("../../assets/images/nexplay/ui-icons/nav-profile.png"),
-    profileActive: require("../../assets/images/nexplay/ui-icons/nav-profile-active.png"),
-  },
-  result: {
-    victory: require("../../assets/images/nexplay/ui-icons/victory.png"),
-    defeat: require("../../assets/images/nexplay/ui-icons/defeat.png"),
-  },
-  vs: require("../../assets/images/nexplay/ui-icons/vs-ring.png"),
-  searchGlow: require("../../assets/images/nexplay/ui-icons/search-glow.png"),
-
-  profile: {
-    rank: require("../../assets/images/nexplay/ui-icons/func-rank.png"),
-    favorite: require("../../assets/images/nexplay/ui-icons/func-favorite.png"),
-    recent: require("../../assets/images/nexplay/ui-icons/func-recent.png"),
-    settings: require("../../assets/images/nexplay/ui-icons/func-settings.png"),
-  },
-  feature: {
-    coin: require("../../assets/images/nexplay/ui-icons/func-coin.png"),
-    points: require("../../assets/images/nexplay/ui-icons/func-points.png"),
-    local: require("../../assets/images/nexplay/ui-icons/func-local.png"),
-    robot: require("../../assets/images/nexplay/ui-icons/func-robot.png"),
-    online: require("../../assets/images/nexplay/ui-icons/func-online.png"),
-    friends: require("../../assets/images/nexplay/ui-icons/func-friends.png"),
-    network: require("../../assets/images/nexplay/ui-icons/func-network.png"),
-  },
-};
-
 const avatarFrames = [
   require("../../assets/images/nexplay/profile/avatar-frame-1.png"),
   require("../../assets/images/nexplay/profile/avatar-frame-2.png"),
@@ -112,6 +79,29 @@ const avatarFrames = [
 ];
 
 const profileArt = {
+  nav: {
+    home: require("../../assets/images/nexplay/profile/nav-home.png"),
+    homeActive: require("../../assets/images/nexplay/profile/nav-home-active.png"),
+    library: require("../../assets/images/nexplay/profile/nav-library.png"),
+    libraryActive: require("../../assets/images/nexplay/profile/nav-library-active.png"),
+    profile: require("../../assets/images/nexplay/profile/nav-profile.png"),
+    profileActive: require("../../assets/images/nexplay/profile/nav-profile-active.png"),
+  },
+
+  result: {
+    victory: require("../../assets/images/nexplay/profile/victory.png"),
+    defeat: require("../../assets/images/nexplay/profile/defeat.png"),
+  },
+
+  vs: require("../../assets/images/nexplay/profile/vs-ring.png"),
+
+  searchGlow: require("../../assets/images/nexplay/profile/search-glow.png"),
+
+  feature: {
+    aibot: require("../../assets/images/nexplay/profile/ai-bot.jpg"),
+    friends: require("../../assets/images/nexplay/profile/friends.jpg"),
+  },
+
   rank: require("../../assets/images/nexplay/profile/rank-podium.jpg"),
   favorite: require("../../assets/images/nexplay/profile/rank-star.jpg"),
   recent: require("../../assets/images/nexplay/profile/recent-clock.jpg"),
@@ -657,8 +647,8 @@ const playOptionConfig = {
   gomoku: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "执黑先手挑战 AI"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   codeandcode: {
@@ -666,13 +656,13 @@ const playOptionConfig = {
     options: [
       [
         "basic",
-        uiIcons.feature.local,
+        profileArt.feature.friends,
         "基础关卡",
         "可解关卡，百分百存在通关解法",
       ],
       [
         "chance",
-        uiIcons.feature.points,
+        profileArt.feature.friends,
         "概率关卡",
         "30% 概率加入孤牌，可能无法通关",
       ],
@@ -684,110 +674,125 @@ const playOptionConfig = {
     options: [
       [
         "1",
-        uiIcons.feature.local,
+        profileArt.feature.friends,
         "第一章 · 紫沙荒原",
         "基础技能池 · 从第 1 关开始",
       ],
       [
         "2",
-        uiIcons.feature.points,
+        profileArt.feature.friends,
         "第二章 · 赤暮岩谷",
         "追加追踪、箭速与齐发技能",
       ],
-      ["3", uiIcons.feature.coin, "第三章 · 幽蓝冰原", "开放完整技能池"],
+      ["3", profileArt.feature.friends, "第三章 · 幽蓝冰原", "开放完整技能池"],
     ],
   },
   tictactoe: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "与 AI 对弈"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "与 AI 对弈"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   chinesechess: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "挑战象棋 AI"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "挑战象棋 AI"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   go: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "与围棋 AI 对局"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "与围棋 AI 对局"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   othello: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "执黑先手挑战 AI"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "执黑先手挑战 AI"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   animalchess: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "挑战斗兽棋 AI"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "挑战斗兽棋 AI"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   chess: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "挑战国际象棋 AI"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "挑战国际象棋 AI"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   rps: {
     title: "选择玩法",
     options: [
-      ["ai", uiIcons.feature.robot, "人机对战", "与 AI 快速出拳"],
-      ["online", uiIcons.feature.online, "局域网对战", "同一WiFi下对战"],
+      ["ai", profileArt.feature.aibot, "人机对战", "与 AI 快速出拳"],
+      ["online", profileArt.feature.friends, "局域网对战", "同一WiFi下对战"],
     ],
   },
   drawguess: {
     title: "选择玩法",
     options: [
-      ["online", uiIcons.feature.online, "局域网对战", "同WiFi画图猜词"],
+      ["online", profileArt.feature.friends, "局域网对战", "同WiFi画图猜词"],
     ],
   },
   blackjack: {
     title: "选择玩法",
     options: [
-      ["solo", uiIcons.feature.robot, "单人闯关", "和庄家比拼点数"],
-      ["online", uiIcons.feature.online, "局域网对战", "同WiFi同桌对战"],
+      ["solo", profileArt.feature.aibot, "单人闯关", "和庄家比拼点数"],
+      ["online", profileArt.feature.friends, "局域网对战", "同WiFi同桌对战"],
     ],
   },
   popstar: {
     title: "选择玩法",
     options: [
-      ["level", uiIcons.feature.local, "闯关模式", "目标积分 · 道具助力"],
-      ["endless", uiIcons.feature.points, "无限模式", "点击即消 · 顶部补满"],
+      ["level", profileArt.feature.friends, "闯关模式", "目标积分 · 道具助力"],
+      [
+        "endless",
+        profileArt.feature.friends,
+        "无限模式",
+        "点击即消 · 顶部补满",
+      ],
     ],
   },
   whacamole: {
     title: "选择玩法",
     options: [
-      ["countdown", uiIcons.feature.local, "倒计时模式", "60 秒内尽量获得高分"],
-      ["endless", uiIcons.feature.points, "无尽模式", "不限时间持续挑战纪录"],
-      ["lives", uiIcons.profile.favorite, "三条命模式", "失误三次后结束游戏"],
+      [
+        "countdown",
+        profileArt.feature.friends,
+        "倒计时模式",
+        "60 秒内尽量获得高分",
+      ],
+      [
+        "endless",
+        profileArt.feature.friends,
+        "无尽模式",
+        "不限时间持续挑战纪录",
+      ],
+      ["lives", profileArt.feature.friends, "三条命模式", "失误三次后结束游戏"],
     ],
   },
   chengyu: {
     title: "选择玩法",
     options: [
-      ["level", uiIcons.feature.local, "关卡闯关", "四重关卡 · 逐步进阶"],
-      ["daily", uiIcons.feature.coin, "每日挑战", "今日挑战 · 极难模式"],
-      ["story", uiIcons.feature.points, "典故图鉴", "查看已解锁成语典故"],
+      ["level", profileArt.feature.friends, "关卡闯关", "四重关卡 · 逐步进阶"],
+      ["daily", profileArt.feature.friends, "每日挑战", "今日挑战 · 极难模式"],
+      ["story", profileArt.feature.friends, "典故图鉴", "查看已解锁成语典故"],
     ],
   },
   idiom: {
     title: "选择玩法",
     options: [
-      ["solo", uiIcons.feature.local, "练习模式", "自由接龙积累词库"],
-      ["ai", uiIcons.feature.robot, "人机挑战", "助手会根据难度应答"],
-      ["online", uiIcons.feature.online, "局域网对战", "同WiFi成语接龙"],
+      ["solo", profileArt.feature.friends, "练习模式", "自由接龙积累词库"],
+      ["ai", profileArt.feature.aibot, "人机挑战", "助手会根据难度应答"],
+      ["online", profileArt.feature.friends, "局域网对战", "同WiFi成语接龙"],
     ],
   },
 };
@@ -1036,5 +1041,4 @@ export {
   playOptionConfig,
   profileArt,
   ranking,
-  uiIcons,
 };
