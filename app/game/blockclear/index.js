@@ -1,9 +1,8 @@
-import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
-  PanResponder,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -13,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -94,7 +94,7 @@ export default function BlockClearGame() {
   useEffect(() => {
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_POP, { volume: 0.3 });
+        const { sound } = await createGameSoundAsync(SOUND_POP, { volume: 0.3 });
         soundRef.current = sound;
       } catch {}
     })();
@@ -215,8 +215,8 @@ export default function BlockClearGame() {
     setGameOver(false);
   }, []);
 
-  const createPiecePanResponder = useCallback((piece, pieceIdx) => {
-    return PanResponder.create({
+  const createPieceGestureHandlers = useCallback((piece, pieceIdx) => {
+    return {
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
       onPanResponderTerminationRequest: () => false,
@@ -261,7 +261,7 @@ export default function BlockClearGame() {
       onPanResponderTerminate: () => {
         setDragState(null);
       },
-    });
+    };
   }, [cellSize, gameOver, canPlace, placePiece]);
 
   // Compute preview position from drag state
@@ -339,11 +339,11 @@ export default function BlockClearGame() {
         <View style={styles.piecesRow}>
           {pieces.map((piece, i) => {
             const isDragging = dragState?.pieceIdx === i;
-            const panResponder = createPiecePanResponder(piece, i);
+            const gestureHandlers = createPieceGestureHandlers(piece, i);
             return (
-              <View
+              <PanGestureView
                 key={i}
-                {...panResponder.panHandlers}
+                handlers={gestureHandlers}
                 style={[
                   styles.pieceWrap,
                   isDragging && styles.pieceDragging,
@@ -364,7 +364,7 @@ export default function BlockClearGame() {
                     </View>
                   ))}
                 </View>
-              </View>
+              </PanGestureView>
             );
           })}
         </View>

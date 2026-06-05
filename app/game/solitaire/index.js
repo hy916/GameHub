@@ -1,11 +1,10 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Alert,
   Dimensions,
-  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -368,8 +368,8 @@ function DraggableCard({
     disabledRef.current = disabled;
   }, [disabled]);
 
-  const panResponder = useRef(
-    PanResponder.create({
+  const dragHandlers = useMemo(
+    () => ({
       onStartShouldSetPanResponder: () => !disabledRef.current,
       onMoveShouldSetPanResponder: () => !disabledRef.current,
       onPanResponderGrant: () => {
@@ -414,12 +414,13 @@ function DraggableCard({
         dragStartedRef.current = false;
       },
     }),
-  ).current;
+    [cardIdx, onDragEnd, onDragMove, onDragStart, onTap, pileIdx, source],
+  );
 
   return (
-    <View style={style} {...panResponder.panHandlers}>
+    <PanGestureView style={style} handlers={dragHandlers}>
       {children}
-    </View>
+    </PanGestureView>
   );
 }
 
@@ -444,7 +445,7 @@ export default function SolitaireGame() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 })
+    createGameSoundAsync(SOUND_KAPAI, { volume: 0.3 })
       .then(({ sound }) => {
         if (cancelled) {
           sound.unloadAsync().catch(() => {});

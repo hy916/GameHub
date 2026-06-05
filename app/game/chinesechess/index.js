@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   ActivityIndicator,
   Alert,
@@ -464,11 +464,11 @@ export default function ChineseChessGame() {
   useEffect(() => {
     const loadSounds = async () => {
       try {
-        const { sound: moveSound } = await Audio.Sound.createAsync(
+        const { sound: moveSound } = await createGameSoundAsync(
           require("../../../assets/audio/xqluozi.mp3"),
         );
         moveSoundRef.current = moveSound;
-        const { sound: captureSound } = await Audio.Sound.createAsync(
+        const { sound: captureSound } = await createGameSoundAsync(
           require("../../../assets/audio/xqchizi.mp3"),
         );
         captureSoundRef.current = captureSound;

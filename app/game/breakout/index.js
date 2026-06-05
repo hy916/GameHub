@@ -1,10 +1,9 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
-  PanResponder,
   StyleSheet,
   Text,
   View,
@@ -19,6 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -235,7 +235,7 @@ export default function BreakoutGame() {
   useEffect(() => {
     let cancelled = false;
 
-    Audio.Sound.createAsync(SOUND_CLEAR, { volume: 0.3 })
+    createGameSoundAsync(SOUND_CLEAR, { volume: 0.3 })
       .then(({ sound }) => {
         if (!cancelled) clearSoundRef.current = sound;
       })
@@ -465,8 +465,8 @@ export default function BreakoutGame() {
     };
   }, [gameLoop]);
 
-  const panResponder = useRef(
-    PanResponder.create({
+  const paddleHandlers = useMemo(
+    () => ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderMove: (_, g) => {
@@ -485,7 +485,8 @@ export default function BreakoutGame() {
         }
       },
     }),
-  ).current;
+    [setPaddlePosition],
+  );
 
   const handleBack = useCallback(() => {
     triggerHaptic();
@@ -568,7 +569,7 @@ export default function BreakoutGame() {
         <Text style={styles.livesText}>{"❤️".repeat(Math.max(0, lives))}</Text>
       </View>
 
-      <View style={styles.gameArea} {...panResponder.panHandlers}>
+      <PanGestureView style={styles.gameArea} handlers={paddleHandlers}>
         {bricks.map((b, i) =>
           b.alive ? (
             <View
@@ -592,7 +593,7 @@ export default function BreakoutGame() {
 
         <Animated.View style={[styles.ball, ballAnimStyle]} />
         <Animated.View style={[styles.paddle, paddleAnimStyle]} />
-      </View>
+      </PanGestureView>
 
       {!running && !gameOver && !gameWon && (
         <View style={styles.tapHint}>

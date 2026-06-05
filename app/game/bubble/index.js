@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Canvas,
   Circle,
@@ -7,13 +8,11 @@ import {
   Rect,
   vec,
 } from "@shopify/react-native-skia";
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
-  PanResponder,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -23,6 +22,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { addGameReward } from "../../../utils/storage";
 import {
   BASE_HEIGHT,
@@ -103,11 +103,11 @@ export default function BubbleShooterScreen() {
 
     async function loadSounds() {
       try {
-        const { sound: bgm } = await Audio.Sound.createAsync(SOUND_BGM, {
+        const { sound: bgm } = await createGameSoundAsync(SOUND_BGM, {
           isLooping: true,
           volume: 0.25,
         });
-        const { sound: pop } = await Audio.Sound.createAsync(SOUND_POP, {
+        const { sound: pop } = await createGameSoundAsync(SOUND_POP, {
           volume: 0.45,
         });
 
@@ -273,24 +273,23 @@ export default function BubbleShooterScreen() {
     [boardScale, flying],
   );
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => statusRef.current === "playing",
-        onMoveShouldSetPanResponder: () => statusRef.current === "playing",
-        onPanResponderGrant: (e) => {
-          const { locationX, locationY } = e.nativeEvent;
-          updateAim(locationX, locationY);
-        },
-        onPanResponderMove: (e) => {
-          const { locationX, locationY } = e.nativeEvent;
-          updateAim(locationX, locationY);
-        },
-        onPanResponderRelease: (e) => {
-          const { locationX, locationY } = e.nativeEvent;
-          shootAt(locationX, locationY);
-        },
-      }),
+  const aimHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => statusRef.current === "playing",
+      onMoveShouldSetPanResponder: () => statusRef.current === "playing",
+      onPanResponderGrant: (e) => {
+        const { locationX, locationY } = e.nativeEvent;
+        updateAim(locationX, locationY);
+      },
+      onPanResponderMove: (e) => {
+        const { locationX, locationY } = e.nativeEvent;
+        updateAim(locationX, locationY);
+      },
+      onPanResponderRelease: (e) => {
+        const { locationX, locationY } = e.nativeEvent;
+        shootAt(locationX, locationY);
+      },
+    }),
     [shootAt, updateAim],
   );
 
@@ -343,9 +342,9 @@ export default function BubbleShooterScreen() {
         }
       />
       <View style={styles.body} onLayout={handleBodyLayout}>
-        <View
+        <PanGestureView
           style={[styles.stage, { width: boardW, height: boardH }]}
-          {...panResponder.panHandlers}
+          handlers={aimHandlers}
         >
           <Canvas style={StyleSheet.absoluteFill}>
             <Group transform={[{ scale: boardScale }]}>
@@ -429,7 +428,7 @@ export default function BubbleShooterScreen() {
               />
             </View>
           )}
-        </View>
+        </PanGestureView>
       </View>
 
       {status !== "playing" && status !== "ready" && (

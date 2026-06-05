@@ -1,9 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   StyleSheet,
@@ -201,7 +201,7 @@ export default function FlappyGame() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_CLICK, { volume: 0.3 }).then(({ sound }) => {
+    createGameSoundAsync(SOUND_CLICK, { volume: 0.3 }).then(({ sound }) => {
       if (!cancelled) soundRef.current = sound;
       else sound.unloadAsync();
     });

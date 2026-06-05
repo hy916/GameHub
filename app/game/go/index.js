@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Alert,
   Dimensions,
@@ -269,7 +269,7 @@ export default function GoGame() {
     let mounted = true;
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_PLACE, {
+        const { sound } = await createGameSoundAsync(SOUND_PLACE, {
           volume: 0.5,
         });
         if (mounted) soundRef.current = sound;

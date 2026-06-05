@@ -1,9 +1,8 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
-  PanResponder,
   StyleSheet,
   Text,
   View,
@@ -23,6 +22,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_EAT = require("../../../assets/audio/chi.mp3");
@@ -316,7 +316,7 @@ export default function SnakeGame() {
   useEffect(() => {
     let cancelled = false;
 
-    Audio.Sound.createAsync(SOUND_EAT, { volume: 0.3 })
+    createGameSoundAsync(SOUND_EAT, { volume: 0.3 })
       .then(({ sound }) => {
         if (cancelled) {
           sound.unloadAsync();
@@ -479,22 +479,21 @@ export default function SnakeGame() {
     setDirection(newDir);
   }, []);
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, g) =>
-          Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
-        onPanResponderRelease: (_, g) => {
-          const { dx, dy } = g;
-          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-          if (Math.abs(dx) > Math.abs(dy)) {
-            changeDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
-          } else {
-            changeDirection(dy > 0 ? DIR.DOWN : DIR.UP);
-          }
-        },
-      }),
+  const swipeHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
+      onPanResponderRelease: (_, g) => {
+        const { dx, dy } = g;
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          changeDirection(dx > 0 ? DIR.RIGHT : DIR.LEFT);
+        } else {
+          changeDirection(dy > 0 ? DIR.DOWN : DIR.UP);
+        }
+      },
+    }),
     [changeDirection],
   );
 
@@ -571,10 +570,10 @@ export default function SnakeGame() {
         <Text style={styles.speedText}>速度：{speedLevel}</Text>
       </View>
 
-      <View
+      <PanGestureView
         style={styles.boardWrap}
         onLayout={handleBoardWrapLayout}
-        {...panResponder.panHandlers}
+        handlers={swipeHandlers}
       >
         <View style={[styles.boardFrame, dynamicStyles.boardFrame]}>
           <View style={[styles.board, dynamicStyles.board]}>
@@ -664,7 +663,7 @@ export default function SnakeGame() {
             )}
           </View>
         </View>
-      </View>
+      </PanGestureView>
 
       {(gameOver || gameWon) && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>

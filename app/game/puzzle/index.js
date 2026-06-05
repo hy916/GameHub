@@ -1,14 +1,13 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Alert,
   Dimensions,
   Image,
   Modal,
-  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import Svg, { ClipPath, Defs, Path, Image as SvgImage } from "react-native-svg";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import GameHeader from "../../../components/game/GameHeader";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_POP = require("../../../assets/audio/pop.mp3");
@@ -749,36 +749,35 @@ function DraggableTrayPiece({
   piece,
   pieceSize,
 }) {
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (event) => {
-          const { pageX, pageY } = event.nativeEvent;
-          onDragStart(piece.id, pageX, pageY, pieceSize);
-        },
-        onPanResponderMove: (event) => {
-          const { pageX, pageY } = event.nativeEvent;
-          onDragMove(pageX, pageY);
-        },
-        onPanResponderRelease: (event) => {
-          const { pageX, pageY } = event.nativeEvent;
-          onDragEnd(piece.id, pageX, pageY);
-        },
-        onPanResponderTerminate: () => {
-          onDragEnd(piece.id, null, null);
-        },
-      }),
+  const dragHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (event) => {
+        const { pageX, pageY } = event.nativeEvent;
+        onDragStart(piece.id, pageX, pageY, pieceSize);
+      },
+      onPanResponderMove: (event) => {
+        const { pageX, pageY } = event.nativeEvent;
+        onDragMove(pageX, pageY);
+      },
+      onPanResponderRelease: (event) => {
+        const { pageX, pageY } = event.nativeEvent;
+        onDragEnd(piece.id, pageX, pageY);
+      },
+      onPanResponderTerminate: () => {
+        onDragEnd(piece.id, null, null);
+      },
+    }),
     [onDragEnd, onDragMove, onDragStart, piece.id, pieceSize],
   );
 
   const padding = getPiecePadding(pieceSize);
 
   return (
-    <View
-      {...panResponder.panHandlers}
+    <PanGestureView
+      handlers={dragHandlers}
       style={[
         styles.trayPiece,
         {
@@ -794,7 +793,7 @@ function DraggableTrayPiece({
         piece={piece}
         pieceSize={pieceSize}
       />
-    </View>
+    </PanGestureView>
   );
 }
 
@@ -861,7 +860,7 @@ export default function PuzzleGame() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_POP, { volume: 0.3 }).then(({ sound }) => {
+    createGameSoundAsync(SOUND_POP, { volume: 0.3 }).then(({ sound }) => {
       if (!cancelled) soundRef.current = sound;
     });
     return () => {
@@ -883,7 +882,7 @@ export default function PuzzleGame() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_WRONG, { volume: 0.3 }).then(({ sound }) => {
+    createGameSoundAsync(SOUND_WRONG, { volume: 0.3 }).then(({ sound }) => {
       if (!cancelled) wrongSoundRef.current = sound;
     });
     return () => {

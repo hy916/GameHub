@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { Audio } from 'expo-av';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Image,
   StyleSheet,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addGameReward, getPopstarMaxLevel, savePopstarMaxLevel } from '@/utils/storage';
+import { addGameReward, getPopstarMaxLevel, savePopstarMaxLevel } from '../../../utils/storage';
 
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
@@ -243,11 +243,11 @@ export default function PopStarGame() {
   useEffect(() => {
     (async () => {
       try {
-        const { sound: s1 } = await Audio.Sound.createAsync(SOUND_SELECT, { volume: 0.4 });
+        const { sound: s1 } = await createGameSoundAsync(SOUND_SELECT, { volume: 0.4 });
         selectSound.current = s1;
       } catch {}
       try {
-        const { sound: s2 } = await Audio.Sound.createAsync(SOUND_CLEAR, { volume: 0.5 });
+        const { sound: s2 } = await createGameSoundAsync(SOUND_CLEAR, { volume: 0.5 });
         clearSound.current = s2;
       } catch {}
     })();

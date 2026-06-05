@@ -1,5 +1,4 @@
-import { Audio } from "expo-av";
-
+import { configureGameAudioAsync, createGameSoundAsync } from "../gameAudio";
 const SOUND_SOURCES = {
   tap: require("../../assets/audio/dianji.mp3"),
   match: require("../../assets/audio/clear.mp3"),
@@ -14,7 +13,7 @@ let bgm = null;
 
 export const codeAudio = {
   async init() {
-    await Audio.setAudioModeAsync({
+    await configureGameAudioAsync({
       playsInSilentModeIOS: true,
       shouldDuckAndroid: true,
       staysActiveInBackground: false,
@@ -28,7 +27,7 @@ export const codeAudio = {
     try {
       let sound = soundCache.get(name);
       if (!sound) {
-        const created = await Audio.Sound.createAsync(source, { volume: 0.75 });
+        const created = await createGameSoundAsync(source, { volume: 0.75 });
         sound = created.sound;
         soundCache.set(name, sound);
       }
@@ -42,7 +41,7 @@ export const codeAudio = {
     if (bgm) return;
 
     try {
-      const created = await Audio.Sound.createAsync(BGM_SOURCE, {
+      const created = await createGameSoundAsync(BGM_SOURCE, {
         isLooping: true,
         volume: 0.22,
         shouldPlay: true,

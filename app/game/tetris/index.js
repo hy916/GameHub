@@ -1,10 +1,9 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
-  PanResponder,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,6 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import ScaledGameBoard, {
   useGameBoardScale,
 } from "../../../components/game/ScaledGameBoard";
@@ -169,7 +169,7 @@ function useLoadedSound(source, volume = 0.3) {
   useEffect(() => {
     let cancelled = false;
 
-    Audio.Sound.createAsync(source, { volume })
+    createGameSoundAsync(source, { volume })
       .then(({ sound }) => {
         if (cancelled) {
           sound.unloadAsync().catch(() => {});
@@ -443,8 +443,8 @@ export default function TetrisGame() {
     lockPieceAt(row, pos.col);
   }, [collides, lockPieceAt, playSwooshSound]);
 
-  const panResponder = useRef(
-    PanResponder.create({
+  const swipeHandlers = useMemo(
+    () => ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 15 || Math.abs(g.dy) > 15,
@@ -461,7 +461,8 @@ export default function TetrisGame() {
         }
       },
     }),
-  ).current;
+    [hardDrop, moveLeft, moveRight, rotate],
+  );
 
   const startGame = useCallback(
     (diff = difficulty, ctrl = controlMode) => {
@@ -620,9 +621,10 @@ export default function TetrisGame() {
       </View>
 
       <View style={styles.boardArea}>
-        <View
+        <PanGestureView
           style={styles.boardWrap}
-          {...(controlMode === "swipe" ? panResponder.panHandlers : {})}
+          enabled={controlMode === "swipe"}
+          handlers={swipeHandlers}
         >
           <ScaledGameBoard
             width={BOARD_WIDTH}
@@ -638,7 +640,7 @@ export default function TetrisGame() {
               <Text style={styles.pauseText}>已暂停</Text>
             </View>
           )}
-        </View>
+        </PanGestureView>
       </View>
 
       {gameOver && (

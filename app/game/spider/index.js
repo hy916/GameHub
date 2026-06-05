@@ -1,11 +1,10 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Animated,
-  PanResponder,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const SOUND_KAPAI = require("../../../assets/audio/kapai.mp3");
@@ -328,7 +328,7 @@ export default function SpiderSolitaireGame() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 })
+    createGameSoundAsync(SOUND_KAPAI, { volume: 0.3 })
       .then(({ sound }) => {
         if (cancelled) {
           sound.unloadAsync().catch(() => {});
@@ -855,76 +855,75 @@ function DraggableCard({
     }
   }, []);
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: (_, gesture) =>
+  const dragHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dx) > DRAG_MOVE_THRESHOLD ||
+        Math.abs(gesture.dy) > DRAG_MOVE_THRESHOLD,
+      onMoveShouldSetPanResponderCapture: () => false,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (evt) => {
+        dragActiveRef.current = false;
+        grantPageRef.current = {
+          x: evt.nativeEvent.pageX,
+          y: evt.nativeEvent.pageY,
+        };
+        lastMovePageXRef.current = evt.nativeEvent.pageX;
+        clearLongPressTimer();
+        if (!draggable) return;
+        longPressTimerRef.current = setTimeout(() => {
+          dragActiveRef.current = beginDrag(
+            col,
+            cardIdx,
+            grantPageRef.current.x,
+            grantPageRef.current.y,
+          );
+          longPressTimerRef.current = null;
+        }, DRAG_LONG_PRESS_MS);
+      },
+      onPanResponderMove: (evt, gesture) => {
+        lastMovePageXRef.current = evt.nativeEvent.pageX;
+        if (dragActiveRef.current) {
+          moveDrag(gesture.dx, gesture.dy);
+          return;
+        }
+        if (
           Math.abs(gesture.dx) > DRAG_MOVE_THRESHOLD ||
-          Math.abs(gesture.dy) > DRAG_MOVE_THRESHOLD,
-        onMoveShouldSetPanResponderCapture: () => false,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (evt) => {
-          dragActiveRef.current = false;
-          grantPageRef.current = {
-            x: evt.nativeEvent.pageX,
-            y: evt.nativeEvent.pageY,
-          };
-          lastMovePageXRef.current = evt.nativeEvent.pageX;
+          Math.abs(gesture.dy) > DRAG_MOVE_THRESHOLD
+        ) {
           clearLongPressTimer();
-          if (!draggable) return;
-          longPressTimerRef.current = setTimeout(() => {
-            dragActiveRef.current = beginDrag(
-              col,
-              cardIdx,
-              grantPageRef.current.x,
-              grantPageRef.current.y,
-            );
-            longPressTimerRef.current = null;
-          }, DRAG_LONG_PRESS_MS);
-        },
-        onPanResponderMove: (evt, gesture) => {
-          lastMovePageXRef.current = evt.nativeEvent.pageX;
-          if (dragActiveRef.current) {
-            moveDrag(gesture.dx, gesture.dy);
-            return;
-          }
-          if (
-            Math.abs(gesture.dx) > DRAG_MOVE_THRESHOLD ||
-            Math.abs(gesture.dy) > DRAG_MOVE_THRESHOLD
-          ) {
-            clearLongPressTimer();
-          }
-        },
-        onPanResponderRelease: (evt) => {
-          clearLongPressTimer();
-          if (dragActiveRef.current) {
-            endDrag(
-              col,
-              cardIdx,
-              evt.nativeEvent.pageX ?? lastMovePageXRef.current,
-              evt.nativeEvent.pageY ?? grantPageRef.current.y,
-            );
-          } else {
-            tapCard(col, cardIdx);
-          }
-          dragActiveRef.current = false;
-        },
-        onPanResponderTerminate: (evt) => {
-          clearLongPressTimer();
-          if (dragActiveRef.current) {
-            endDrag(
-              col,
-              cardIdx,
-              evt?.nativeEvent?.pageX ?? lastMovePageXRef.current,
-              evt?.nativeEvent?.pageY ?? grantPageRef.current.y,
-            );
-          }
-          dragActiveRef.current = false;
-        },
-        onShouldBlockNativeResponder: () => true,
-      }),
+        }
+      },
+      onPanResponderRelease: (evt) => {
+        clearLongPressTimer();
+        if (dragActiveRef.current) {
+          endDrag(
+            col,
+            cardIdx,
+            evt.nativeEvent.pageX ?? lastMovePageXRef.current,
+            evt.nativeEvent.pageY ?? grantPageRef.current.y,
+          );
+        } else {
+          tapCard(col, cardIdx);
+        }
+        dragActiveRef.current = false;
+      },
+      onPanResponderTerminate: (evt) => {
+        clearLongPressTimer();
+        if (dragActiveRef.current) {
+          endDrag(
+            col,
+            cardIdx,
+            evt?.nativeEvent?.pageX ?? lastMovePageXRef.current,
+            evt?.nativeEvent?.pageY ?? grantPageRef.current.y,
+          );
+        }
+        dragActiveRef.current = false;
+      },
+      onShouldBlockNativeResponder: () => true,
+    }),
     [
       beginDrag,
       cardIdx,
@@ -938,8 +937,8 @@ function DraggableCard({
   );
 
   return (
-    <View
-      {...panResponder.panHandlers}
+    <PanGestureView
+      handlers={dragHandlers}
       style={[
         st.cardWrap,
         {
@@ -958,7 +957,7 @@ function DraggableCard({
         glowing={glowing}
         metrics={metrics}
       />
-    </View>
+    </PanGestureView>
   );
 }
 

@@ -15,6 +15,7 @@ import { useLan } from '../../../contexts/LanContext';
 import GameResultOverlay from '../../../components/game/GameResultOverlay';
 import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
 import { addGameReward } from '../../../utils/storage';
@@ -126,6 +127,15 @@ export default function DrawGuessGame() {
     if (phase === 'online_playing') {
       sendMsg({ type: 'move', drawStroke: { points: newStroke.points, color: newStroke.color } });
     }
+  };
+
+  const drawHandlers = {
+    onStartShouldSetPanResponder: () => role === 'draw' && !gameOver,
+    onMoveShouldSetPanResponder: () => role === 'draw' && !gameOver,
+    onPanResponderGrant: handleTouchStart,
+    onPanResponderMove: handleTouchMove,
+    onPanResponderRelease: handleTouchEnd,
+    onPanResponderTerminate: handleTouchEnd,
   };
 
   // 当前绘制中的笔触
@@ -371,10 +381,9 @@ export default function DrawGuessGame() {
       )}
 
       {/* 画布 */}
-      <View style={[st.canvas,{width:CANVAS_W,height:CANVAS_H}]}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+      <PanGestureView
+        style={[st.canvas,{width:CANVAS_W,height:CANVAS_H}]}
+        handlers={drawHandlers}
       >
         {dotElements.current.map(d => (
           <View key={d.key} pointerEvents="none" style={{
@@ -383,7 +392,7 @@ export default function DrawGuessGame() {
             backgroundColor:d.color,
           }} />
         ))}
-      </View>
+      </PanGestureView>
 
       {/* 底部输入 */}
       <View style={st.bottom}>

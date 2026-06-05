@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   ActivityIndicator,
   Alert,
@@ -197,7 +197,7 @@ export default function TicTacToeGame() {
   useEffect(() => {
     const loadSound = async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(
+        const { sound } = await createGameSoundAsync(
           require("../../../assets/audio/jinziqi.mp3"),
         );
         clickSoundRef.current = sound;

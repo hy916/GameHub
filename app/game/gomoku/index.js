@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   ActivityIndicator,
   Alert,
@@ -602,7 +602,7 @@ export default function GomokuGame() {
     let mounted = true;
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_PLACE, {
+        const { sound } = await createGameSoundAsync(SOUND_PLACE, {
           volume: 0.5,
         });
         if (mounted) soundRef.current = sound;
@@ -631,7 +631,7 @@ export default function GomokuGame() {
     const phrase = PHRASES.find((p) => p.key === key);
     if (!phrase) return;
     try {
-      const { sound } = await Audio.Sound.createAsync(phrase.audio, {
+      const { sound } = await createGameSoundAsync(phrase.audio, {
         volume: 0.7,
       });
       phraseSoundRef.current = sound;

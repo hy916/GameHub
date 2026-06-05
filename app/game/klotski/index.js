@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   StyleSheet,
@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
 import { addGameReward } from "../../../utils/storage";
@@ -404,7 +405,7 @@ export default function KlotskiGame() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_MOVE, { volume: 0.3 }).then(({ sound }) => {
+    createGameSoundAsync(SOUND_MOVE, { volume: 0.3 }).then(({ sound }) => {
       if (!cancelled) soundRef.current = sound;
     });
     return () => {
@@ -657,6 +658,18 @@ export default function KlotskiGame() {
     setDragOffset(null);
   }, [playMoveSound]);
 
+  const boardDragHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => !wonRef.current,
+      onMoveShouldSetPanResponder: () => !wonRef.current,
+      onPanResponderGrant: handleTouchStart,
+      onPanResponderMove: handleTouchMove,
+      onPanResponderRelease: handleTouchEnd,
+      onPanResponderTerminate: handleTouchEnd,
+    }),
+    [handleTouchEnd, handleTouchMove, handleTouchStart],
+  );
+
   const currentLayout = LAYOUTS[layoutIdx];
 
   return (
@@ -725,9 +738,10 @@ export default function KlotskiGame() {
 
       {/* Board */}
       <View style={s.boardWrap}>
-        <View
+        <PanGestureView
           ref={boardRef}
           style={s.board}
+          handlers={boardDragHandlers}
           onLayout={() => {
             if (boardRef.current) {
               boardRef.current.measure((x, y, w, h, pageX, pageY) => {
@@ -740,9 +754,6 @@ export default function KlotskiGame() {
               });
             }
           }}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
         >
           {/* Grid lines */}
           {Array.from({ length: ROWS + 1 }, (_, i) => (
@@ -797,7 +808,7 @@ export default function KlotskiGame() {
               </View>
             );
           })}
-        </View>
+        </PanGestureView>
       </View>
 
       <GameResultOverlay

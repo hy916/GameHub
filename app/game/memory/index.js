@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   StyleSheet,
@@ -193,7 +193,7 @@ export default function Game() {
   useEffect(() => {
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(
+        const { sound } = await createGameSoundAsync(
           require("../../../assets/audio/yinxiao.mp3"),
           { volume: 0.5 },
         );

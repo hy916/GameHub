@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   ActivityIndicator,
   Alert,
@@ -280,7 +280,7 @@ export default function Blackjack() {
 
   useEffect(() => {
     let cancelled = false;
-    Audio.Sound.createAsync(SOUND_KAPAI, { volume: 0.3 })
+    createGameSoundAsync(SOUND_KAPAI, { volume: 0.3 })
       .then(({ sound }) => {
         if (cancelled) {
           sound.unloadAsync().catch(() => {});

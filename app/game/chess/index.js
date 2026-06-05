@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   ActivityIndicator,
   Dimensions,
@@ -10,7 +11,6 @@ import {
   Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Audio } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLan } from '../../../contexts/LanContext';
 import { backWithoutExitConfirm } from '../../../hooks/useExitConfirm';
@@ -312,11 +312,11 @@ export default function ChessGame() {
   useEffect(() => {
     const loadSounds = async () => {
       try {
-        const { sound: moveSound } = await Audio.Sound.createAsync(
+        const { sound: moveSound } = await createGameSoundAsync(
           require('../../../assets/audio/xqluozi.mp3'),
         );
         moveSoundRef.current = moveSound;
-        const { sound: captureSound } = await Audio.Sound.createAsync(
+        const { sound: captureSound } = await createGameSoundAsync(
           require('../../../assets/audio/xqchizi.mp3'),
         );
         captureSoundRef.current = captureSound;

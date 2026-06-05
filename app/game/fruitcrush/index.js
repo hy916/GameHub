@@ -1,9 +1,8 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
-  PanResponder,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -13,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -440,7 +440,7 @@ export default function FruitCrushGame() {
     let mounted = true;
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_POP, {
+        const { sound } = await createGameSoundAsync(SOUND_POP, {
           volume: 0.35,
         });
         if (mounted) soundRef.current = sound;
@@ -658,42 +658,37 @@ export default function FruitCrushGame() {
     [selected, tryMove],
   );
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, gestureState) =>
-          Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
-        onPanResponderGrant: (event) => {
-          const { locationX, locationY } = event.nativeEvent;
-          swipeStartRef.current = getCellFromLocation(
-            locationX,
-            locationY,
-            cell,
-          );
-        },
-        onPanResponderRelease: (event, gestureState) => {
-          const start = swipeStartRef.current;
-          swipeStartRef.current = null;
-          if (!start) return;
+  const swipeHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
+      onPanResponderGrant: (event) => {
+        const { locationX, locationY } = event.nativeEvent;
+        swipeStartRef.current = getCellFromLocation(locationX, locationY, cell);
+      },
+      onPanResponderRelease: (event, gestureState) => {
+        const start = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!start) return;
 
-          const target = getTargetBySwipe(
-            start,
-            gestureState.dx,
-            gestureState.dy,
-          );
-          if (target && isInsideBoard(target.r, target.c)) {
-            tryMove(start, target);
-            return;
-          }
+        const target = getTargetBySwipe(
+          start,
+          gestureState.dx,
+          gestureState.dy,
+        );
+        if (target && isInsideBoard(target.r, target.c)) {
+          tryMove(start, target);
+          return;
+        }
 
-          const { locationX, locationY } = event.nativeEvent;
-          handleTap(getCellFromLocation(locationX, locationY, cell));
-        },
-        onPanResponderTerminate: () => {
-          swipeStartRef.current = null;
-        },
-      }),
+        const { locationX, locationY } = event.nativeEvent;
+        handleTap(getCellFromLocation(locationX, locationY, cell));
+      },
+      onPanResponderTerminate: () => {
+        swipeStartRef.current = null;
+      },
+    }),
     [cell, handleTap, tryMove],
   );
 
@@ -769,9 +764,9 @@ export default function FruitCrushGame() {
         {!!hintText && <Text style={styles.hintText}>{hintText}</Text>}
         {combo > 1 && <Text style={styles.comboText}>COMBO ×{combo}</Text>}
 
-        <View
+        <PanGestureView
           style={[styles.board, { width: boardSize, height: boardSize }]}
-          {...panResponder.panHandlers}
+          handlers={swipeHandlers}
         >
           {board.map((row, r) =>
             row.map((tile, c) => {
@@ -811,7 +806,7 @@ export default function FruitCrushGame() {
               );
             }),
           )}
-        </View>
+        </PanGestureView>
       </View>
 
       {gameResult && (

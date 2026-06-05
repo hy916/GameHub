@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Audio } from "expo-av";
 import { router } from "expo-router";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import { configureGameAudioAsync, createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Platform,
   Pressable,
@@ -121,14 +121,14 @@ function getRestartButton(w, h) {
 class SoundPool {
   async loadOne(key, source, status) {
     try {
-      const { sound } = await Audio.Sound.createAsync(source, status);
+      const { sound } = await createGameSoundAsync(source, status);
       this[key] = sound;
     } catch {}
   }
 
   async load() {
     try {
-      await Audio.setAudioModeAsync({
+      await configureGameAudioAsync({
         playsInSilentModeIOS: true,
         shouldDuckAndroid: true,
       });

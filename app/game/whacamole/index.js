@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   ScrollView,
@@ -144,7 +144,7 @@ export default function WhackAMoleGame() {
   useEffect(() => {
     const loadSounds = async () => {
       try {
-        const { sound: hit } = await Audio.Sound.createAsync(
+        const { sound: hit } = await createGameSoundAsync(
           // TODO: 替换为击中音效文件
           require("../../../assets/audio/dazhong.mp3"),
           { shouldPlay: false, volume: 0.5 },
@@ -155,7 +155,7 @@ export default function WhackAMoleGame() {
       }
 
       try {
-        const { sound: miss } = await Audio.Sound.createAsync(
+        const { sound: miss } = await createGameSoundAsync(
           // TODO: 替换为失败音效文件
           require("../../../assets/audio/weidazhong.mp3"),
           { shouldPlay: false, volume: 0.4 },

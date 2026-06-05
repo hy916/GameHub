@@ -1,15 +1,19 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
-  PanResponder,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import {
+  Gesture,
+  GestureDetector,
+} from "react-native-gesture-handler";
 import Animated, {
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -239,7 +243,7 @@ export default function Game2048() {
     let cancelled = false;
     let soundObj = null;
 
-    Audio.Sound.createAsync(SOUND_POP, { volume: 0.32 })
+    createGameSoundAsync(SOUND_POP, { volume: 0.32 })
       .then(({ sound }) => {
         soundObj = sound;
         if (!cancelled) soundRef.current = sound;
@@ -297,14 +301,13 @@ export default function Game2048() {
     [playMergeSound],
   );
 
-  const panResponder = useMemo(
+  const swipeGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, g) =>
-          Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8,
-        onPanResponderRelease: (_, g) => {
-          const { dx, dy } = g;
+      Gesture.Pan()
+        .minDistance(8)
+        .onEnd((event) => {
+          const dx = event.translationX;
+          const dy = event.translationY;
           if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
 
           const dir =
@@ -316,9 +319,8 @@ export default function Game2048() {
                 ? "down"
                 : "up";
 
-          doMove(dir);
-        },
-      }),
+          runOnJS(doMove)(dir);
+        }),
     [doMove],
   );
 
@@ -362,42 +364,55 @@ export default function Game2048() {
         </View>
       </View>
 
-      <View style={st.boardWrap} {...panResponder.panHandlers}>
-        <ScaledGameBoard width={BOARD_W} height={BOARD_W} scale={boardScale}>
-          <View style={st.boardBg}>
-            {Array.from({ length: SIZE * SIZE }, (_, i) => (
-              <View
-                key={`bg-${i}`}
-                style={[
-                  st.bgCell,
-                  {
-                    left: GAP + (i % SIZE) * (CELL + GAP),
-                    top: GAP + Math.floor(i / SIZE) * (CELL + GAP),
-                    width: CELL,
-                    height: CELL,
-                  },
-                ]}
-              />
-            ))}
+      <GestureDetector gesture={swipeGesture}>
+        <View style={st.boardWrap}>
+          <ScaledGameBoard width={BOARD_W} height={BOARD_W} scale={boardScale}>
+            <View style={st.boardBg}>
+              {Array.from({ length: SIZE * SIZE }, (_, i) => (
+                <View
+                  key={`bg-${i}`}
+                  style={[
+                    st.bgCell,
+                    {
+                      left: GAP + (i % SIZE) * (CELL + GAP),
+                      top: GAP + Math.floor(i / SIZE) * (CELL + GAP),
+                      width: CELL,
+                      height: CELL,
+                    },
+                  ]}
+                />
+              ))}
 
-            <View style={st.boardFg} pointerEvents="none">
-              {board.map((row, ri) =>
-                row.map((v, ci) =>
-                  v !== 0 ? (
-                    <Tile key={`${ri}-${ci}-${v}`} value={v} row={ri} col={ci} />
-                  ) : null,
-                ),
-              )}
+              <View style={st.boardFg} pointerEvents="none">
+                {board.map((row, ri) =>
+                  row.map((v, ci) =>
+                    v !== 0 ? (
+                      <Tile
+                        key={`${ri}-${ci}-${v}`}
+                        value={v}
+                        row={ri}
+                        col={ci}
+                      />
+                    ) : null,
+                  ),
+                )}
+              </View>
             </View>
-          </View>
-        </ScaledGameBoard>
-      </View>
+          </ScaledGameBoard>
+        </View>
+      </GestureDetector>
       <GameResultOverlay
         visible={gameOver || (won && !keepPlaying)}
-        onClose={() => { setGameOver(false); setWon(false); }}
+        onClose={() => {
+          setGameOver(false);
+          setWon(false);
+        }}
         result={won && !keepPlaying ? "win" : "lose"}
         title={won && !keepPlaying ? "达成 2048！" : "游戏结束"}
-        reward={{ coins: won && !keepPlaying ? 10 : 5, exp: won && !keepPlaying ? 10 : 5 }}
+        reward={{
+          coins: won && !keepPlaying ? 10 : 5,
+          exp: won && !keepPlaying ? 10 : 5,
+        }}
         stats={[
           { label: "得分", value: score },
           { label: "最高", value: best },

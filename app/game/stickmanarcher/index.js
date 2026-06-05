@@ -1,3 +1,4 @@
+import { configureGameAudioAsync, createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Canvas,
   Circle,
@@ -13,7 +14,6 @@ import {
   Text as SkiaText,
   vec,
 } from "@shopify/react-native-skia";
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -1833,7 +1833,7 @@ export default function StickmanArcherGame() {
 
     const loadSounds = async () => {
       try {
-        await Audio.setAudioModeAsync({
+        await configureGameAudioAsync({
           playsInSilentModeIOS: true,
           shouldDuckAndroid: true,
           staysActiveInBackground: false,
@@ -1841,7 +1841,7 @@ export default function StickmanArcherGame() {
         });
 
         for (const [key, source] of Object.entries(SOUND_ASSETS)) {
-          const { sound } = await Audio.Sound.createAsync(source, {
+          const { sound } = await createGameSoundAsync(source, {
             shouldPlay: false,
             volume: SOUND_VOLUME[key] ?? 0.7,
           });

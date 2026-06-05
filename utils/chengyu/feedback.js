@@ -1,5 +1,10 @@
-import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
+import {
+  configureGameAudioAsync,
+  createGameSoundAsync,
+  replayGameSoundAsync,
+  unloadGameSoundsAsync,
+} from '../gameAudio';
 
 const SOUND_ASSETS = {
   click: require('../../assets/audio/dianji.mp3'),
@@ -15,7 +20,7 @@ let bgmSound = null;
 
 export async function preloadGameSounds() {
   try {
-    await Audio.setAudioModeAsync({
+    await configureGameAudioAsync({
       allowsRecordingIOS: false,
       staysActiveInBackground: false,
       playsInSilentModeIOS: true,
@@ -26,11 +31,14 @@ export async function preloadGameSounds() {
         .filter(([, asset]) => !!asset)
         .map(async ([key, asset]) => {
           if (cache.has(key)) return;
-          const { sound } = await Audio.Sound.createAsync(asset, { shouldPlay: false, volume: key === 'bgm' ? 0.35 : 0.8 });
+          const { sound } = await createGameSoundAsync(asset, {
+            shouldPlay: false,
+            volume: key === 'bgm' ? 0.35 : 0.8,
+          });
           cache.set(key, sound);
         })
     );
-  } catch (e) {
+  } catch {
     // 音效不是核心流程，失败时静默降级。
   }
 }
@@ -39,9 +47,8 @@ export async function playSound(name) {
   try {
     const sound = cache.get(name);
     if (!sound) return;
-    await sound.setPositionAsync(0);
-    await sound.playAsync();
-  } catch (e) {}
+    await replayGameSoundAsync(sound);
+  } catch {}
 }
 
 export async function startBgm() {
@@ -51,7 +58,7 @@ export async function startBgm() {
     bgmSound = sound;
     await bgmSound.setIsLoopingAsync(true);
     await bgmSound.playAsync();
-  } catch (e) {}
+  } catch {}
 }
 
 export async function stopBgm() {
@@ -59,15 +66,15 @@ export async function stopBgm() {
     if (!bgmSound) return;
     await bgmSound.stopAsync();
     bgmSound = null;
-  } catch (e) {}
+  } catch {}
 }
 
 export async function unloadGameSounds() {
   try {
-    await Promise.all(Array.from(cache.values()).map(sound => sound.unloadAsync()));
+    await unloadGameSoundsAsync(Array.from(cache.values()));
     cache.clear();
     bgmSound = null;
-  } catch (e) {}
+  } catch {}
 }
 
 export const haptic = {

@@ -1,4 +1,3 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +7,7 @@ import GameHeader from "../../../components/game/GameHeader";
 import LanRoomModal from "../../../components/game/LanRoomModal";
 import { useLan } from "../../../contexts/LanContext";
 import { backWithoutExitConfirm } from "../../../hooks/useExitConfirm";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   GameOverlay,
   OnlineWaiting,
@@ -68,7 +68,7 @@ export default function OthelloGame() {
 
   useEffect(() => {
     let mounted = true;
-    Audio.Sound.createAsync(SOUND_PLACE, { volume: 0.6 }).then(({ sound }) => {
+    createGameSoundAsync(SOUND_PLACE, { volume: 0.6 }).then(({ sound }) => {
       if (mounted) soundRef.current = sound;
     });
     return () => {

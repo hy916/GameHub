@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import {
-  PanResponder,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
 import { DOGGODOG_SVG_ICONS } from "../../../components/doggodog/SvgIcons";
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import {
   DOG_CONFIG,
   DOG_DIFFICULTY,
@@ -718,7 +718,7 @@ const Brick = React.memo(function Brick({
     [],
   );
 
-  const panResponder = useMemo(
+  const dragHandlers = useMemo(
     () => {
       const cancelQueuedDrag = () => {
         if (dragFrame.current !== null) {
@@ -745,7 +745,7 @@ const Brick = React.memo(function Brick({
         });
       };
 
-      return PanResponder.create({
+      return {
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
@@ -785,14 +785,14 @@ const Brick = React.memo(function Brick({
             cell: step,
           });
         },
-      });
+      };
     },
     [c, dispatch, onFeedback, r, step],
   );
 
   return (
-    <View
-      {...panResponder.panHandlers}
+    <PanGestureView
+      handlers={dragHandlers}
       style={[
         styles.brick,
         {
@@ -824,7 +824,7 @@ const Brick = React.memo(function Brick({
         color="#fff"
         accent={getDogGlow(type)}
       />
-    </View>
+    </PanGestureView>
   );
 });
 

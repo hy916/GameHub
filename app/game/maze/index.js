@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { COLORS, sharedStyles } from "../../../constants/gameStyles";
 import { addGameReward } from "../../../utils/storage";
 
@@ -318,7 +319,6 @@ export default function Game() {
   const launchHandledRef = useRef(false);
   const posRef = useRef([0, 0]);
   const wonRef = useRef(false);
-  const swipeRef = useRef(null);
 
   const size = difficulty ? DIFFICULTY[difficulty].size : 0;
   const availableBoard = Math.max(
@@ -432,6 +432,29 @@ export default function Game() {
   const moveRef = useRef(move);
   moveRef.current = move;
 
+  const mazeSwipeHandlers = useMemo(
+    () => ({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dx) > 8 || Math.abs(gesture.dy) > 8,
+      onPanResponderRelease: (_, gesture) => {
+        const { dx, dy } = gesture;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+
+        if (Math.max(absDx, absDy) <= 15) return;
+
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (absDx > absDy) {
+          moveRef.current(0, dx > 0 ? 1 : -1);
+        } else {
+          moveRef.current(dy > 0 ? 1 : -1, 0);
+        }
+      },
+    }),
+    [],
+  );
+
   const goBack = useCallback(() => {
     setMaze(null);
     if (timerRef.current) clearInterval(timerRef.current);
@@ -483,7 +506,7 @@ export default function Game() {
       </View>
 
       <View style={st.boardWrap}>
-        <View
+        <PanGestureView
           style={[
             st.board,
             {
@@ -492,31 +515,7 @@ export default function Game() {
               borderWidth: wallThick * 2,
             },
           ]}
-          onTouchStart={(e) => {
-            const t = e.nativeEvent.touches?.[0];
-            if (t) swipeRef.current = { x: t.pageX, y: t.pageY };
-          }}
-          onTouchEnd={(e) => {
-            if (!swipeRef.current) return;
-            const t = e.nativeEvent.changedTouches?.[0];
-            if (!t) {
-              swipeRef.current = null;
-              return;
-            }
-            const dx = t.pageX - swipeRef.current.x;
-            const dy = t.pageY - swipeRef.current.y;
-            const absDx = Math.abs(dx);
-            const absDy = Math.abs(dy);
-            if (Math.max(absDx, absDy) > 15) {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              if (absDx > absDy) {
-                moveRef.current(0, dx > 0 ? 1 : -1);
-              } else {
-                moveRef.current(dy > 0 ? 1 : -1, 0);
-              }
-            }
-            swipeRef.current = null;
-          }}
+          handlers={mazeSwipeHandlers}
         >
           <MazeWalls
             maze={maze}
@@ -532,7 +531,7 @@ export default function Game() {
               wallThick={wallThick}
             />
           )}
-        </View>
+        </PanGestureView>
       </View>
 
       <GameResultOverlay

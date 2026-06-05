@@ -1,8 +1,8 @@
-import { getSpotdiffMaxLevel, saveSpotdiffMaxLevel } from "@/utils/storage";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Audio } from "expo-av";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
+import { configureGameAudioAsync, createGameSoundAsync } from "../../../utils/gameAudio";
+import { getSpotdiffMaxLevel, saveSpotdiffMaxLevel } from "../../../utils/storage";
 import {
   Alert,
   Animated,
@@ -466,14 +466,14 @@ export default function FindDiffGame() {
 
   useEffect(() => {
     const initAudio = async () => {
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+      await configureGameAudioAsync({ playsInSilentModeIOS: true });
       soundRight.current = (
-        await Audio.Sound.createAsync(
+        await createGameSoundAsync(
           require("../../../assets/audio/clear.mp3"),
         )
       ).sound;
       soundWrong.current = (
-        await Audio.Sound.createAsync(
+        await createGameSoundAsync(
           require("../../../assets/audio/weidazhong.mp3"),
         )
       ).sound;

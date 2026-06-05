@@ -1,12 +1,11 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Dimensions,
   Image,
   ImageBackground,
-  PanResponder,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const { width, height } = Dimensions.get("window");
@@ -363,19 +363,19 @@ export default function SpaceShooterGame() {
   useEffect(() => {
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_EXPLOSION, {
+        const { sound } = await createGameSoundAsync(SOUND_EXPLOSION, {
           volume: 0.45,
         });
         explosionSoundRef.current = sound;
       } catch {}
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_POWERUP, {
+        const { sound } = await createGameSoundAsync(SOUND_POWERUP, {
           volume: 0.5,
         });
         powerupSoundRef.current = sound;
       } catch {}
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_HIT, {
+        const { sound } = await createGameSoundAsync(SOUND_HIT, {
           volume: 0.5,
         });
         hitSoundRef.current = sound;
@@ -841,8 +841,8 @@ export default function SpaceShooterGame() {
     setPlayerX(nextX);
   }, []);
 
-  const panResponder = useRef(
-    PanResponder.create({
+  const playerDragHandlers = useMemo(
+    () => ({
       onStartShouldSetPanResponder: () =>
         gameStartedRef.current && !gameOverRef.current,
       onMoveShouldSetPanResponder: () =>
@@ -850,7 +850,8 @@ export default function SpaceShooterGame() {
       onPanResponderGrant: (_, gesture) => movePlayerTo(gesture.x0),
       onPanResponderMove: (_, gesture) => movePlayerTo(gesture.moveX),
     }),
-  ).current;
+    [movePlayerTo],
+  );
 
   const handleArenaLayout = useCallback((event) => {
     const nextArena = {
@@ -906,10 +907,10 @@ export default function SpaceShooterGame() {
         )}
       </View>
 
-      <View
+      <PanGestureView
         style={styles.gameArea}
         onLayout={handleArenaLayout}
-        {...panResponder.panHandlers}
+        handlers={playerDragHandlers}
       >
         <SpaceBackdrop arena={arena} drift={spaceDrift} />
 
@@ -1000,7 +1001,7 @@ export default function SpaceShooterGame() {
             <Text style={styles.startBtn}>开始</Text>
           </TouchableOpacity>
         )}
-      </View>
+      </PanGestureView>
 
       {gameOver && (
         <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>

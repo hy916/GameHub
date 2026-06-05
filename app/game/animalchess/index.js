@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Alert,
   Dimensions,
@@ -295,7 +295,7 @@ export default function AnimalChessGame() {
   useEffect(() => {
     const loadSounds = async () => {
       try {
-        const { sound: s1 } = await Audio.Sound.createAsync(
+        const { sound: s1 } = await createGameSoundAsync(
           require("../../../assets/audio/caicao.mp3"),
           { shouldPlay: false, volume: 0.5 },
         );
@@ -304,7 +304,7 @@ export default function AnimalChessGame() {
         if (__DEV__) console.warn("Failed to load land move sound", error);
       }
       try {
-        const { sound: s2 } = await Audio.Sound.createAsync(
+        const { sound: s2 } = await createGameSoundAsync(
           require("../../../assets/audio/caishui.mp3"),
           { shouldPlay: false, volume: 0.5 },
         );

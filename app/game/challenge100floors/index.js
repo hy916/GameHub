@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { configureGameAudioAsync, createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Atlas,
   Canvas,
@@ -10,7 +11,6 @@ import {
   Skia,
   useImage,
 } from "@shopify/react-native-skia";
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -453,7 +453,7 @@ export default function GameScreen() {
 
     async function loadSounds() {
       try {
-        await Audio.setAudioModeAsync({
+        await configureGameAudioAsync({
           playsInSilentModeIOS: true,
           shouldDuckAndroid: true,
         });
@@ -464,7 +464,7 @@ export default function GameScreen() {
       await Promise.all(
         Object.entries(SOUND_SOURCES).map(async ([name, source]) => {
           try {
-            const { sound } = await Audio.Sound.createAsync(source, {
+            const { sound } = await createGameSoundAsync(source, {
               shouldPlay: false,
               volume: SOUND_VOLUMES[name] ?? DEFAULT_SFX_VOLUME,
             });

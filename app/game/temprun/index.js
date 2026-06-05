@@ -15,13 +15,14 @@
 import { GLView } from "expo-gl";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { PanResponder, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import PanGestureView from "../../../components/game/PanGestureView";
 import { createTempleRunGame } from "./createTempleRunGame";
 
 export default function App() {
@@ -55,8 +56,8 @@ export default function App() {
    * 上滑：跳跃
    * 下滑：滑铲
    */
-  const panResponder = useRef(
-    PanResponder.create({
+  const swipeHandlers = useMemo(
+    () => ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8,
@@ -78,7 +79,8 @@ export default function App() {
         }
       },
     }),
-  ).current;
+    [],
+  );
 
   /** 点击重新开始。 */
   const resetGame = () => {
@@ -110,7 +112,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <GameHeader title="疯狂酷跑" onBack={handleBack} onRestart={resetGame} />
-      <View style={styles.gameWrap} {...panResponder.panHandlers}>
+      <PanGestureView style={styles.gameWrap} handlers={swipeHandlers}>
         <GLView style={styles.game} onContextCreate={onContextCreate} />
 
         {/* HUD 不需要响应点击，所以 pointerEvents 设置为 none。 */}
@@ -135,7 +137,7 @@ export default function App() {
             }}
           />
         )}
-      </View>
+      </PanGestureView>
     </SafeAreaView>
   );
 }

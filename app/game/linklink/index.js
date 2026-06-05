@@ -1,7 +1,7 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Pressable,
   StyleSheet,
@@ -683,7 +683,7 @@ export default function Game() {
   useEffect(() => {
     (async () => {
       try {
-        const { sound } = await Audio.Sound.createAsync(SOUND_POP, {
+        const { sound } = await createGameSoundAsync(SOUND_POP, {
           volume: 0.3,
         });
         soundRef.current = sound;
