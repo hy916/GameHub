@@ -1,11 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  Atlas,
+  Canvas,
+  Circle,
+  Group,
+  Image as SkiaImage,
+  Rect,
+  RoundedRect,
+  Skia,
+  useImage,
+} from "@shopify/react-native-skia";
 import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -22,7 +31,7 @@ import GameHeader from "../../../components/game/GameHeader";
 
 // 物理更新帧率；调高会让碰撞更细腻，但会增加计算量。
 const TARGET_FPS = 120;
-// React 渲染帧率；低于物理帧率可以保持操作顺滑，同时减少重绘。
+// React/Skia 快照渲染帧率；物理仍按 requestAnimationFrame 连续更新。
 const RENDER_FPS = 90;
 // 震动冷却时间；防止连续踩到危险板时震动过密。
 const VIBRATION_COOLDOWN_MS = 250;
@@ -79,29 +88,42 @@ const FLOOR_RATE = [
   { type: FloorType.NAIL, rate: 25 },
 ];
 
-const FLOOR_IMAGES = {
-  normal: require("./floors/normal.png"),
-  spring: require("./floors/spring.png"),
-  springActive: require("./floors/spring_active.png"),
-  weak: require("./floors/weak.png"),
-  weakCracked: require("./floors/weak_cracked.png"),
-  weakBroken: require("./floors/weak_broken.png"),
-  nail: require("./floors/nail.png"),
-  conveyorLeft: [
-    require("./floors/conveyor_left_1.png"),
-    require("./floors/conveyor_left_2.png"),
-    require("./floors/conveyor_left_3.png"),
-    require("./floors/conveyor_left_4.png"),
-  ],
-  conveyorRight: [
-    require("./floors/conveyor_right_1.png"),
-    require("./floors/conveyor_right_2.png"),
-    require("./floors/conveyor_right_3.png"),
-    require("./floors/conveyor_right_4.png"),
-  ],
-};
+const ATLAS_IMAGE = require("./sprites/man_down100_atlas.png");
+const ATLAS_WIDTH = 1152;
+const ATLAS_HEIGHT = 960;
+const FLOOR_SOURCE_HEIGHT = 32;
 
-const PLAYER_IMAGE = require("./floors/player_placeholder.png");
+const frame = (x, y, w, h) => ({ x, y, w, h });
+
+const ATLAS_FRAMES = {
+  baoziSad: frame(656, 0, 110, 105),
+  baoziHappy: frame(656, 105, 110, 105),
+  replayIcon: frame(656, 397, 38, 46),
+  thornBg: frame(656, 869, 18, 21),
+  floors: {
+    normal: frame(656, 218, 200, 32),
+    weak: frame(656, 250, 200, 32),
+    spring: frame(656, 290, 200, 32),
+    springDown: frame(656, 322, 200, 24),
+    springUp: frame(656, 346, 200, 43),
+    nail: frame(656, 829, 200, 32),
+    conveyorLeft: [
+      frame(656, 693, 200, 32),
+      frame(656, 725, 200, 32),
+    ],
+    conveyorRight: [
+      frame(656, 757, 200, 32),
+      frame(656, 789, 200, 32),
+    ],
+  },
+  player: {
+    normal: frame(656, 621, 64, 64),
+    down: frame(720, 621, 64, 64),
+    up: frame(784, 621, 64, 64),
+    left: [frame(848, 621, 64, 64), frame(912, 621, 64, 64)],
+    right: [frame(976, 621, 64, 64), frame(1040, 621, 64, 64)],
+  },
+};
 
 const SOUND_SOURCES = {
   death: require("./sounds/death.wav"),
@@ -117,7 +139,7 @@ function makeMetrics(width, height) {
   const floorW = Math.max(68, Math.min(112, width * 0.24));
   return {
     floorW,
-    floorH: Math.max(10, floorW / 7.5),
+    floorH: Math.max(12, floorW * (FLOOR_SOURCE_HEIGHT / 200)),
     gapY: height / 10.5,
   };
 }
@@ -156,7 +178,7 @@ function makeInitialGame(width, height, metrics = makeMetrics(width, height)) {
     y += gapY;
   }
   const playerW = Math.max(34, Math.min(48, width * 0.105));
-  const playerH = playerW * 1.22;
+  const playerH = playerW;
   return {
     floors,
     player: {
@@ -168,6 +190,7 @@ function makeInitialGame(width, height, metrics = makeMetrics(width, height)) {
       onFloor: false,
       dangerUntil: 0,
       floorScroll: null,
+      face: "down",
     },
     speed: INITIAL_SCROLL_SPEED,
     score: 1,
@@ -198,83 +221,208 @@ function vibrate(kind) {
   Haptics.impactAsync(map[kind]).catch(() => undefined);
 }
 
-function getFloorImage(floor, now) {
-  const conveyorFrame = Math.floor(now / 120) % 4;
+function SpriteSlice({ atlas, frame: source, x, y, width, height, opacity = 1 }) {
+  if (!atlas) return null;
 
-  if (floor.type === FloorType.SPRING) {
-    return floor.springActiveUntil && floor.springActiveUntil > now
-      ? FLOOR_IMAGES.springActive
-      : FLOOR_IMAGES.spring;
-  }
-
-  if (floor.type === FloorType.WEAK) {
-    if (floor.crossed) return FLOOR_IMAGES.weakBroken;
-    if (floor.touchedAt) return FLOOR_IMAGES.weakCracked;
-    return FLOOR_IMAGES.weak;
-  }
-
-  if (floor.type === FloorType.SCROLL_LEFT) {
-    return FLOOR_IMAGES.conveyorLeft[conveyorFrame];
-  }
-
-  if (floor.type === FloorType.SCROLL_RIGHT) {
-    return FLOOR_IMAGES.conveyorRight[conveyorFrame];
-  }
-
-  return FLOOR_IMAGES[floor.type] || FLOOR_IMAGES[FloorType.NORMAL];
-}
-
-function PlatformSprite({ floor, now }) {
-  const springActive = floor.springActiveUntil && floor.springActiveUntil > now;
-  const weakBroken = floor.crossed && floor.type === FloorType.WEAK;
+  const scaleX = width / source.w;
+  const scaleY = height / source.h;
 
   return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.floor,
-        {
-          left: floor.x,
-          top: floor.y + (springActive ? -7 : 0),
-          width: floor.w,
-          height: floor.h,
-          opacity: weakBroken ? 0.45 : 1,
-        },
-      ]}
-    >
-      <Image
-        source={getFloorImage(floor, now)}
-        style={styles.floorImage}
-        resizeMode="stretch"
+    <Group clip={Skia.XYWHRect(x, y, width, height)} opacity={opacity}>
+      <SkiaImage
+        image={atlas}
+        x={x - source.x * scaleX}
+        y={y - source.y * scaleY}
+        width={ATLAS_WIDTH * scaleX}
+        height={ATLAS_HEIGHT * scaleY}
+        fit="fill"
       />
+    </Group>
+  );
+}
+
+function SpriteStamp({ atlas, frame: source, opacity = 1, width, x, y }) {
+  if (!atlas) return null;
+
+  const scale = width / source.w;
+  return (
+    <Group opacity={opacity}>
+      <Atlas
+        image={atlas}
+        sprites={[Skia.XYWHRect(source.x, source.y, source.w, source.h)]}
+        transforms={[Skia.RSXform(scale, 0, x, y)]}
+      />
+    </Group>
+  );
+}
+
+function getFloorRender(floor, now) {
+  const conveyorFrame = Math.floor(now / 130) % 2;
+  let source = ATLAS_FRAMES.floors.normal;
+  let opacity = 1;
+
+  if (floor.type === FloorType.SPRING) {
+    if (floor.springActiveUntil && floor.springActiveUntil > now) {
+      const remaining = floor.springActiveUntil - now;
+      source =
+        remaining > 90
+          ? ATLAS_FRAMES.floors.springDown
+          : ATLAS_FRAMES.floors.springUp;
+    } else {
+      source = ATLAS_FRAMES.floors.spring;
+    }
+  } else if (floor.type === FloorType.WEAK) {
+    source = ATLAS_FRAMES.floors.weak;
+    if (floor.crossed) opacity = 0.28;
+    else if (floor.touchedAt) opacity = 0.62;
+  } else if (floor.type === FloorType.SCROLL_LEFT) {
+    source = ATLAS_FRAMES.floors.conveyorLeft[conveyorFrame];
+  } else if (floor.type === FloorType.SCROLL_RIGHT) {
+    source = ATLAS_FRAMES.floors.conveyorRight[conveyorFrame];
+  } else if (floor.type === FloorType.NAIL) {
+    source = ATLAS_FRAMES.floors.nail;
+  }
+
+  const height = floor.h * (source.h / FLOOR_SOURCE_HEIGHT);
+  return {
+    source,
+    opacity,
+    x: floor.x,
+    y: floor.y + floor.h - height,
+    width: floor.w,
+    height,
+  };
+}
+
+function getPlayerFrame(player, now) {
+  if (player.vy < -80) return ATLAS_FRAMES.player.up;
+  if (!player.onFloor && player.vy > 90) return ATLAS_FRAMES.player.down;
+  if (player.face === "left") {
+    return ATLAS_FRAMES.player.left[Math.floor(now / 100) % 2];
+  }
+  if (player.face === "right") {
+    return ATLAS_FRAMES.player.right[Math.floor(now / 100) % 2];
+  }
+  return ATLAS_FRAMES.player.normal;
+}
+
+function GameCanvas({ atlas, game, height, now, width }) {
+  const playerFrame = getPlayerFrame(game.player, now);
+  const playerDanger = game.player.dangerUntil > now;
+  const thornTiles = Math.ceil(width / 9) + 1;
+
+  return (
+    <Canvas style={StyleSheet.absoluteFill}>
+      <Rect x={0} y={0} width={width} height={height} color="#bde9f2" />
+
+      {Array.from({ length: thornTiles }, (_, i) => (
+        <SpriteStamp
+          key={`thorn-bg-${i}`}
+          atlas={atlas}
+          frame={ATLAS_FRAMES.thornBg}
+          x={i * 9}
+          y={0}
+          width={9}
+        />
+      ))}
+
+      {game.floors.map((floor) => {
+        const render = getFloorRender(floor, now);
+        return (
+          <Group key={floor.id}>
+            <RoundedRect
+              x={floor.x + 3}
+              y={floor.y + floor.h * 0.45}
+              width={floor.w - 6}
+              height={Math.max(5, floor.h * 0.72)}
+              r={floor.h * 0.35}
+              color="#000000"
+              opacity={0.22 * render.opacity}
+            />
+            <SpriteStamp
+              atlas={atlas}
+              frame={render.source}
+              x={render.x}
+              y={render.y}
+              width={render.width}
+              opacity={render.opacity}
+            />
+          </Group>
+        );
+      })}
+
+      {playerDanger ? (
+        <Circle
+          cx={game.player.x + game.player.w / 2}
+          cy={game.player.y + game.player.h / 2}
+          r={game.player.w * 0.68}
+          color="#ef4444"
+          opacity={0.28}
+        />
+      ) : null}
+      <SpriteStamp
+        atlas={atlas}
+        frame={playerFrame}
+        x={game.player.x}
+        y={game.player.y}
+        width={game.player.w}
+      />
+    </Canvas>
+  );
+}
+
+function AtlasSpriteView({ atlas, frame: source, height, width }) {
+  return (
+    <View style={{ width, height }} pointerEvents="none">
+      <Canvas style={StyleSheet.absoluteFill}>
+        <SpriteSlice
+          atlas={atlas}
+          frame={source}
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+        />
+      </Canvas>
     </View>
   );
 }
 
-function PlayerSprite({ player, now }) {
-  const danger = player.dangerUntil > now;
+function EndFlush({ atlas, score, stageWidth, status, onReplay }) {
+  const isHappy = status === "win" || score >= 3;
+  const messagePrefix = isHappy ? "你牛B呀,下了" : "你太菜了,才玩了";
+  const messageSuffix = isHappy ? "层,男人中的男人呀！" : "层,还不算真男人呀！";
+  const replayText = isHappy ? "想更男人一点" : "再来一次";
+
   return (
     <View
-      pointerEvents="none"
       style={[
-        styles.player,
-        { left: player.x, top: player.y, width: player.w, height: player.h },
+        styles.endFlush,
+        { left: Math.max(8, (stageWidth - 260) / 2) },
       ]}
     >
-      {danger ? <View style={styles.playerDangerAura} /> : null}
-      <Image
-        source={PLAYER_IMAGE}
-        style={[
-          styles.playerImage,
-          player.onFloor &&
-            player.floorScroll === "left" &&
-            styles.playerLeanLeft,
-          player.onFloor &&
-            player.floorScroll === "right" &&
-            styles.playerLeanRight,
-        ]}
-        resizeMode="contain"
-      />
+      <View style={styles.endIcon}>
+        <AtlasSpriteView
+          atlas={atlas}
+          frame={isHappy ? ATLAS_FRAMES.baoziHappy : ATLAS_FRAMES.baoziSad}
+          width={55}
+          height={53}
+        />
+      </View>
+      <Text style={styles.endMessage}>
+        {messagePrefix}
+        <Text style={styles.endScore}>{score}</Text>
+        {messageSuffix}
+      </Text>
+      <Pressable style={styles.replayBtn} onPress={onReplay}>
+        <Text style={styles.replayText}>{replayText}</Text>
+        <AtlasSpriteView
+          atlas={atlas}
+          frame={ATLAS_FRAMES.replayIcon}
+          width={19}
+          height={23}
+        />
+      </Pressable>
     </View>
   );
 }
@@ -292,6 +440,7 @@ export default function GameScreen() {
   const [game, setGame] = useState(() =>
     makeInitialGame(width, height, metrics),
   );
+  const atlas = useImage(ATLAS_IMAGE);
   const gameRef = useRef(game);
   const inputRef = useRef({ left: false, right: false });
   const rafRef = useRef(null);
@@ -543,6 +692,9 @@ export default function GameScreen() {
       if (player.floorScroll === "right")
         vx += inputRef.current.left || inputRef.current.right ? 90 : 120;
       player.x = clamp(player.x + vx * dt, 0, width - player.w);
+      if (vx < -5) player.face = "left";
+      else if (vx > 5) player.face = "right";
+      else if (player.onFloor) player.face = "normal";
 
       const outOfScreen = player.y + player.h < 0 || player.y > height;
       const isDead = outOfScreen || hp <= 0;
@@ -646,12 +798,14 @@ export default function GameScreen() {
     <SafeAreaView style={styles.root} edges={["bottom"]}>
       <GameHeader title="挑战100层" onBack={handleBack} onRestart={reset} />
       <View style={styles.stageWrap}>
-        <LinearGradient
-          colors={["#111827", "#0F172A", "#172554"]}
-          style={[styles.stage, { width, height }]}
-        >
-          <View style={styles.skyDecorOne} />
-          <View style={styles.skyDecorTwo} />
+        <View style={[styles.stage, { width, height }]}>
+          <GameCanvas
+            atlas={atlas}
+            game={game}
+            height={height}
+            now={now}
+            width={width}
+          />
           <View style={styles.hud}>
             <View>
               <Text style={styles.hudLabel}>当前层数</Text>
@@ -671,13 +825,6 @@ export default function GameScreen() {
             </View>
           </View>
 
-          <View style={styles.gameArea}>
-            {game.floors.map((floor) => (
-              <PlatformSprite key={floor.id} floor={floor} now={now} />
-            ))}
-            <PlayerSprite player={game.player} now={now} />
-          </View>
-
           <Pressable
             style={[styles.controlZone, styles.leftZone]}
             onPressIn={onControlStart("left")}
@@ -693,13 +840,11 @@ export default function GameScreen() {
             <Text style={styles.controlText}>›</Text>
           </Pressable>
 
-          {game.status !== "playing" ? (
+          {game.status === "ready" ? (
             <View style={[styles.overlay, { top: height * 0.23 }]}>
               <Text style={styles.title}>是男人就下100层</Text>
               <Text style={styles.subtitle}>
-                {game.status === "ready"
-                  ? "按住左右半屏控制方向，下到第100层"
-                  : game.message}
+                按住左右半屏控制方向，下到第100层
               </Text>
               <View style={styles.legend}>
                 <Text style={styles.legendText}>青色地砖 · 安全 · 普通</Text>
@@ -717,7 +862,16 @@ export default function GameScreen() {
               </Pressable>
             </View>
           ) : null}
-        </LinearGradient>
+          {game.status === "gameover" || game.status === "win" ? (
+            <EndFlush
+              atlas={atlas}
+              score={game.score}
+              stageWidth={width}
+              status={game.status}
+              onReplay={reset}
+            />
+          ) : null}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -733,26 +887,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stage: { overflow: "hidden" },
-  gameArea: { ...StyleSheet.absoluteFillObject },
-  skyDecorOne: {
-    position: "absolute",
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: "rgba(56,189,248,0.10)",
-    top: -80,
-    right: -100,
-  },
-  skyDecorTwo: {
-    position: "absolute",
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: "rgba(168,85,247,0.10)",
-    bottom: 80,
-    left: -90,
-  },
+  stage: { overflow: "hidden", backgroundColor: "#bde9f2" },
   hud: {
     position: "absolute",
     top: 34,
@@ -790,34 +925,55 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15,23,42,0.75)",
     borderColor: "rgba(148,163,184,0.28)",
   },
-  floor: {
+  endFlush: {
     position: "absolute",
-    shadowColor: "#000",
-    shadowOpacity: 0.32,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    left: 30,
+    top: 130,
+    width: 260,
+    height: 123,
+    zIndex: 20,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#589300",
+    borderRadius: 20,
   },
-  floorImage: {
-    width: "100%",
-    height: "100%",
-  },
-  player: { position: "absolute", zIndex: 8 },
-  playerImage: {
-    width: "100%",
-    height: "100%",
-  },
-  playerDangerAura: {
+  endIcon: {
     position: "absolute",
-    left: "8%",
-    right: "8%",
-    top: "8%",
-    bottom: "8%",
-    borderRadius: 999,
-    backgroundColor: "rgba(239,68,68,0.28)",
+    left: 12,
+    top: 12,
+    width: 55,
+    height: 53,
   },
-  playerLeanLeft: { transform: [{ rotate: "-5deg" }] },
-  playerLeanRight: { transform: [{ rotate: "5deg" }] },
+  endMessage: {
+    position: "absolute",
+    right: 10,
+    top: 12,
+    width: 170,
+    color: "#31454c",
+    fontSize: 16,
+    fontWeight: "900",
+    lineHeight: 26,
+  },
+  endScore: {
+    color: "#ff9900",
+  },
+  replayBtn: {
+    position: "absolute",
+    right: 20,
+    bottom: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  replayText: {
+    color: "#fb0",
+    fontSize: 16,
+    fontWeight: "900",
+    lineHeight: 23,
+    textShadowColor: "#333333",
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 1,
+  },
   controlZone: {
     position: "absolute",
     bottom: 0,
