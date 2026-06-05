@@ -1,74 +1,158 @@
-import { useEffect, useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
-
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Background } from "../components";
-import styles from "../styles";
 
-function MatchScreen({ setScreen }) {
-  const [seconds, setSeconds] = useState(7);
+const RIPPLE_COUNT = 5;
+const DURATION = 3000;
+const DELAY_STEP = DURATION / RIPPLE_COUNT;
+
+export default function RadarAnimation() {
+  const animations = useRef(
+    Array.from({ length: RIPPLE_COUNT }, () => new Animated.Value(0)),
+  ).current;
+
+  const [visibleList, setVisibleList] = useState(
+    Array.from({ length: RIPPLE_COUNT }, () => false),
+  );
+
+  const started = useRef(false);
+  const timers = useRef([]);
+
+  const startAnimation = () => {
+    if (started.current) return;
+    started.current = true;
+
+    animations.forEach((anim, index) => {
+      const timer = setTimeout(() => {
+        setVisibleList((prev) => {
+          const next = [...prev];
+          next[index] = true;
+          return next;
+        });
+
+        Animated.loop(
+          Animated.timing(anim, {
+            toValue: 1,
+            duration: DURATION,
+            easing: Easing.linear,
+            useNativeDriver: true,
+          }),
+          {
+            resetBeforeIteration: true,
+          },
+        ).start();
+      }, index * DELAY_STEP);
+
+      timers.current.push(timer);
+    });
+  };
+
   useEffect(() => {
-    const timer = setInterval(
-      () => setSeconds((s) => (s >= 58 ? 7 : s + 1)),
-      1000,
-    );
-    return () => clearInterval(timer);
+    return () => {
+      timers.current.forEach(clearTimeout);
+    };
   }, []);
+
   return (
     <Background>
-      <View style={styles.centerScreen}>
-        <Text style={styles.matchTitle}>正在匹配对手</Text>
-        <Text style={styles.matchSub}>预计等待时间 05s</Text>
-        <View style={styles.radar}>
-          <Svg width="100%" height="100%" viewBox="0 0 250 250">
-            <Circle
-              cx="125"
-              cy="125"
-              r="104"
-              stroke="#124aff"
-              strokeWidth="2"
-              fill="none"
-              opacity="0.7"
+      <View style={styles.body}>
+        <View style={styles.main}>
+          <View style={styles.staticCircle} />
+
+          {animations.map((anim, index) => {
+            const scale = anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [1, 4],
+            });
+
+            const opacity = visibleList[index]
+              ? anim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.4, 0],
+                })
+              : 0;
+
+            return (
+              <Animated.View
+                key={index}
+                style={[
+                  styles.circle,
+                  {
+                    opacity,
+                    transform: [{ scale }],
+                  },
+                ]}
+              />
+            );
+          })}
+
+          <Pressable style={styles.center} onPress={startAnimation}>
+            <Image
+              source={require("../../../assets/images/web/match.png")}
+              style={styles.image}
+              resizeMode="contain"
             />
-            <Circle
-              cx="125"
-              cy="125"
-              r="76"
-              stroke="#24d8ff"
-              strokeWidth="2"
-              fill="none"
-              opacity="0.45"
-            />
-            <Circle
-              cx="125"
-              cy="125"
-              r="47"
-              stroke="#843cff"
-              strokeWidth="2"
-              fill="none"
-              opacity="0.45"
-            />
-            <Path
-              d="M125 125 L226 100 A104 104 0 0 1 200 196 Z"
-              fill="#663dff"
-              opacity="0.65"
-            />
-            <Circle cx="125" cy="125" r="22" fill="#081124" stroke="#21dfff" />
-          </Svg>
-          <Text style={styles.matchTimer}>
-            00:{String(seconds).padStart(2, "0")}
-          </Text>
+          </Pressable>
         </View>
-        <Text style={styles.waitingText}>正在寻找实力相近的对手...</Text>
-        <TouchableOpacity
-          style={styles.cancelMatch}
-          onPress={() => setScreen("home")}
-        >
-          <Text style={styles.cancelText}>取消匹配</Text>
-        </TouchableOpacity>
       </View>
     </Background>
   );
 }
 
-export default MatchScreen;
+const styles = StyleSheet.create({
+  body: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
+  },
+
+  main: {
+    width: 200,
+    height: 200,
+    position: "relative",
+  },
+
+  staticCircle: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    borderWidth: 2,
+    borderColor: "#ccc",
+    opacity: 0.4,
+  },
+
+  circle: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    borderWidth: 2,
+    borderColor: "#ccc",
+  },
+
+  center: {
+    position: "absolute",
+    top: -6,
+    left: -50,
+    width: 230,
+    height: 230,
+  },
+
+  image: {
+    width: 300,
+    height: 216,
+  },
+});
