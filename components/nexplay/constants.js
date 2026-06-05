@@ -51,6 +51,7 @@ const art = {
   flappy: require("../../assets/images/nexplay/optimized/flappy.jpg"),
   runner: require("../../assets/images/nexplay/optimized/runner.jpg"),
   spaceshooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
+  spacejump: require("../../app/game/spacejump/images/bg.png"),
   stickmanarcher: require("../../assets/images/nexplay/optimized/stickmanarcher.jpg"),
   bubble: require("../../assets/images/nexplay/optimized/bubble.jpg"),
   klotski: require("../../assets/images/nexplay/optimized/klotski.jpg"),
@@ -592,6 +593,28 @@ const gameLibrary = [
     heroImage: art.puzzle,
     route: "/game/puzzle",
   },
+  {
+    id: "challenge100floors",
+    title: "挑战100层",
+    tag: "动作",
+    mode: "单机",
+    score: "4.8",
+    users: "3.9万人在玩",
+    cardImage: art.puzzle,
+    heroImage: art.puzzle,
+    route: "/game/challenge100floors",
+  },
+  {
+    id: "spacejump",
+    title: "涂鸦跳跃",
+    tag: "动作",
+    mode: "单机",
+    score: "4.5",
+    users: "3.8万人在玩",
+    cardImage: art.spacejump,
+    heroImage: art.spacejump,
+    route: "/game/spacejump",
+  },
 ];
 
 const featuredGameIds = [
@@ -648,16 +671,36 @@ const playOptionConfig = {
   codeandcode: {
     title: "选择关卡",
     options: [
-      ["basic", uiIcons.feature.local, "基础关卡", "可解关卡，百分百存在通关解法"],
-      ["chance", uiIcons.feature.points, "概率关卡", "30% 概率加入孤牌，可能无法通关"],
+      [
+        "basic",
+        uiIcons.feature.local,
+        "基础关卡",
+        "可解关卡，百分百存在通关解法",
+      ],
+      [
+        "chance",
+        uiIcons.feature.points,
+        "概率关卡",
+        "30% 概率加入孤牌，可能无法通关",
+      ],
     ],
   },
   stickmanarcher: {
     title: "选择章节",
     paramKey: "chapter",
     options: [
-      ["1", uiIcons.feature.local, "第一章 · 紫沙荒原", "基础技能池 · 从第 1 关开始"],
-      ["2", uiIcons.feature.points, "第二章 · 赤暮岩谷", "追加追踪、箭速与齐发技能"],
+      [
+        "1",
+        uiIcons.feature.local,
+        "第一章 · 紫沙荒原",
+        "基础技能池 · 从第 1 关开始",
+      ],
+      [
+        "2",
+        uiIcons.feature.points,
+        "第二章 · 赤暮岩谷",
+        "追加追踪、箭速与齐发技能",
+      ],
       ["3", uiIcons.feature.coin, "第三章 · 幽蓝冰原", "开放完整技能池"],
     ],
   },
@@ -932,6 +975,8 @@ const gameDescriptions = {
     "融合动作闯关与跑酷玩法，在高速移动中完成各种高难度挑战。丰富地图与机关设计让冒险更加刺激。",
   runner:
     "穿越未来都市与霓虹赛道，不断奔跑、跳跃与滑行，避开各种危险障碍，挑战自己的极限速度。",
+  spacejump:
+    "控制角色在云端平台间不断向上跳跃，借助弹簧冲刺并避开碎裂平台。左右移动的节奏越稳，得分就能爬得越高。",
   spaceshooter:
     "驾驶未来战机深入宇宙战场，击败大量敌军与终极 Boss。炫酷弹幕与爆炸特效带来沉浸式太空射击体验。",
   stickmanarcher:
