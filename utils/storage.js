@@ -266,6 +266,16 @@ export async function saveSpotdiffMaxLevel(level) {
   return saveProgressValue("spotdiff_max_level", level);
 }
 
+export async function getGameBestScore(gameId) {
+  return getProgressNumber(`${gameId}_best_score`, 0);
+}
+
+export async function saveGameBestScore(gameId, score) {
+  const value = Math.max(0, Math.floor(Number(score) || 0));
+  await saveProgressValue(`${gameId}_best_score`, value);
+  return value;
+}
+
 async function getProgressValue(key, fallback = null) {
   await initDb();
   try {

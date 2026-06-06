@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { configureGameAudioAsync, createGameSoundAsync } from "../../../utils/gameAudio";
 import {
   Platform,
   Pressable,
@@ -18,6 +17,10 @@ import Svg, {
   Image as SvgImage,
   Text as SvgText,
 } from "react-native-svg";
+import {
+  configureGameAudioAsync,
+  createGameSoundAsync,
+} from "../../../utils/gameAudio";
 
 import GameHeader from "../../../components/game/GameHeader";
 import { sharedStyles } from "../../../constants/gameStyles";
@@ -48,6 +51,12 @@ const PLAYER_H = 40;
 // 平台显示尺寸；宽度越大越容易落脚，高度主要影响碰撞容差。
 const PLATFORM_W = 70;
 const PLATFORM_H = 17;
+// 危险平台概率表：破碎平台和踩后消失平台各自使用同一个概率。
+const DANGER_PLATFORM_CHANCES = [
+  { minScore: 3000, chance: 0.3 },
+  { minScore: 1000, chance: 0.2 },
+  { minScore: 0, chance: 0.1 },
+];
 // 弹簧显示尺寸；也作为弹簧触发区域。
 const SPRING_W = 26;
 const SPRING_H = 30;
@@ -58,7 +67,7 @@ const LAND_H = 5;
 const BG_W = 512;
 const BG_H = 512;
 // 固定物理帧率；数值越小更新越频繁，但更耗性能。
-const FRAME_MS = 1000 / 60;
+const FRAME_MS = 1000 / 90;
 // 平台目标纵向间距；调大后上下砖块更稀疏。
 const PLATFORM_VERTICAL_GAP = 88;
 // 最少平台数量；保证小屏幕也有足够落脚点。
@@ -93,6 +102,8 @@ const MAX_PLAYER_VX = 9.5;
 // 游戏结束后“再玩一次”按钮的尺寸。
 const RESTART_BUTTON_W = 184;
 const RESTART_BUTTON_H = 52;
+// 角色两侧透明留白较多，碰撞盒内收后更贴近脚底宽度。
+const PLAYER_HITBOX_INSET = 15;
 // 背景音乐音量；Web 端需要用户先点击或按键后浏览器才允许播放。
 const BGM_VOLUME = 0.38;
 // 普通跳跃音量。
@@ -220,24 +231,20 @@ function setPlayerDir(player, dir) {
 
 function choosePlatformType(score) {
   // 平台类型：1 普通，2 左右移动，3 破碎，4 踩后消失。
-  // 数组里重复次数就是权重；移动平台从开局就出现，后期占比继续提升。
-  let types = [1, 1, 2, 2];
-  if (score >= 5000) types = [2, 2, 2, 2, 3, 3, 4, 4];
-  else if (score >= 2000) types = [1, 2, 2, 2, 2, 3, 3, 4];
-  else if (score >= 1000) types = [1, 1, 2, 2, 2, 2, 3, 4];
-  else if (score >= 500) types = [1, 1, 2, 2, 2, 2, 3, 3];
-  else if (score >= 100) types = [1, 1, 2, 2, 2];
-  return types[Math.floor(Math.random() * types.length)] ?? 1;
+  const dangerChance =
+    DANGER_PLATFORM_CHANCES.find((level) => score >= level.minScore)?.chance ??
+    0.1;
+  const safeChance = Math.max(0, 1 - dangerChance * 2) / 2;
+  const roll = Math.random();
+
+  if (roll < safeChance) return 1;
+  if (roll < safeChance * 2) return 2;
+  if (roll < safeChance * 2 + dangerChance) return 3;
+  return 4;
 }
 
 function makePlatform(game, y) {
-  let type = choosePlatformType(game.score);
-
-  if (type === 3 && game.brokenSeq < 1) game.brokenSeq += 1;
-  else if (type === 3) {
-    type = 1;
-    game.brokenSeq = 0;
-  }
+  const type = choosePlatformType(game.score);
 
   const platform = {
     id: game.nextId++,
@@ -304,7 +311,6 @@ function createGame(w, h) {
     player: createPlayer(w, h),
     platforms: [],
     nextId: 1,
-    brokenSeq: 0,
     springSeq: 0,
     playedOverSound: false,
   };
@@ -433,23 +439,37 @@ function updatePlatform(platform, game) {
   }
 }
 
-function hitPlatform(player, platform) {
+function hitPlatform(player, platform, previousBottom) {
+  const currentBottom = player.y + player.height;
+  const platformTop = platform.y;
+  const platformBottom = platform.y + platform.height;
+  const isWithinPlatform =
+    currentBottom >= platformTop && currentBottom <= platformBottom;
+  const crossedPlatformTop =
+    previousBottom <= platformTop && currentBottom >= platformTop;
+
   return (
-    player.x + 15 < platform.x + platform.width &&
-    player.x + player.width - 15 > platform.x &&
-    player.y + player.height > platform.y &&
-    player.y + player.height < platform.y + platform.height
+    player.x + PLAYER_HITBOX_INSET < platform.x + platform.width &&
+    player.x + player.width - PLAYER_HITBOX_INSET > platform.x &&
+    (isWithinPlatform || crossedPlatformTop)
   );
 }
 
-function hitSpring(player, spring) {
+function hitSpring(player, spring, previousBottom) {
+  const currentBottom = player.y + player.height;
+  const springTop = spring.y;
+  const springBottom = spring.y + spring.height;
+  const isWithinSpring =
+    currentBottom >= springTop && currentBottom <= springBottom;
+  const crossedSpringTop =
+    previousBottom <= springTop && currentBottom >= springTop;
+
   return (
     spring.visible &&
     !spring.shoot &&
-    player.x + 15 < spring.x + spring.width &&
-    player.x + player.width - 15 > spring.x &&
-    player.y + player.height > spring.y &&
-    player.y + player.height < spring.y + spring.height
+    player.x + PLAYER_HITBOX_INSET < spring.x + spring.width &&
+    player.x + player.width - PLAYER_HITBOX_INSET > spring.x &&
+    (isWithinSpring || crossedSpringTop)
   );
 }
 
@@ -459,7 +479,7 @@ function recyclePlatform(game, platform) {
   return makePlatform(game, platform.y - game.h);
 }
 
-function updatePlatforms(game, sounds, scrollY) {
+function updatePlatforms(game, sounds, scrollY, previousBottom) {
   const player = game.player;
 
   game.platforms = game.platforms.map((platform) => {
@@ -470,21 +490,25 @@ function updatePlatforms(game, sounds, scrollY) {
 
     if (!platform.visible || player.vy < 0) return platform;
 
-    if (hitPlatform(player, platform)) {
+    if (platform.spring && hitSpring(player, platform.spring, previousBottom)) {
+      platform.spring.shoot = true;
+      platform.spring.sy = 501;
+      player.y = platform.spring.y - player.height;
+      jumpHigh(player, sounds);
+      return platform;
+    }
+
+    if (hitPlatform(player, platform, previousBottom)) {
       if (platform.type === 1 || platform.type === 2) {
+        player.y = platform.y - player.height;
         jump(player, sounds);
       } else if (platform.type === 3) {
         platform.visible = false;
       } else if (platform.type === 4) {
         platform.visible = false;
+        player.y = platform.y - player.height;
         jump(player, sounds);
       }
-    }
-
-    if (platform.spring && hitSpring(player, platform.spring)) {
-      platform.spring.shoot = true;
-      platform.spring.sy = 501;
-      jumpHigh(player, sounds);
     }
 
     return platform;
@@ -511,6 +535,7 @@ function tick(game, sounds) {
   }
 
   updatePlayer(game);
+  const previousBottom = player.y + player.height;
 
   if (game.bgY > game.w) game.bgY %= Math.max(1, game.w);
 
@@ -547,7 +572,7 @@ function tick(game, sounds) {
     return;
   }
 
-  updatePlatforms(game, sounds, scrollY);
+  updatePlatforms(game, sounds, scrollY, previousBottom);
 }
 
 function pushFrame(frames, frame) {
