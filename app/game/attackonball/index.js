@@ -1,6 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Image,
   Platform,
@@ -120,22 +127,95 @@ const SOUNDS = {
 const ATLAS = {
   sheetW: 256,
   sheetH: 64,
-  Body: { x: 2, y: 9, w: 54, h: 51, origW: 56, origH: 54, offsetX: 1, offsetY: 1 },
-  Hand: { x: 182, y: 42, w: 20, h: 18, origW: 22, origH: 20, offsetX: 0, offsetY: 1 },
-  Lag: { x: 160, y: 38, w: 20, h: 22, origW: 22, origH: 24, offsetX: 1, offsetY: 1 },
-  Mouth1: { x: 130, y: 35, w: 28, h: 25, origW: 28, origH: 25, offsetX: 0, offsetY: 0 },
-  Mouth2: { x: 58, y: 16, w: 29, h: 15, origW: 29, origH: 15, offsetX: 0, offsetY: 0 },
-  Mouth3: { x: 2, y: 2, w: 23, h: 5, origW: 23, origH: 5, offsetX: 0, offsetY: 0 },
-  Mouth4: { x: 95, y: 33, w: 33, h: 27, origW: 33, origH: 27, offsetX: 0, offsetY: 0 },
-  Mouth5: { x: 58, y: 33, w: 35, h: 27, origW: 35, origH: 27, offsetX: 0, offsetY: 0 },
+  Body: {
+    x: 2,
+    y: 9,
+    w: 54,
+    h: 51,
+    origW: 56,
+    origH: 54,
+    offsetX: 1,
+    offsetY: 1,
+  },
+  Hand: {
+    x: 182,
+    y: 42,
+    w: 20,
+    h: 18,
+    origW: 22,
+    origH: 20,
+    offsetX: 0,
+    offsetY: 1,
+  },
+  Lag: {
+    x: 160,
+    y: 38,
+    w: 20,
+    h: 22,
+    origW: 22,
+    origH: 24,
+    offsetX: 1,
+    offsetY: 1,
+  },
+  Mouth1: {
+    x: 130,
+    y: 35,
+    w: 28,
+    h: 25,
+    origW: 28,
+    origH: 25,
+    offsetX: 0,
+    offsetY: 0,
+  },
+  Mouth2: {
+    x: 58,
+    y: 16,
+    w: 29,
+    h: 15,
+    origW: 29,
+    origH: 15,
+    offsetX: 0,
+    offsetY: 0,
+  },
+  Mouth3: {
+    x: 2,
+    y: 2,
+    w: 23,
+    h: 5,
+    origW: 23,
+    origH: 5,
+    offsetX: 0,
+    offsetY: 0,
+  },
+  Mouth4: {
+    x: 95,
+    y: 33,
+    w: 33,
+    h: 27,
+    origW: 33,
+    origH: 27,
+    offsetX: 0,
+    offsetY: 0,
+  },
+  Mouth5: {
+    x: 58,
+    y: 33,
+    w: 35,
+    h: 27,
+    origW: 35,
+    origH: 27,
+    offsetX: 0,
+    offsetY: 0,
+  },
 };
 
 const STICKMAN_SCALE = 1.5;
 const STICKMAN_VIEW = {
-  w: 180,
-  h: 130,
-  originX: 90,
-  originY: 104,
+  // 原 Spine 人物 scale = 1.5。RN 组合图层需要留足上下左右空间，避免跑步时手脚被裁掉。
+  w: 210,
+  h: 150,
+  originX: 105,
+  originY: 118,
 };
 const RUN_ANIMATIONS = ["Run0", "Run1", "Run2", "Run3", "RunSmile"];
 const IDLE_ANIMATIONS = ["Idle", "IdleSmile"];
@@ -148,10 +228,14 @@ const STICKMAN_DURATIONS = Object.fromEntries(
     Math.max(
       0,
       ...Object.values(animation.bones || {}).flatMap((bone) =>
-        Object.values(bone).flatMap((timeline) => timeline.map((frame) => frame.time || 0)),
+        Object.values(bone).flatMap((timeline) =>
+          timeline.map((frame) => frame.time || 0),
+        ),
       ),
       ...Object.values(animation.slots || {}).flatMap((slot) =>
-        Object.values(slot).flatMap((timeline) => timeline.map((frame) => frame.time || 0)),
+        Object.values(slot).flatMap((timeline) =>
+          timeline.map((frame) => frame.time || 0),
+        ),
       ),
     ),
   ]),
@@ -265,10 +349,7 @@ function inBox(point, cx, cy, w, h) {
 
 function rectsOverlap(a, b) {
   return (
-    a.left < b.right &&
-    a.right > b.left &&
-    a.top < b.bottom &&
-    a.bottom > b.top
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
   );
 }
 
@@ -294,7 +375,8 @@ function timelineFrame(keys, time) {
     const next = keys[index];
     if (time <= next.time) {
       const span = next.time - prev.time;
-      const mix = span > 0 && prev.curve !== "stepped" ? (time - prev.time) / span : 0;
+      const mix =
+        span > 0 && prev.curve !== "stepped" ? (time - prev.time) / span : 0;
       return { prev, next, mix };
     }
     prev = next;
@@ -345,7 +427,7 @@ function sampleAttachment(animation, slotName, time, fallback) {
 }
 
 function composeBone(parent, local) {
-  const radians = local.rotation * Math.PI / 180;
+  const radians = (local.rotation * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
   const localA = cos * local.scaleX;
@@ -379,21 +461,22 @@ function composeBone(parent, local) {
 }
 
 function boneWorldRotationX(bone) {
-  return Math.atan2(bone.c, bone.a) * 180 / Math.PI;
+  return (Math.atan2(bone.c, bone.a) * 180) / Math.PI;
 }
 
 function boneWorldScaleX(bone) {
-  return Math.sqrt(bone.a * bone.a + bone.b * bone.b) * bone.signX;
+  return Math.sqrt(bone.a * bone.a + bone.c * bone.c) * bone.signX;
 }
 
 function boneWorldScaleY(bone) {
-  return Math.sqrt(bone.c * bone.c + bone.d * bone.d) * bone.signY;
+  return Math.sqrt(bone.b * bone.b + bone.d * bone.d) * bone.signY;
 }
 
 function sampleStickman(animationName, animTime) {
   const animation =
     STICKMAN_DATA.animations[animationName] || STICKMAN_DATA.animations.Idle;
-  const duration = STICKMAN_DURATIONS[animationName] || STICKMAN_DURATIONS.Idle || 0;
+  const duration =
+    STICKMAN_DURATIONS[animationName] || STICKMAN_DURATIONS.Idle || 0;
   const time = duration > 0 ? animTime % duration : 0;
   const bones = {};
 
@@ -413,7 +496,12 @@ function sampleStickman(animationName, animTime) {
   });
 
   return STICKMAN_SLOTS.map((slot) => {
-    const attachmentName = sampleAttachment(animation, slot.name, time, slot.attachment);
+    const attachmentName = sampleAttachment(
+      animation,
+      slot.name,
+      time,
+      slot.attachment,
+    );
     if (!attachmentName) return null;
 
     const attachment = STICKMAN_SKIN[slot.name]?.[attachmentName];
@@ -424,23 +512,35 @@ function sampleStickman(animationName, animTime) {
     let slotScaleX = boneWorldScaleX(bone);
     let slotScaleY = boneWorldScaleY(bone);
     let slotRotation = boneWorldRotationX(bone) - (attachment.rotation || 0);
-    if (slotScaleY < 0 || slotScaleX < 0) {
-      slotScaleX = -slotScaleX;
-      slotScaleY = -slotScaleY;
-      slotRotation = -slotRotation;
-    }
+
+    /**
+     * Spine 允许 bone scale 出现负值。
+     * 旧版把 slotScaleX / slotScaleY 同时取反，并把 rotation 也取反，
+     * 会导致跑步动画中手脚方向突然翻转。
+     *
+     * RN Image 自身已经通过外层人物 dir 做左右翻转；
+     * 单个部件这里保持正 scale，只保留旋转角度，减少部件抖动和错位。
+     */
+    slotScaleX = Math.abs(slotScaleX);
+    slotScaleY = Math.abs(slotScaleY);
 
     return {
       key: `${slot.name}-${attachmentName}`,
       attachmentName,
       frame,
-      x: (attachment.x || 0) * bone.a + (attachment.y || 0) * bone.b + bone.worldX,
-      y: (attachment.x || 0) * bone.c + (attachment.y || 0) * bone.d + bone.worldY,
+      x:
+        (attachment.x || 0) * bone.a +
+        (attachment.y || 0) * bone.b +
+        bone.worldX,
+      y:
+        (attachment.x || 0) * bone.c +
+        (attachment.y || 0) * bone.d +
+        bone.worldY,
       slotRotation,
       slotScaleX,
       slotScaleY,
-      spriteScaleX: frame.w / frame.origW * (attachment.scaleX || 1),
-      spriteScaleY: frame.h / frame.origH * (attachment.scaleY || 1),
+      spriteScaleX: (frame.w / frame.origW) * (attachment.scaleX || 1),
+      spriteScaleY: (frame.h / frame.origH) * (attachment.scaleY || 1),
       anchorX: (0.5 * frame.origW - frame.offsetX) / frame.w,
       anchorY: 1 - (0.5 * frame.origH - frame.offsetY) / frame.h,
     };
@@ -619,7 +719,8 @@ function addDeathEffects(gameState, playSound) {
 function stepParticles(gameState, dt) {
   gameState.bloodParticles.forEach((particle) => {
     particle.vy += 1000 * dt;
-    particle.vx -= Math.sign(particle.vx) * Math.min(Math.abs(particle.vx), 100 * dt);
+    particle.vx -=
+      Math.sign(particle.vx) * Math.min(Math.abs(particle.vx), 100 * dt);
     particle.x += particle.vx * dt;
     particle.y += particle.vy * dt;
 
@@ -712,7 +813,7 @@ function updateNumbers(gameState, dt, playSound) {
 }
 
 function gaugeHeadX(scoreCount) {
-  return ((scoreCount % 100) + 1) / 100 * WIDTH - 10;
+  return (((scoreCount % 100) + 1) / 100) * WIDTH - 10;
 }
 
 function stepGame(gameState, dt, finishGame, playSound) {
@@ -751,7 +852,10 @@ function stepGame(gameState, dt, finishGame, playSound) {
 
   if (gameState.bloodEffect) {
     gameState.bloodEffect.acc += dt;
-    while (gameState.bloodEffect.acc >= 0.05 && gameState.bloodEffect.frame < 10) {
+    while (
+      gameState.bloodEffect.acc >= 0.05 &&
+      gameState.bloodEffect.frame < 10
+    ) {
       gameState.bloodEffect.acc -= 0.05;
       gameState.bloodEffect.frame += 1;
     }
@@ -821,7 +925,9 @@ function stepGame(gameState, dt, finishGame, playSound) {
   }
 
   const hRect = heroRect(hero);
-  const hitBall = gameState.balls.find((ball) => rectsOverlap(hRect, ballRect(ball)));
+  const hitBall = gameState.balls.find((ball) =>
+    rectsOverlap(hRect, ballRect(ball)),
+  );
   if (hitBall) {
     addDeathEffects(gameState, playSound);
     return;
@@ -883,21 +989,57 @@ function AtlasPart({
   rotate = 0,
   scaleX = 1,
   scaleY = 1,
+  anchorX = 0.5,
+  anchorY = 0.5,
   opacity = 1,
   tintColor,
 }) {
+  /**
+   * Spine 原版渲染时，每个 attachment 是围绕 attachment 自己的 pivot/anchor 旋转。
+   * React Native Image 默认围绕组件中心旋转。
+   *
+   * 之前代码只做 left = x - w/2、top = y - h/2，
+   * 没有使用 anchorX / anchorY，所以手、脚、嘴巴在跑步动画里会漂移，
+   * 看起来不像原项目的 Spine 动作。
+   *
+   * 这里把“pivot 点”固定到 Spine 采样出来的世界坐标 x/y，
+   * 再反推 RN 组件中心位置，从而让旋转/缩放尽量贴近原版 Spine。
+   */
+  const baseW = w * s;
+  const baseH = h * s;
+
+  const pivotOffsetX = (anchorX - 0.5) * baseW * scaleX;
+  const pivotOffsetY = (anchorY - 0.5) * baseH * scaleY;
+  const radians = (rotate * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+
+  const rotatedPivotOffsetX = pivotOffsetX * cos - pivotOffsetY * sin;
+  const rotatedPivotOffsetY = pivotOffsetX * sin + pivotOffsetY * cos;
+
+  const left = x * s - baseW / 2 - rotatedPivotOffsetX;
+  const top = y * s - baseH / 2 - rotatedPivotOffsetY;
+
+  /**
+   * 裁剪图集时必须同步 attachment 的 spriteScale。
+   * 之前父容器放大了，但内部 stickman 图集仍按 1 倍绘制，
+   * 会导致部件比例和裁剪区域不一致。
+   */
+  const sheetScaleX = w / frame.w;
+  const sheetScaleY = h / frame.h;
   const offsetX = frame.offsetX || 0;
   const topOffset = (frame.origH || h) - frame.h - (frame.offsetY || 0);
 
   return (
     <View
+      pointerEvents="none"
       style={[
         styles.absolute,
         {
-          left: (x - w / 2) * s,
-          top: (y - h / 2) * s,
-          width: w * s,
-          height: h * s,
+          left,
+          top,
+          width: baseW,
+          height: baseH,
           overflow: "hidden",
           opacity,
           transform: [{ rotate: `${rotate}deg` }, { scaleX }, { scaleY }],
@@ -905,14 +1047,15 @@ function AtlasPart({
       ]}
     >
       <Image
+        pointerEvents="none"
         source={IMAGES.stickman}
         style={[
           styles.absolute,
           {
-            left: (offsetX - frame.x) * s,
-            top: (topOffset - frame.y) * s,
-            width: ATLAS.sheetW * s,
-            height: ATLAS.sheetH * s,
+            left: (offsetX - frame.x) * sheetScaleX * s,
+            top: (topOffset - frame.y) * sheetScaleY * s,
+            width: ATLAS.sheetW * sheetScaleX * s,
+            height: ATLAS.sheetH * sheetScaleY * s,
             tintColor,
           },
         ]}
@@ -1006,7 +1149,7 @@ function StickmanCanvas({ hero, s, dir, parts }) {
         STICKMAN_VIEW.originX + part.x * STICKMAN_SCALE,
         STICKMAN_VIEW.originY + part.y * STICKMAN_SCALE,
       );
-      context.rotate(part.slotRotation * Math.PI / 180);
+      context.rotate((part.slotRotation * Math.PI) / 180);
       context.scale(
         part.slotScaleX * STICKMAN_SCALE,
         part.slotScaleY * STICKMAN_SCALE,
@@ -1058,7 +1201,8 @@ function Stickman({ hero, s, visible = true }) {
   if (!visible) return null;
 
   const dir = hero.dir === 0 ? 1 : hero.dir;
-  const fallback = hero.dir === 0 ? (hero.smile ? "IdleSmile" : "Idle") : "Run0";
+  const fallback =
+    hero.dir === 0 ? (hero.smile ? "IdleSmile" : "Idle") : "Run0";
   const parts = sampleStickman(hero.animationName || fallback, hero.animTime);
 
   return (
@@ -1078,40 +1222,46 @@ function Stickman({ hero, s, visible = true }) {
       {Platform.OS === "web" ? (
         <StickmanCanvas hero={hero} s={s} dir={dir} parts={parts} />
       ) : (
-      <View
-        style={[
-          styles.absolute,
-          {
-            left: (hero.x - STICKMAN_VIEW.originX) * s,
-            top: (hero.y - STICKMAN_VIEW.originY) * s,
-            width: STICKMAN_VIEW.w * s,
-            height: STICKMAN_VIEW.h * s,
-            transform: [{ scaleX: dir }],
-          },
-        ]}
-      >
-        {parts.map((part) => (
-          <AtlasPart
-            key={part.key}
-            frame={part.frame}
-            x={STICKMAN_VIEW.originX + part.x * STICKMAN_SCALE}
-            y={STICKMAN_VIEW.originY + part.y * STICKMAN_SCALE}
-            w={part.frame.w * part.spriteScaleX * STICKMAN_SCALE}
-            h={part.frame.h * part.spriteScaleY * STICKMAN_SCALE}
-            s={s}
-            rotate={part.slotRotation}
-            scaleX={part.slotScaleX}
-            scaleY={part.slotScaleY}
-          />
-        ))}
-      </View>
+        <View
+          style={[
+            styles.absolute,
+            {
+              left: (hero.x - STICKMAN_VIEW.originX) * s,
+              top: (hero.y - STICKMAN_VIEW.originY) * s,
+              width: STICKMAN_VIEW.w * s,
+              height: STICKMAN_VIEW.h * s,
+              transform: [{ scaleX: dir }],
+            },
+          ]}
+        >
+          {parts.map((part) => (
+            <AtlasPart
+              key={part.key}
+              frame={part.frame}
+              x={STICKMAN_VIEW.originX + part.x * STICKMAN_SCALE}
+              y={STICKMAN_VIEW.originY + part.y * STICKMAN_SCALE}
+              w={part.frame.w * part.spriteScaleX * STICKMAN_SCALE}
+              h={part.frame.h * part.spriteScaleY * STICKMAN_SCALE}
+              s={s}
+              rotate={part.slotRotation}
+              scaleX={part.slotScaleX}
+              scaleY={part.slotScaleY}
+              anchorX={part.anchorX}
+              anchorY={part.anchorY}
+            />
+          ))}
+        </View>
       )}
     </>
   );
 }
 
 function Gauge({ gameState, s }) {
-  const visibleW = clamp(((gameState.scoreCount % 100) + 1) / 100 * WIDTH, 0, WIDTH);
+  const visibleW = clamp(
+    (((gameState.scoreCount % 100) + 1) / 100) * WIDTH,
+    0,
+    WIDTH,
+  );
   const headX = gaugeHeadX(gameState.scoreCount);
   const integer = String(Math.floor(gameState.scoreCount / 10));
   const decimal = String(gameState.scoreCount % 10);
@@ -1286,17 +1436,21 @@ function MenuScore({ gameState, s, alpha }) {
 function MenuLayer({ gameState, s }) {
   const entering = Math.min(1, gameState.time / 0.5);
   const transition = gameState.transition ?? 0;
-  const leaving = gameState.transition === null ? 0 : Math.min(1, transition / 0.5);
+  const leaving =
+    gameState.transition === null ? 0 : Math.min(1, transition / 0.5);
   const titleIn = -400 + (WIDTH / 2 + 400) * easeOutBounce(entering);
-  const titleX = gameState.transition === null
-    ? titleIn
-    : WIDTH / 2 + (-400 - WIDTH / 2) * easeInBounce(leaving);
-  const sideY = gameState.transition === null
-    ? HEIGHT + 304 + (HEIGHT - 304 - (HEIGHT + 304)) * easeOutBounce(entering)
-    : HEIGHT - 304 + (HEIGHT + 304 - (HEIGHT - 304)) * easeInBounce(leaving);
-  const blink = Math.floor(gameState.time / 0.5) % 2 === 0
-    ? 1 - (gameState.time % 0.5) / 0.5
-    : (gameState.time % 0.5) / 0.5;
+  const titleX =
+    gameState.transition === null
+      ? titleIn
+      : WIDTH / 2 + (-400 - WIDTH / 2) * easeInBounce(leaving);
+  const sideY =
+    gameState.transition === null
+      ? HEIGHT + 304 + (HEIGHT - 304 - (HEIGHT + 304)) * easeOutBounce(entering)
+      : HEIGHT - 304 + (HEIGHT + 304 - (HEIGHT - 304)) * easeInBounce(leaving);
+  const blink =
+    Math.floor(gameState.time / 0.5) % 2 === 0
+      ? 1 - (gameState.time % 0.5) / 0.5
+      : (gameState.time % 0.5) / 0.5;
   const alpha = 1 - leaving;
 
   return (
@@ -1421,9 +1575,10 @@ function NumberLayer({ gameState, s }) {
 }
 
 function DeathEffects({ gameState, s }) {
-  const hitAlpha = gameState.hitFlashTime > 0
-    ? Math.sin((gameState.hitFlashTime / 0.96) * Math.PI)
-    : 0;
+  const hitAlpha =
+    gameState.hitFlashTime > 0
+      ? Math.sin((gameState.hitFlashTime / 0.96) * Math.PI)
+      : 0;
 
   return (
     <>
@@ -1486,8 +1641,10 @@ function EndLayer({ gameState, s }) {
 
   const p = clamp(gameState.overTime / 0.5, 0, 1);
   const delayedP = clamp((gameState.overTime - 0.2) / 0.5, 0, 1);
-  const sideY = HEIGHT + 304 + (HEIGHT - 304 - (HEIGHT + 304)) * easeOutBounce(p);
-  const playY = HEIGHT + 284 + (HEIGHT - 304 - (HEIGHT + 284)) * easeOutBounce(delayedP);
+  const sideY =
+    HEIGHT + 304 + (HEIGHT - 304 - (HEIGHT + 304)) * easeOutBounce(p);
+  const playY =
+    HEIGHT + 284 + (HEIGHT - 304 - (HEIGHT + 284)) * easeOutBounce(delayedP);
   const scoreP = easeOutCubic(clamp((gameState.overTime - 0.2) / 0.5, 0, 1));
   const bestX = -250 + (WIDTH / 2 - 330 + 250) * scoreP;
   const yourX = -250 + (WIDTH / 2 + 150 + 250) * scoreP;
@@ -1578,7 +1735,10 @@ export default function AttackOnBallGame() {
   const [webViewport, setWebViewport] = useState(null);
   const width = webViewport?.width || windowDimensions.width || WIDTH;
   const height = webViewport?.height || windowDimensions.height || HEIGHT;
-  const scale = useMemo(() => Math.min(width / WIDTH, height / HEIGHT), [height, width]);
+  const scale = useMemo(
+    () => Math.min(width / WIDTH, height / HEIGHT),
+    [height, width],
+  );
   const stageWidth = WIDTH * scale;
   const stageHeight = HEIGHT * scale;
   const gameRef = useRef(makeMenu(0));
@@ -1666,14 +1826,14 @@ export default function AttackOnBallGame() {
   useEffect(() => {
     if (Platform.OS === "web") return undefined;
 
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(
-      () => undefined,
-    );
+    ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    ).catch(() => undefined);
 
     return () => {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.DEFAULT).catch(
-        () => undefined,
-      );
+      ScreenOrientation.lockAsync(
+        ScreenOrientation.OrientationLock.DEFAULT,
+      ).catch(() => undefined);
     };
   }, []);
 
@@ -1734,21 +1894,24 @@ export default function AttackOnBallGame() {
     setHeroAnimation(gameState.hero, randomIdleAnimation());
   }, []);
 
-  const setHeroDirectionFromX = useCallback((touchX, restartAnimation = false) => {
-    const gameState = gameRef.current;
-    if (gameState.mode !== "play" || !gameState.hero.alive) return;
+  const setHeroDirectionFromX = useCallback(
+    (touchX, restartAnimation = false) => {
+      const gameState = gameRef.current;
+      if (gameState.mode !== "play" || !gameState.hero.alive) return;
 
-    const dir = touchX > WIDTH / 2 ? 1 : -1;
-    const shouldRestart =
-      restartAnimation ||
-      gameState.hero.dir === 0 ||
-      !gameState.hero.animationName?.startsWith("Run");
-    gameState.hero.dir = dir;
-    gameState.hero.vx = dir * HERO_SPEED;
-    if (shouldRestart) {
-      setHeroAnimation(gameState.hero, randomRunAnimation());
-    }
-  }, []);
+      const dir = touchX > WIDTH / 2 ? 1 : -1;
+      const shouldRestart =
+        restartAnimation ||
+        gameState.hero.dir === 0 ||
+        !gameState.hero.animationName?.startsWith("Run");
+      gameState.hero.dir = dir;
+      gameState.hero.vx = dir * HERO_SPEED;
+      if (shouldRestart) {
+        setHeroAnimation(gameState.hero, randomRunAnimation());
+      }
+    },
+    [],
+  );
 
   const updateHeroFromTouches = useCallback(
     (nativeEvent, restartAnimation = false) => {
@@ -1762,7 +1925,10 @@ export default function AttackOnBallGame() {
       }
 
       const lastTouch = touches[touches.length - 1];
-      setHeroDirectionFromX((lastTouch.locationX || 0) / scale, restartAnimation);
+      setHeroDirectionFromX(
+        (lastTouch.locationX || 0) / scale,
+        restartAnimation,
+      );
     },
     [scale, setHeroDirectionFromX, stopHero],
   );
@@ -1845,11 +2011,17 @@ export default function AttackOnBallGame() {
 
   const gameState = gameRef.current;
   const landSource =
-    gameState.floorFlash > 0 ? IMAGES.landWhite : IMAGES.lands[gameState.landIndex];
+    gameState.floorFlash > 0
+      ? IMAGES.landWhite
+      : IMAGES.lands[gameState.landIndex];
   const quakeX =
-    gameState.quakeTime > 0 ? Math.sin(gameState.time * 70) * 10 * gameState.quakeTime : 0;
+    gameState.quakeTime > 0
+      ? Math.sin(gameState.time * 70) * 10 * gameState.quakeTime
+      : 0;
   const quakeY =
-    gameState.quakeTime > 0 ? Math.cos(gameState.time * 83) * 10 * gameState.quakeTime : 0;
+    gameState.quakeTime > 0
+      ? Math.cos(gameState.time * 83) * 10 * gameState.quakeTime
+      : 0;
 
   return (
     <View style={styles.screen}>
@@ -1860,7 +2032,10 @@ export default function AttackOnBallGame() {
           {
             width: stageWidth,
             height: stageHeight,
-            transform: [{ translateX: quakeX * scale }, { translateY: quakeY * scale }],
+            transform: [
+              { translateX: quakeX * scale },
+              { translateY: quakeY * scale },
+            ],
           },
         ]}
         onStartShouldSetResponder={() => true}
@@ -1874,7 +2049,14 @@ export default function AttackOnBallGame() {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        <StageImage source={IMAGES.bg} x={0} y={0} w={WIDTH} h={HEIGHT} s={scale} />
+        <StageImage
+          source={IMAGES.bg}
+          x={0}
+          y={0}
+          w={WIDTH}
+          h={HEIGHT}
+          s={scale}
+        />
         <StageImage
           source={landSource}
           x={0}
@@ -1882,7 +2064,9 @@ export default function AttackOnBallGame() {
           w={1216}
           h={gameState.floorFlash > 0 ? 205 : 204}
           s={scale}
-          tintColor={gameState.floorFlash > 0 ? gameState.floorColor : undefined}
+          tintColor={
+            gameState.floorFlash > 0 ? gameState.floorColor : undefined
+          }
         />
 
         {gameState.mode === "menu" ? (
@@ -1892,7 +2076,11 @@ export default function AttackOnBallGame() {
             <Gauge gameState={gameState} s={scale} />
             <NumberLayer gameState={gameState} s={scale} />
             <BallLayer gameState={gameState} s={scale} />
-            <Stickman hero={gameState.hero} s={scale} visible={gameState.hero?.alive} />
+            <Stickman
+              hero={gameState.hero}
+              s={scale}
+              visible={gameState.hero?.alive}
+            />
             <DeathEffects gameState={gameState} s={scale} />
             <EndLayer gameState={gameState} s={scale} />
           </>
