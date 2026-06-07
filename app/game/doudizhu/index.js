@@ -17,17 +17,7 @@ import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
-/**
- * ============================================================
- * tinyshu/ddz_game 前端素材
- * ============================================================
- *
- * 请把 tinyshu/ddz_game/ddz_client/assets/resources 复制到当前目录：
- * ./assets/resources/
- *
- * 牌面使用 UI/card/card.png + card.plist 图集。
- * 大厅、牌桌、头像、按钮等前端 UI 使用同仓库资源。
- */
+//前端素材
 const hallBgImg = require("./assets/resources/bg_login.jpg");
 const hallLogoImg = require("./assets/resources/hall_logo_pic.png");
 const tableBgImg = require("./assets/resources/table_bg_1.jpg");
@@ -46,11 +36,9 @@ const btnHappy2Img = require("./assets/resources/UI/btn_happy_2.png");
 const btnHappy3Img = require("./assets/resources/UI/btn_happy_3.png");
 const btnHappy4Img = require("./assets/resources/UI/btn_happy_4.png");
 const btnReadyImg = require("./assets/resources/UI/btnready.png");
+const btnQuickStartImg = require("./assets/resources/UI/button/login_btn_quickStart.png");
 
-/**
- * tinyshu/ddz_game 原 UI/button 目录按钮资源。
- * 抢地主、闹钟、出牌、提示等不能再用 View 手画。
- */
+// button 目录按钮资源。抢地主、闹钟、出牌、提示等
 const btnNoCallImg = require("./assets/resources/UI/button/btn_bujiao.png");
 const btnPlayImg = require("./assets/resources/UI/button/btn_chupai.png");
 const btnTipImg = require("./assets/resources/UI/button/btn_tisji.png");
@@ -183,7 +171,7 @@ const CARD_FRAME_BY_ID = {
 const CARD_BACK_FRAME = "card_55.png";
 
 const SOUND_SOURCES = {
-  // 单张：原 Sounds.js 中的 sole_1 ~ sole_15
+  // 单张语音包: sole_1 ~ sole_15
   sole_1: require("./assets/sounds/1.mp3"),
   sole_2: require("./assets/sounds/2.mp3"),
   sole_3: require("./assets/sounds/3.mp3"),
@@ -200,7 +188,7 @@ const SOUND_SOURCES = {
   sole_14: require("./assets/sounds/small_joker.mp3"),
   sole_15: require("./assets/sounds/big_joker.mp3"),
 
-  // 对子：原 Sounds.js 中的 pair_1 ~ pair_13
+  // 对子语音包: pair_1 ~ pair_13
   pair_1: require("./assets/sounds/pair_1.mp3"),
   pair_2: require("./assets/sounds/pair_2.mp3"),
   pair_3: require("./assets/sounds/pair_3.mp3"),
@@ -215,7 +203,7 @@ const SOUND_SOURCES = {
   pair_12: require("./assets/sounds/pair_Q.mp3"),
   pair_13: require("./assets/sounds/pair_K.mp3"),
 
-  // 三张：原 Sounds.js 中的 tuple_1 ~ tuple_13
+  // 三张语音包:  tuple_1 ~ tuple_13
   tuple_1: require("./assets/sounds/tuple_1.mp3"),
   tuple_2: require("./assets/sounds/tuple_2.mp3"),
   tuple_3: require("./assets/sounds/tuple_3.mp3"),
@@ -236,9 +224,6 @@ const SOUND_SOURCES = {
   chain: require("./assets/sounds/chain.mp3"),
   pair_chain: require("./assets/sounds/pair_chain.mp3"),
   four_with_two: require("./assets/sounds/four_with_two.mp3"),
-  // 原 Sounds.js 的 names 里叫 four_with_pair，但 playCards 里写成 four_with_pairs。
-  // 这里两个 key 都保留，避免任一调用名找不到音效。
-  four_with_pair: require("./assets/sounds/four_with_pairs.mp3"),
   four_with_pairs: require("./assets/sounds/four_with_pairs.mp3"),
   plane: require("./assets/sounds/plane.mp3"),
   plane_with_wing: require("./assets/sounds/plane_with_wing.mp3"),
@@ -246,26 +231,95 @@ const SOUND_SOURCES = {
   tuple_with_pair: require("./assets/sounds/tuple_with_pair.mp3"),
   discard: require("./assets/sounds/discard.mp3"),
   alarm: require("./assets/sounds/alarm.mp3"),
-  one_point: require("./assets/sounds/one_point.mp3"),
-  two_point: require("./assets/sounds/two_point.mp3"),
-  three_point: require("./assets/sounds/three_point.mp3"),
+
+  // 当前是“抢地主 / 不抢”玩法，不使用 1/2/3 分叫分音效。
+  rob_landlord: require("./assets/sounds/woman_jiao_di_zhu.ogg"),
+  no_rob_landlord: require("./assets/sounds/woman_bu_jiao.ogg"),
+
   bg: require("./assets/sounds/bg.mp3"),
   win: require("./assets/sounds/win.mp3"),
   lose: require("./assets/sounds/lose.mp3"),
+  deal: require("./assets/sounds/fapai.mp3"),
+  tiny_start: require("./assets/sounds/start.mp3"),
 };
+
+const OPTIONAL_SOUND_NAMES = new Set(["bg"]);
+const CRITICAL_SOUND_NAMES = [
+  "tiny_start",
+  "deal",
+  "discard",
+  "alarm",
+  "rob_landlord",
+  "no_rob_landlord",
+  "win",
+  "lose",
+];
+
+const SOUND_POOL_CONFIG = {
+  deal: 4,
+  discard: 2,
+  alarm: 2,
+};
+
+function getSoundPoolSize(name) {
+  if (SOUND_POOL_CONFIG[name]) return SOUND_POOL_CONFIG[name];
+
+  /**
+   * 出牌语音不再全部预加载。
+   * 一次加载 60+ 个语音实例会增加 native 音频资源压力，
+   * 这是“小概率不响”的主要诱因之一。
+   * 语音改为播放时创建临时实例，播放完立即释放。
+   */
+  if (isVoiceSoundName(name)) return 0;
+
+  return 1;
+}
+
+function warnDev(...args) {
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
+    console.warn(...args);
+  }
+}
+
+function isVoiceSoundName(name) {
+  return (
+    /^(sole|pair|tuple)_/.test(name) ||
+    [
+      "bomb",
+      "nuke",
+      "chain",
+      "pair_chain",
+      "four_with_two",
+      "four_with_pairs",
+      "plane",
+      "plane_with_wing",
+      "tuple_with_sole",
+      "tuple_with_pair",
+      "discard",
+      "alarm",
+      "rob_landlord",
+      "no_rob_landlord",
+      "win",
+      "lose",
+    ].includes(name)
+  );
+}
 
 const GAME_CONFIG = {
   REWARD: { coins: 5, exp: 5 },
-  AI_DELAY: 720,
+  AI_DELAY: 2000, // AI 人机出牌延迟 2 秒，避免语音挤在一起
   ENABLE_BG_MUSIC: true,
   TABLE_CARD_LIMIT: 20,
   PLAYER_CARD_WIDTH: 72, // tinyshu 牌面更高，玩家手牌默认放大到 72
   PLAYER_CARD_WIDTH_SMALL: 64, // 小屏玩家手牌宽度
   HAND_SWIPE_SELECT_THRESHOLD: 5, // 横向滑动超过该距离后开始连续选牌
-  TURN_SECONDS: 10, // 抢地主 / 玩家出牌倒计时秒数
+  TURN_SECONDS: 20, // 抢地主 / 玩家出牌倒计时秒数
   ROOM_NO: "324983", // 牌桌左上角房间号
   BASE_SCORE: 1, // 牌桌左上角底分
   INITIAL_MULTIPLIER: 1, // 牌桌左上角初始倍数
+  DEAL_INTERVAL_MS: 85, // 发牌动画间隔，逐张把牌发到三家手里
+  DEAL_SOUND_EVERY_N_CARDS: 2, // 每 2 张牌播放一次发牌音效，避免音效堆积拖尾
+  DEAL_SOUND_MIN_INTERVAL_MS: 150, // 发牌音效最小间隔
 
   // 两个 AI 的默认档位，可在大厅里切换：
   // rule = 第 1 档规则 AI；weight = 第 2 档权重 AI；strategy = 第 3 档策略权重 AI。
@@ -804,18 +858,31 @@ function findBestPlayByLevel(hand, target, g, actor, level = "rule") {
     })[0];
 }
 
-function makeGame() {
+function prepareDealData() {
   const d = createDeck();
-  const hands = {
-    player: sortCards(d.slice(0, 17)),
-    left: sortCards(d.slice(17, 34)),
-    right: sortCards(d.slice(34, 51)),
-  };
   return {
-    phase: "bid",
-    landlord: null,
-    hands,
+    hands: {
+      player: sortCards(d.slice(0, 17)),
+      left: sortCards(d.slice(17, 34)),
+      right: sortCards(d.slice(34, 51)),
+    },
     pot: sortCards(d.slice(51)),
+  };
+}
+
+function makeGame() {
+  const prepared = prepareDealData();
+
+  return {
+    // ready：进入牌桌但还没开始；dealing：逐张发牌；bid：抢地主；play：正式出牌。
+    phase: "ready",
+    landlord: null,
+    hands: { player: [], left: [], right: [] },
+    pendingHands: prepared.hands,
+    pot: [],
+    pendingPot: prepared.pot,
+    dealIndex: 0,
+    dealingCard: null,
     turn: "player",
     selected: new Set(),
     table: [],
@@ -824,7 +891,7 @@ function makeGame() {
     last: null,
     lastActor: null,
     passCount: 0,
-    message: "请选择是否抢地主",
+    message: "点击开始按钮开始发牌",
     countdown: GAME_CONFIG.TURN_SECONDS,
     multiplier: GAME_CONFIG.INITIAL_MULTIPLIER,
     over: false,
@@ -845,11 +912,20 @@ function cloneGame(g) {
     },
     passTextBy: { ...(g.passTextBy || { player: "", left: "", right: "" }) },
     pot: [...g.pot],
+    pendingPot: [...(g.pendingPot || [])],
+    dealIndex: g.dealIndex || 0,
+    dealingCard: g.dealingCard ? { ...g.dealingCard } : null,
+    hintSelectedOnce: !!g.hintSelectedOnce,
     history: [...g.history],
     hands: {
       player: [...g.hands.player],
       left: [...g.hands.left],
       right: [...g.hands.right],
+    },
+    pendingHands: {
+      player: [...(g.pendingHands?.player || [])],
+      left: [...(g.pendingHands?.left || [])],
+      right: [...(g.pendingHands?.right || [])],
     },
   };
 }
@@ -886,29 +962,252 @@ export default function DoudizhuGame() {
   const [game, setGame] = useState(makeGame);
   const ref = useRef(game);
   const sounds = useRef({});
+  const soundPoolIndexRef = useRef({});
+  const currentVoiceSoundRef = useRef(null);
+  const lastDealSoundAtRef = useRef(0);
+  const [soundReady, setSoundReady] = useState(false);
+  const [soundLoadText, setSoundLoadText] = useState("音频加载中...");
   const handDragRef = useRef({ active: false, seen: new Set() });
   ref.current = game;
   const commit = useCallback(() => setGame(cloneGame(ref.current)), []);
-  const playSound = useCallback(
-    (name) => sounds.current[name]?.replayAsync?.().catch(() => {}),
-    [],
+
+  const unloadVoiceSound = useCallback(async (sound) => {
+    if (!sound) return;
+
+    try {
+      sound.setOnPlaybackStatusUpdate(null);
+    } catch {}
+
+    try {
+      const status = await sound.getStatusAsync().catch(() => null);
+      if (status?.isLoaded) {
+        await sound.unloadAsync();
+      }
+    } catch (error) {
+      warnDev("[ddz voice unload failed]", error?.message || error);
+    }
+  }, []);
+
+  const stopCurrentVoiceSound = useCallback(async () => {
+    const sound = currentVoiceSoundRef.current;
+
+    if (!sound) return;
+
+    currentVoiceSoundRef.current = null;
+
+    try {
+      sound.setOnPlaybackStatusUpdate(null);
+    } catch {}
+
+    try {
+      const status = await sound.getStatusAsync().catch(() => null);
+      if (status?.isLoaded) {
+        await sound.stopAsync();
+      }
+    } catch {}
+
+    await unloadVoiceSound(sound);
+  }, [unloadVoiceSound]);
+
+  const playVoiceSound = useCallback(
+    async (name, options = {}) => {
+      const source = SOUND_SOURCES[name];
+
+      if (!source) {
+        if (!options.silentMissing) warnDev(`[ddz voice missing] ${name}`);
+        return false;
+      }
+
+      /**
+       * 出牌语音采用“最新语音立即播放”策略：
+       * - 不排队，避免牌出完后语音才来；
+       * - 新语音来时停止旧语音，避免多个短语音抢 native 通道；
+       * - 播放完成后立即释放实例，减少 native 音频资源压力。
+       */
+      await stopCurrentVoiceSound();
+
+      let sound = null;
+      let cleanupTimer = null;
+
+      try {
+        const created = await Audio.Sound.createAsync(source, {
+          shouldPlay: false,
+          isLooping: false,
+          volume: options.volume ?? 1,
+        });
+
+        sound = created.sound;
+        currentVoiceSoundRef.current = sound;
+
+        const cleanup = async () => {
+          if (cleanupTimer) {
+            clearTimeout(cleanupTimer);
+            cleanupTimer = null;
+          }
+
+          if (currentVoiceSoundRef.current === sound) {
+            currentVoiceSoundRef.current = null;
+          }
+
+          await unloadVoiceSound(sound);
+        };
+
+        sound.setOnPlaybackStatusUpdate((status) => {
+          if (
+            status?.didJustFinish ||
+            (status?.isLoaded === false && status?.error)
+          ) {
+            cleanup();
+          }
+        });
+
+        await sound.setStatusAsync({
+          positionMillis: 0,
+          shouldPlay: true,
+          volume: options.volume ?? 1,
+        });
+
+        cleanupTimer = setTimeout(cleanup, 15000);
+
+        return true;
+      } catch (error) {
+        if (cleanupTimer) clearTimeout(cleanupTimer);
+
+        if (sound) {
+          await unloadVoiceSound(sound);
+        }
+
+        if (!options.silentMissing) {
+          warnDev(`[ddz voice play failed] ${name}`, error?.message || error);
+        }
+
+        return false;
+      }
+    },
+    [stopCurrentVoiceSound, unloadVoiceSound],
   );
+
+  const playSound = useCallback(
+    async (name, options = {}) => {
+      if (isVoiceSoundName(name) && options.forcePool !== true) {
+        return playVoiceSound(name, options);
+      }
+
+      const entry = sounds.current[name];
+
+      if (!entry) {
+        if (!options.silentMissing && !OPTIONAL_SOUND_NAMES.has(name)) {
+          warnDev(`[ddz sound missing] ${name}`);
+        }
+        return false;
+      }
+
+      const pool = Array.isArray(entry) ? entry : [entry];
+      if (!pool.length) return false;
+
+      const index = soundPoolIndexRef.current[name] || 0;
+      const sound = pool[index % pool.length];
+      soundPoolIndexRef.current[name] = index + 1;
+
+      try {
+        const status = await sound.getStatusAsync().catch(() => null);
+        if (!status?.isLoaded) return false;
+
+        if (name === "bg") {
+          if (!status.isPlaying) await sound.playAsync();
+          return true;
+        }
+
+        await sound.setStatusAsync({
+          positionMillis: 0,
+          shouldPlay: true,
+          volume: options.volume ?? 1,
+        });
+
+        return true;
+      } catch (error) {
+        if (!options.silentMissing) {
+          warnDev(`[ddz sound play failed] ${name}`, error?.message || error);
+        }
+        return false;
+      }
+    },
+    [playVoiceSound],
+  );
+
+  const stopSound = useCallback(async (name) => {
+    const entry = sounds.current[name];
+    const pool = Array.isArray(entry) ? entry : entry ? [entry] : [];
+
+    await Promise.all(
+      pool.map(async (sound) => {
+        try {
+          const status = await sound.getStatusAsync().catch(() => null);
+          if (status?.isLoaded) await sound.stopAsync();
+        } catch {}
+      }),
+    );
+  }, []);
+
+  const resumeBgMusic = useCallback(() => {
+    if (GAME_CONFIG.ENABLE_BG_MUSIC) {
+      playSound("bg", { silentMissing: true });
+    }
+  }, [playSound]);
   const restart = useCallback(() => {
     ref.current = makeGame();
     setGame(cloneGame(ref.current));
     setScreen("game");
-  }, []);
+    resumeBgMusic();
+  }, [resumeBgMusic]);
 
   const startFromHall = useCallback(() => {
     ref.current = makeGame();
     setGame(cloneGame(ref.current));
     setScreen("game");
-  }, []);
+    resumeBgMusic();
+  }, [resumeBgMusic]);
+
+  const startDeal = useCallback(() => {
+    if (!soundReady) return;
+
+    const g = ref.current;
+    if (g.phase !== "ready") return;
+
+    const prepared = prepareDealData();
+    g.phase = "dealing";
+    g.landlord = null;
+    g.hands = { player: [], left: [], right: [] };
+    g.pendingHands = prepared.hands;
+    g.pot = [];
+    g.pendingPot = prepared.pot;
+    g.dealIndex = 0;
+    g.dealingCard = null;
+    g.turn = "player";
+    g.selected = new Set();
+    g.table = [];
+    g.playedBy = { player: [], left: [], right: [] };
+    g.passTextBy = { player: "", left: "", right: "" };
+    g.last = null;
+    g.lastActor = null;
+    g.passCount = 0;
+    g.countdown = GAME_CONFIG.TURN_SECONDS;
+    g.multiplier = GAME_CONFIG.INITIAL_MULTIPLIER;
+    g.over = false;
+    g.result = null;
+    g.rewardGiven = false;
+    g.history = [];
+    g.message = "发牌中...";
+    lastDealSoundAtRef.current = 0;
+
+    playSound("tiny_start");
+    commit();
+  }, [commit, playSound, soundReady]);
 
   const returnHall = useCallback(() => {
-    sounds.current.bg?.stopAsync?.().catch(() => {});
+    stopSound("bg");
     setScreen("hall");
-  }, []);
+  }, [stopSound]);
 
   const cycleAiLevel = useCallback((actor) => {
     setAiLevels((prev) => ({
@@ -919,29 +1218,101 @@ export default function DoudizhuGame() {
 
   useEffect(() => {
     let mounted = true;
+
     (async () => {
-      for (const [name, source] of Object.entries(SOUND_SOURCES)) {
-        try {
-          const { sound } = await Audio.Sound.createAsync(source, {
-            shouldPlay: false,
-            isLooping: name === "bg",
-            volume: name === "bg" ? 0.45 : 1,
-          });
-          if (mounted) sounds.current[name] = sound;
-          else sound.unloadAsync?.();
-        } catch {}
+      try {
+        await Audio.setAudioModeAsync({
+          playsInSilentModeIOS: true,
+          allowsRecordingIOS: false,
+          shouldDuckAndroid: false,
+          playThroughEarpieceAndroid: false,
+          staysActiveInBackground: false,
+        });
+      } catch (error) {
+        warnDev("[ddz audio mode failed]", error?.message || error);
       }
-      if (mounted && GAME_CONFIG.ENABLE_BG_MUSIC)
-        sounds.current.bg?.playAsync?.().catch(() => {});
+
+      const entries = Object.entries(SOUND_SOURCES);
+      let loaded = 0;
+      const failed = [];
+
+      for (const [name, source] of entries) {
+        const poolSize = getSoundPoolSize(name);
+        const pool = [];
+
+        if (poolSize <= 0) {
+          // 语音类资源播放时即时创建，不占用启动期 native 音频实例。
+          loaded += 1;
+          setSoundLoadText(`音频加载中 ${loaded}/${entries.length}`);
+          continue;
+        }
+
+        for (let i = 0; i < poolSize; i += 1) {
+          try {
+            const { sound } = await Audio.Sound.createAsync(source, {
+              shouldPlay: false,
+              isLooping: name === "bg",
+              volume: name === "bg" ? 0.45 : 1,
+            });
+
+            pool.push(sound);
+          } catch (error) {
+            failed.push(name);
+            warnDev(`[ddz sound load failed] ${name}`, error?.message || error);
+            break;
+          }
+        }
+
+        if (!mounted) {
+          await Promise.all(
+            pool.map((sound) => sound.unloadAsync().catch(() => {})),
+          );
+          return;
+        }
+
+        if (pool.length > 0) {
+          sounds.current[name] = poolSize === 1 ? pool[0] : pool;
+        }
+
+        loaded += 1;
+        setSoundLoadText(`音频加载中 ${loaded}/${entries.length}`);
+      }
+
+      CRITICAL_SOUND_NAMES.forEach((name) => {
+        if (!SOUND_SOURCES[name]) {
+          warnDev(`[ddz critical sound source missing] ${name}`);
+        }
+      });
+
+      if (mounted) {
+        setSoundReady(true);
+        setSoundLoadText(
+          failed.length ? `部分音频加载失败：${failed.length}` : "音频已就绪",
+        );
+        if (GAME_CONFIG.ENABLE_BG_MUSIC) {
+          playSound("bg", { silentMissing: true });
+        }
+      }
     })();
+
     return () => {
       mounted = false;
-      Object.values(sounds.current).forEach((s) =>
-        s?.unloadAsync?.().catch(() => {}),
-      );
+
+      const voiceSound = currentVoiceSoundRef.current;
+      currentVoiceSoundRef.current = null;
+      voiceSound?.unloadAsync?.().catch(() => {});
+
+      Object.values(sounds.current).forEach((entry) => {
+        const pool = Array.isArray(entry) ? entry : [entry];
+        pool.forEach((sound) => {
+          sound?.unloadAsync?.().catch(() => {});
+        });
+      });
+
       sounds.current = {};
+      soundPoolIndexRef.current = {};
     };
-  }, []);
+  }, [playSound]);
 
   const finishIfNeeded = useCallback(
     (actor) => {
@@ -953,7 +1324,7 @@ export default function DoudizhuGame() {
       g.over = true;
       g.result = win ? "win" : "lose";
       g.message = win ? "你赢了" : "你输了";
-      sounds.current.bg?.stopAsync?.().catch(() => {});
+      stopSound("bg");
       playSound(win ? "win" : "lose");
       if (!g.rewardGiven) {
         g.rewardGiven = true;
@@ -961,7 +1332,7 @@ export default function DoudizhuGame() {
       }
       return true;
     },
-    [playSound],
+    [playSound, stopSound],
   );
 
   const startWithLandlord = useCallback(
@@ -980,7 +1351,6 @@ export default function DoudizhuGame() {
       g.passTextBy = { player: "", left: "", right: "" };
       g.countdown = GAME_CONFIG.TURN_SECONDS;
       g.message = `${actorLabel(landlord)} 是地主，${actorLabel(landlord)} 先出牌`;
-      playSound(landlord === "player" ? "three_point" : "two_point");
       commit();
     },
     [commit, playSound],
@@ -989,13 +1359,17 @@ export default function DoudizhuGame() {
     (yes) => {
       const g = ref.current;
       if (g.phase !== "bid") return;
-      if (yes) startWithLandlord("player");
-      else {
+
+      if (yes) {
+        playSound("rob_landlord");
+        startWithLandlord("player");
+      } else {
+        playSound("no_rob_landlord");
         const l = chooseLandlord(g.hands);
         startWithLandlord(l === "player" ? "right" : l);
       }
     },
-    [startWithLandlord],
+    [playSound, startWithLandlord],
   );
   const toggle = useCallback(
     (card) => {
@@ -1118,15 +1492,32 @@ export default function DoudizhuGame() {
   const hint = useCallback(() => {
     const g = ref.current;
     if (g.phase !== "play" || g.turn !== "player" || g.over) return;
+
+    // 合并“重选”功能：已经选中任意牌时，再点一次“提示”即清空选择。
+    if (g.selected.size > 0) {
+      g.selected = new Set();
+      g.hintSelectedOnce = false;
+      g.message = "已重选";
+      commit();
+      return;
+    }
+
     const target = g.lastActor === "player" ? null : g.last;
-    const best = findBestPlay(g.hands.player, target);
+    const best = findBestPlayByLevel(
+      g.hands.player,
+      target,
+      g,
+      "player",
+      "rule",
+    );
     g.selected = new Set();
     if (!best) {
       g.message = "没有能压过的牌，可以不出";
       playSound("alarm");
     } else {
       best.cards.forEach((c) => g.selected.add(c.id));
-      g.message = `已提示：${comboName(best.combo)}`;
+      g.hintSelectedOnce = true;
+      g.message = `已提示：${comboName(best.combo)}，再点提示可重选`;
     }
     commit();
   }, [commit, playSound]);
@@ -1213,6 +1604,57 @@ export default function DoudizhuGame() {
     },
     [aiLevels, commit, doPlay, playSound],
   );
+
+  useEffect(() => {
+    if (screen !== "game" || game.phase !== "dealing" || game.over)
+      return undefined;
+
+    const id = setInterval(() => {
+      const g = ref.current;
+      if (g.phase !== "dealing" || g.over) return;
+
+      if (g.dealIndex >= 51) {
+        g.hands.player = sortCards(g.hands.player);
+        g.hands.left = sortCards(g.hands.left);
+        g.hands.right = sortCards(g.hands.right);
+        g.pot = [...(g.pendingPot || [])];
+        g.dealingCard = null;
+        g.phase = "bid";
+        g.countdown = GAME_CONFIG.TURN_SECONDS;
+        g.message = "请选择是否抢地主";
+        stopSound("deal");
+        commit();
+        return;
+      }
+
+      const order = ["player", "left", "right"];
+      const actor = order[g.dealIndex % 3];
+      const cardIndex = Math.floor(g.dealIndex / 3);
+      const card = g.pendingHands?.[actor]?.[cardIndex];
+
+      if (card) {
+        g.hands[actor] = [...g.hands[actor], card];
+        g.dealingCard = { actor, card };
+
+        const now = Date.now();
+        const shouldPlayDealSound =
+          g.dealIndex % GAME_CONFIG.DEAL_SOUND_EVERY_N_CARDS === 0 &&
+          now - lastDealSoundAtRef.current >=
+            GAME_CONFIG.DEAL_SOUND_MIN_INTERVAL_MS;
+
+        if (shouldPlayDealSound) {
+          lastDealSoundAtRef.current = now;
+          playSound("deal", { silentMissing: true });
+        }
+      }
+
+      g.dealIndex += 1;
+      commit();
+    }, GAME_CONFIG.DEAL_INTERVAL_MS);
+
+    return () => clearInterval(id);
+  }, [commit, game.over, game.phase, playSound, screen, stopSound]);
+
   useEffect(() => {
     if (game.phase === "play" && game.turn !== "player" && !game.over) {
       const id = setTimeout(() => aiAct(game.turn), GAME_CONFIG.AI_DELAY);
@@ -1455,9 +1897,13 @@ export default function DoudizhuGame() {
           <Text style={styles.targetText}>
             {target
               ? `需要压过：${actorLabel(game.lastActor)} 的 ${comboName(target)}`
-              : game.phase === "bid"
-                ? "抢地主阶段"
-                : "当前可任意出牌"}
+              : game.phase === "ready"
+                ? "点击中间按钮开始"
+                : game.phase === "dealing"
+                  ? "正在发牌"
+                  : game.phase === "bid"
+                    ? "抢地主阶段"
+                    : "当前可任意出牌"}
           </Text>
         </View>
 
@@ -1496,7 +1942,15 @@ export default function DoudizhuGame() {
           })}
         </View>
 
-        {game.phase === "bid" ? (
+        {game.phase === "ready" ? (
+          <CenterStartButton
+            onPress={startDeal}
+            disabled={!soundReady}
+            loadingText={soundLoadText}
+          />
+        ) : game.phase === "dealing" ? (
+          <DealingOverlay dealIndex={game.dealIndex || 0} />
+        ) : game.phase === "bid" ? (
           <BidControls
             countdown={game.countdown ?? GAME_CONFIG.TURN_SECONDS}
             onNo={() => bid(false)}
@@ -1507,11 +1961,6 @@ export default function DoudizhuGame() {
             <Action
               text="提示"
               onPress={hint}
-              disabled={game.turn !== "player" || game.over}
-            />
-            <Action
-              text="重选"
-              onPress={clearSelected}
               disabled={game.turn !== "player" || game.over}
             />
             <Action
@@ -1561,13 +2010,40 @@ const ACTION_BUTTON_IMAGE_BY_TEXT = {
   提示: btnTipImg,
   出牌: btnPlayImg,
   不出: btnNoCallImg,
-  重选: btnTravelerImg,
 };
 
-const ACTION_BUTTON_NEEDS_LABEL = {
-  不出: true,
-  重选: true,
-};
+const ACTION_BUTTON_NEEDS_LABEL = {};
+
+function CenterStartButton({ onPress, disabled, loadingText }) {
+  return (
+    <Pressable
+      style={[styles.centerStartButton, disabled && { opacity: 0.65 }]}
+      onPress={disabled ? undefined : onPress}
+    >
+      <Image
+        source={btnQuickStartImg}
+        style={styles.centerStartImage}
+        resizeMode="contain"
+      />
+      {disabled ? (
+        <Text style={styles.soundLoadingText}>{loadingText}</Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function DealingOverlay({ dealIndex }) {
+  return (
+    <View style={styles.dealingOverlay} pointerEvents="none">
+      <View style={styles.dealingFlyingCard}>
+        <CardBack small />
+      </View>
+      <Text style={styles.dealingText}>
+        发牌中 {Math.min(51, dealIndex)}/51
+      </Text>
+    </View>
+  );
+}
 
 function Clock({ count, small }) {
   return (
@@ -2396,5 +2872,55 @@ const styles = StyleSheet.create({
   },
   actionTextDisabled: {
     color: "rgba(255,255,255,0.75)",
+  },
+
+  centerStartButton: {
+    position: "absolute",
+    left: "50%",
+    top: "50%",
+    width: 220,
+    height: 92,
+    marginLeft: -110,
+    marginTop: -46,
+    zIndex: 55,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerStartImage: {
+    width: "100%",
+    height: "100%",
+  },
+  dealingOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 132,
+    alignItems: "center",
+    zIndex: 54,
+  },
+  dealingFlyingCard: {
+    width: 42,
+    height: 60,
+    alignItems: "center",
+    justifyContent: "center",
+    opacity: 0.95,
+  },
+  dealingText: {
+    marginTop: 8,
+    color: "#ffe09b",
+    fontSize: 16,
+    fontWeight: "900",
+    textShadowColor: "rgba(0,0,0,0.55)",
+    textShadowRadius: 2,
+  },
+  soundLoadingText: {
+    position: "absolute",
+    top: 86,
+    alignSelf: "center",
+    color: "#fff",
+    fontSize: 13,
+    fontWeight: "800",
+    textShadowColor: "rgba(0,0,0,0.8)",
+    textShadowRadius: 3,
   },
 });

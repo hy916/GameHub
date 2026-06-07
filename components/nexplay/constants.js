@@ -74,7 +74,7 @@ const art = {
   allalive: require("../../assets/images/nexplay/optimized/allalive.jpg"),
   ballgame: require("../../assets/images/nexplay/optimized/ballgame.jpg"),
   blockdown: require("../../assets/images/nexplay/optimized/blockdown.jpg"),
-  attackonball: require("../../app/game/attackonball/assets/LaunchAndroid.png"),
+  attackonball: require("../../assets/images/nexplay/optimized/attackonball.jpg"),
   fruitwar: require("../../assets/images/nexplay/optimized/fruitwar.jpg"),
   hitball: require("../../assets/images/nexplay/optimized/hitball.jpg"),
   jumpone: require("../../assets/images/nexplay/optimized/jumpone.jpg"),
@@ -673,7 +673,7 @@ const gameLibrary = [
   },
   {
     id: "attackonball",
-    title: "Attack On Ball",
+    title: "躲避滚球",
     tag: "动作",
     mode: "单机",
     score: "4.5",
