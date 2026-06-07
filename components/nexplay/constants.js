@@ -68,6 +68,7 @@ const art = {
   doggodog: require("../../assets/images/nexplay/optimized/doggodog.jpg"),
   wheel: require("../../assets/images/nexplay/optimized/wheel.jpg"),
 
+  doudizhu: require("../../assets/images/nexplay/optimized/doudizhu.jpg"),
   fruitninja: require("../../assets/images/nexplay/optimized/fruitninja.jpg"),
   spacejump: require("../../assets/images/nexplay/optimized/spacejump.jpg"),
   allalive: require("../../assets/images/nexplay/optimized/allalive.jpg"),
@@ -602,6 +603,18 @@ const gameLibrary = [
     cardImage: art.puzzle,
     heroImage: art.puzzle,
     route: "/game/challenge100floors",
+  },
+
+  {
+    id: "doudizhu",
+    title: "斗地主",
+    tag: "卡牌",
+    mode: "单机",
+    score: "4.89",
+    users: "10.8万人在玩",
+    cardImage: art.doudizhu,
+    heroImage: art.doudizhu,
+    route: "/game/doudizhu",
   },
   {
     id: "fruitninja",
