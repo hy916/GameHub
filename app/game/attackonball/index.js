@@ -217,6 +217,18 @@ const STICKMAN_VIEW = {
   originX: 105,
   originY: 118,
 };
+
+const STICKMAN_PART_TUNING = {
+  /**
+   * 只做最终视觉微调，不改 Stickman.json 原始骨骼数据。
+   * 单位都是 Spine 坐标系里的像素，后续还会乘 STICKMAN_SCALE。
+   */
+  IDLE_HAND_INWARD_X: 0, // 站立时手向身体内侧收一点，解决“不动时手偏外”
+  RUN_HAND_INWARD_X: 0, // 跑步时手只轻微内收，避免破坏跑步摆臂
+  LEG_OUTWARD_X: 0, // 腿左右略微分开
+  LEG_DOWN_Y: 0, // 腿向下移一点，让腿和身体连接处更自然
+  BODY_UP_Y: -4, // 身体略微上提，进一步拉开身体和腿
+};
 const RUN_ANIMATIONS = ["Run0", "Run1", "Run2", "Run3", "RunSmile"];
 const IDLE_ANIMATIONS = ["Idle", "IdleSmile"];
 const STICKMAN_BONES = STICKMAN_DATA.bones;
@@ -545,6 +557,47 @@ function sampleStickman(animationName, animTime) {
       anchorY: 1 - (0.5 * frame.origH - frame.offsetY) / frame.h,
     };
   }).filter(Boolean);
+}
+
+function tuneStickmanParts(parts, animationName) {
+  const isIdle = animationName === "Idle" || animationName === "IdleSmile";
+  const isRun = animationName?.startsWith("Run");
+
+  return parts.map((part) => {
+    let x = part.x;
+    let y = part.y;
+
+    /**
+     * part.x 在人物局部坐标里可用于判断左/右侧。
+     * x > 0 的部件向左移是“往身体内侧”，x < 0 的部件向右移是“往身体内侧”。
+     */
+    const side = part.x >= 0 ? 1 : -1;
+
+    if (part.attachmentName === "Hand") {
+      const inward = isIdle
+        ? STICKMAN_PART_TUNING.IDLE_HAND_INWARD_X
+        : isRun
+          ? STICKMAN_PART_TUNING.RUN_HAND_INWARD_X
+          : 0;
+
+      x -= side * inward;
+    }
+
+    if (part.attachmentName === "Lag") {
+      x += side * STICKMAN_PART_TUNING.LEG_OUTWARD_X;
+      y += STICKMAN_PART_TUNING.LEG_DOWN_Y;
+    }
+
+    if (part.attachmentName === "Body") {
+      y += STICKMAN_PART_TUNING.BODY_UP_Y;
+    }
+
+    return {
+      ...part,
+      x,
+      y,
+    };
+  });
 }
 
 function makeMenu(bestScore = 0, landIndex = intRand(0, 5)) {
@@ -1203,7 +1256,11 @@ function Stickman({ hero, s, visible = true }) {
   const dir = hero.dir === 0 ? 1 : hero.dir;
   const fallback =
     hero.dir === 0 ? (hero.smile ? "IdleSmile" : "Idle") : "Run0";
-  const parts = sampleStickman(hero.animationName || fallback, hero.animTime);
+  const animationName = hero.animationName || fallback;
+  const parts = tuneStickmanParts(
+    sampleStickman(animationName, hero.animTime),
+    animationName,
+  );
 
   return (
     <>
