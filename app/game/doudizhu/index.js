@@ -746,6 +746,64 @@ function estimateRemainSingles(hand, playCards) {
   return groupByValue(rest).filter((group) => group.count === 1).length;
 }
 
+function isControlValue(value) {
+  return value >= RANK_VALUE["2"];
+}
+
+function countControlCards(cards) {
+  return cards.filter((card) => isControlValue(card.value)).length;
+}
+
+function hasJoker(cards) {
+  return cards.some(
+    (card) =>
+      card.value === RANK_VALUE["小王"] || card.value === RANK_VALUE["大王"],
+  );
+}
+
+function isHighTripleCombo(combo) {
+  return (
+    ["triple", "triple_single", "triple_pair"].includes(combo.type) &&
+    combo.main >= RANK_VALUE["2"]
+  );
+}
+
+function isHighRiskLead(candidate) {
+  const { combo, cards } = candidate;
+
+  if (combo.type === "bomb" || combo.type === "nuke") return true;
+  if (combo.main >= RANK_VALUE["2"]) return true;
+  if (hasJoker(cards)) return true;
+  if (isHighTripleCombo(combo)) return true;
+
+  return false;
+}
+
+function leadComboBaseScore(combo) {
+  /**
+   * AI 主动出牌时的基础偏好：
+   * 优先清结构牌，但不能因此乱丢 2 / 王 / 炸弹。
+   */
+  const map = {
+    plane_pair: 70,
+    plane_single: 64,
+    plane: 58,
+    pair_straight: 52,
+    straight: 48,
+    triple_pair: 36,
+    triple_single: 32,
+    triple: 26,
+    pair: 14,
+    single: 8,
+    four_two_pair: 4,
+    four_two: 2,
+    bomb: -120,
+    nuke: -180,
+  };
+
+  return map[combo.type] ?? 0;
+}
+
 function scoreCandidate(candidate, context) {
   const { g, actor, target, level } = context;
   const combo = candidate.combo;
@@ -754,30 +812,62 @@ function scoreCandidate(candidate, context) {
   const enemyMin = minEnemyCards(g, actor);
   const candidateWins = remainCount === 0;
   const bombLike = combo.type === "bomb" || combo.type === "nuke";
+  const controlCount = countControlCards(candidate.cards);
+  const highRiskLead = isHighRiskLead(candidate);
 
+  /**
+   * 能一次跑完永远最高优先级。
+   * 比如最后就剩“三个2带一张”，那当然应该直接出完。
+   */
   if (candidateWins) return 100000;
 
   let score = 0;
 
-  // 基础权重：牌越小越优先，出牌数量越多越优先。
-  score += candidate.cards.length * 10;
-  score -= combo.main * 1.35;
-  score -= estimateRemainSingles(hand, candidate.cards) * 2.5;
+  /**
+   * 基础权重：
+   * - 出牌数量越多越好；
+   * - 主牌越小越好；
+   * - 出完后散牌越少越好。
+   */
+  score += candidate.cards.length * 9;
+  score -= combo.main * 1.6;
+  score -= estimateRemainSingles(hand, candidate.cards) * 3.2;
 
-  // 先手更喜欢一次性清理结构牌。
   if (!target) {
-    if (combo.type === "straight") score += 28;
-    if (combo.type === "pair_straight") score += 34;
-    if (combo.type === "plane") score += 42;
-    if (combo.type === "plane_single" || combo.type === "plane_pair")
-      score += 48;
-    if (combo.type === "triple_single" || combo.type === "triple_pair")
-      score += 18;
+    /**
+     * 主动出牌时，AI 应该先处理低价值结构牌。
+     * 之前“三个2带3”的问题，就是因为只看出牌数量，没有保护控制牌。
+     */
+    score += leadComboBaseScore(combo);
+
+    /**
+     * 主动消耗 2 / 王 / 炸弹是高风险行为。
+     * 只有快赢、必须拦截、或没有其它低风险选择时才应该发生。
+     */
+    if (highRiskLead) score -= 260;
+    if (combo.main >= RANK_VALUE["2"]) score -= 220;
+    if (isHighTripleCombo(combo)) score -= 420;
+    if (controlCount > 0) score -= controlCount * 80;
+    if (hasJoker(candidate.cards)) score -= 160;
+
+    /**
+     * 剩余牌很少时可以稍微激进一点。
+     * 例如出了这手后只剩 1~2 张，可以接受消耗较大的控制牌。
+     */
+    if (remainCount <= 2) score += 160;
+    if (remainCount <= 1) score += 240;
+  } else {
+    /**
+     * 压牌时仍然以“最小可压”为主。
+     * 但非关键局面不要随便用炸弹 / 王炸 / 2。
+     */
+    if (controlCount > 0 && enemyMin > 2) score -= controlCount * 36;
+    if (isHighTripleCombo(combo) && enemyMin > 2) score -= 180;
   }
 
   // 炸弹和王炸默认保留。
-  if (combo.type === "bomb") score -= 88;
-  if (combo.type === "nuke") score -= 128;
+  if (combo.type === "bomb") score -= 120;
+  if (combo.type === "nuke") score -= 180;
 
   if (level === "strategy") {
     const lastActorIsMate = target && sameCamp(actor, g.lastActor, g.landlord);
@@ -791,26 +881,28 @@ function scoreCandidate(candidate, context) {
 
     // 地主剩牌少时，农民必须拦截。
     if (needBlockLandlord) {
-      score += 160;
-      if (bombLike) score += 120;
+      score += 180;
+      if (bombLike) score += 170;
+      if (controlCount > 0) score += 90;
     }
 
     // 对手剩 1~2 张，放宽炸弹/王炸限制。
     if (enemyMin <= 2) {
-      if (combo.type === "bomb") score += 105;
-      if (combo.type === "nuke") score += 150;
-      if (candidate.cards.length >= enemyMin) score += 20;
+      if (combo.type === "bomb") score += 130;
+      if (combo.type === "nuke") score += 190;
+      if (candidate.cards.length >= enemyMin) score += 32;
     }
 
-    // 地主先手更激进，优先减少手牌。
+    // 地主先手可以更激进，但仍然不能无脑丢三个2。
     if (actor === g.landlord && !target) {
-      score += candidate.cards.length * 5;
-      if (remainCount <= 3) score += 70;
+      score += candidate.cards.length * 4;
+      if (remainCount <= 3) score += 90;
+      if (isHighTripleCombo(combo) && remainCount > 2) score -= 240;
     }
 
     // 农民先手尽量出低风险组合，不拆炸弹。
     if (actor !== g.landlord && !target && bombLike) {
-      score -= 160;
+      score -= 180;
     }
   }
 
@@ -824,13 +916,15 @@ function findBestPlayByLevel(hand, target, g, actor, level = "rule") {
 
   if (!candidates.length) return null;
 
-  // 第 1 档：纯规则 AI。能压则最小可压牌；先手出最小非炸组合。
+  // 第 1 档：纯规则 AI。能压则最小可压牌；先手出最小低风险组合。
   if (level === "rule") {
     if (!target) {
+      const safeCandidates = candidates.filter((item) => !isHighRiskLead(item));
+      const pool = safeCandidates.length ? safeCandidates : candidates;
+
       return (
-        candidates.find(
-          (i) => i.combo.type !== "bomb" && i.combo.type !== "nuke",
-        ) || candidates[0]
+        pool.find((i) => i.combo.type !== "bomb" && i.combo.type !== "nuke") ||
+        pool[0]
       );
     }
 
@@ -843,19 +937,28 @@ function findBestPlayByLevel(hand, target, g, actor, level = "rule") {
 
   // 第 2/3 档：候选出牌打分。
   const seen = new Set();
-  return candidates
-    .filter((candidate) => {
-      const key = cardsKey(candidate.cards);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => {
-      const scoreB = scoreCandidate(b, { g, actor, target, level });
-      const scoreA = scoreCandidate(a, { g, actor, target, level });
-      if (scoreB !== scoreA) return scoreB - scoreA;
-      return a.combo.main - b.combo.main;
-    })[0];
+  const uniqueCandidates = candidates.filter((candidate) => {
+    const key = cardsKey(candidate.cards);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  /**
+   * 主动出牌时，如果存在低风险候选，先完全排除高风险候选。
+   * 这样可以避免 AI 开局/中局主动打“三个2带一张”。
+   */
+  const safeLeadCandidates =
+    !target && uniqueCandidates.some((item) => !isHighRiskLead(item))
+      ? uniqueCandidates.filter((item) => !isHighRiskLead(item))
+      : uniqueCandidates;
+
+  return safeLeadCandidates.sort((a, b) => {
+    const scoreB = scoreCandidate(b, { g, actor, target, level });
+    const scoreA = scoreCandidate(a, { g, actor, target, level });
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return a.combo.main - b.combo.main;
+  })[0];
 }
 
 function prepareDealData() {
