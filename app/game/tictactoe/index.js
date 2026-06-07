@@ -534,6 +534,7 @@ export default function TicTacToeGame() {
                 ? 5
                 : 10,
         }}
+        persistReward
         message={
           gameMode === MODE.ONLINE && restartSent && !oppRestart
             ? "等待对手同意..."

@@ -107,6 +107,11 @@ export function GameOverlay({
       stats={[
         { label: "比分", value: `黑 ${counts.black} - 白 ${counts.white}` },
       ]}
+      reward={{
+        coins: result === "win" ? 10 : 5,
+        exp: result === "win" ? 10 : 5,
+      }}
+      persistReward
       primaryLabel={restartLabel}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"

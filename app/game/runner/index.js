@@ -1245,6 +1245,7 @@ export default function RunnerGame() {
             title="游戏结束"
             onClose={() => setGameOver(false)}
             reward={{ coins: 5, exp: 5 }}
+            persistReward
             stats={[
               { label: "距离", value: `${Math.floor(score / 10)}m` },
               bestScore > 0 && {

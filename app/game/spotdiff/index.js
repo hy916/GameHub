@@ -724,6 +724,8 @@ export default function FindDiffGame() {
           { label: "用时", value: formatTime(gameTime) },
           { label: "点击次数", value: clickCount },
         ]}
+        reward={{ coins: 10, exp: 10 }}
+        persistReward
         actions={[
           curLevelIdx < LEVELS.length - 1 && {
             label: "下一关",
@@ -742,6 +744,8 @@ export default function FindDiffGame() {
         result="lose"
         title="游戏失败"
         subtitle="生命值用完啦"
+        reward={{ coins: 5, exp: 5 }}
+        persistReward
         primaryLabel="重新开始"
         onPrimaryPress={() => resetCurrentLevel(curLevelIdx)}
         secondaryLabel="选择关卡"

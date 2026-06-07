@@ -210,14 +210,32 @@ const GAME_CONFIG = {
   ROCK_W: 63, // rock 显示宽，接近原 scale 0.9
   ROCK_H: 112, // rock 显示高，接近原 scale 0.9
 
-  ENEMY_START_X: 30, // 原 skeleton x
+  ENEMY_START_X: 0, // 原 skeleton x
   ENEMY_FIRST_Y: 50, // 原 s_f[0]
   ENEMY_SECOND_Y: 170, // 原 s_f[1]
   ENEMY_S1_Y_OFFSET: -15, // 原 s1 在路径上 y = s_f - 15
-  ENEMY_ROUTE_RESET_X: 25, // 原到石头后 x = 25
-  TOWER_HIT_X: 330 + 75, // 原 if skeleton.x > tower.x + 75
+  /**
+   * 洞口 / 塔口视觉修正
+   *
+   * 原代码为了还原 Phaser 逻辑，直接用了：
+   * - 骷髅到 ROCK_X 后瞬移到 ENEMY_ROUTE_RESET_X
+   * - 我方从 ALLY_START_X 生成
+   * - 骷髅到 TOWER_HIT_X 后扣塔血
+   * - 我方 x < 0 后扣巢穴血
+   *
+   * 这样逻辑能跑，但视觉上会像“从石头/塔后面穿出来”。
+   * 下面这些点改成“洞口 / 塔门”的视觉坐标。
+   */
+  CAVE_TOP_ENTER_X: 260, // 上路骷髅进入山洞的洞口 x；保持上一版稳定位置，不提前触发切路
+  CAVE_TOP_HIDE_X: 276, // 仅在洞口前极短距离隐藏单位边缘，避免石头透明边缘穿模
+  CAVE_BOTTOM_EXIT_X: 0, // 下路骷髅从洞口出来的 x；太小会像从屏幕边缘冒出来
+  TOWER_DOOR_X: 364, // 塔门口 x；我方从这里出来，骷髅到这里算进塔
+  NEST_DAMAGE_X: 0, // 我方士兵走到下路尽头后才扣巢穴血；不在洞口提前隐藏/扣血
 
-  ALLY_START_X: 400, // 原我方单位 create(400, 0)
+  ENEMY_ROUTE_RESET_X: 0, // 下路洞口出生点，保留字段但改为洞口坐标
+  TOWER_HIT_X: 364, // 塔门口命中点，不再用 tower.x + 75 深入塔身
+
+  ALLY_START_X: 364, // 我方从塔门口出来，不再从塔身后方出来
   ALLY_BOTTOM_OFFSET: 40, // 原 y = game.height - 40 - unit.height
 
   MOVE_SPEED: 60, // 原 update 里 x++/x--，约 60px/s
@@ -278,10 +296,18 @@ function frameByIndex(sheet, frameW, frameH, index) {
   };
 }
 
-function SpriteSheet({ source, sheet, frame, scale, style, opacity = 1 }) {
+function SpriteSheet({
+  source,
+  sheet,
+  frame,
+  scale,
+  style,
+  opacity = 1,
+  pointerEvents = "none",
+}) {
   return (
     <View
-      pointerEvents="none"
+      pointerEvents={pointerEvents}
       style={[
         {
           width: frame.w * scale,
@@ -442,7 +468,7 @@ function makeAlly(kind) {
     id: makeId(kind),
     side: "ally",
     kind,
-    x: GAME_CONFIG.ALLY_START_X,
+    x: GAME_CONFIG.TOWER_DOOR_X,
     y: allySpawnY(kind),
     state: "walk",
     animFrame: 0,
@@ -535,6 +561,11 @@ function Unit({ unit, scale }) {
    */
   const flipX = -1;
 
+  const hiddenByMask =
+    unit.side === "enemy" &&
+    unit.routeStage === 0 &&
+    unit.x >= GAME_CONFIG.CAVE_TOP_HIDE_X;
+
   return (
     <Image
       pointerEvents="none"
@@ -546,6 +577,7 @@ function Unit({ unit, scale }) {
           top: unit.y * scale,
           width: size.w * scale,
           height: size.h * scale,
+          opacity: hiddenByMask ? 0 : 1,
           transform: [{ scaleX: flipX }],
         },
       ]}
@@ -693,7 +725,13 @@ export default function SkeletonGuardGame() {
             unit.x -= GAME_CONFIG.MOVE_SPEED * dt;
           }
 
-          if (unit.x < 0) {
+          /**
+           * 我方进入巢穴：
+           *
+           * 不再在洞口隐藏士兵。
+           * 士兵必须继续走到下路尽头 NEST_DAMAGE_X 后，才真正扣巢穴血/切换巢穴帧。
+           */
+          if (unit.x <= GAME_CONFIG.NEST_DAMAGE_X) {
             unit.dead = true;
             g.counts[unit.kind] = Math.max(0, g.counts[unit.kind] - 1);
             g.nestHp -= 1;
@@ -712,16 +750,26 @@ export default function SkeletonGuardGame() {
             unit.x += GAME_CONFIG.MOVE_SPEED * dt;
           }
 
-          if (unit.routeStage === 0 && unit.x >= GAME_CONFIG.ROCK_X) {
+          /**
+           * 骷髅进入上路山洞：
+           * 原来用 ROCK_X 作为切路点，视觉上会进入石头后方。
+           * 改成 CAVE_TOP_ENTER_X；CAVE_TOP_HIDE_X 只做视觉隐藏，不影响扣血/巢穴帧。
+           */
+          if (unit.routeStage === 0 && unit.x >= GAME_CONFIG.CAVE_TOP_ENTER_X) {
             unit.routeSwitchCount += 1;
             if (unit.routeSwitchCount === 1) {
               unit.routeStage = 1;
-              unit.x = GAME_CONFIG.ENEMY_ROUTE_RESET_X;
+              unit.x = GAME_CONFIG.CAVE_BOTTOM_EXIT_X;
               unit.y = enemyPathY(unit.kind, 1);
             }
           }
 
-          if (unit.x > GAME_CONFIG.TOWER_HIT_X) {
+          /**
+           * 骷髅进入塔门：
+           * 原来 TOWER_HIT_X 在塔体内部，骷髅会像穿到塔后面才消失。
+           * 现在到塔门 x 就扣血并消失。
+           */
+          if (unit.x >= GAME_CONFIG.TOWER_DOOR_X) {
             unit.dead = true;
             g.towerHp -= 1;
             g.towerFrame = Math.min(5, g.towerFrame + 1);
@@ -907,6 +955,61 @@ export default function SkeletonGuardGame() {
             .map((unit) => (
               <Unit key={unit.id} unit={unit} scale={scale} />
             ))}
+
+          {/*
+            前景遮挡层：
+            单位本身在道路层移动，但洞口/塔门需要盖住单位的一部分，
+            否则会看起来像从石头后方、塔后方“穿膜”出来。
+            这里把洞、石头、塔再绘制一遍作为前景遮罩。
+            PNG 透明区域仍然能露出单位，非透明区域会盖住单位身体。
+          */}
+          <SpriteSheet
+            pointerEvents="none"
+            source={towerImg}
+            sheet={TOWER_SHEET}
+            frame={towerFrame}
+            scale={GAME_CONFIG.TOWER_SCALE * scale}
+            style={[
+              styles.abs,
+              {
+                left: GAME_CONFIG.TOWER_X * scale,
+                top: GAME_CONFIG.TOWER_Y * scale,
+                zIndex: 8,
+              },
+            ]}
+          />
+
+          <Image
+            pointerEvents="none"
+            source={rockImg}
+            style={[
+              styles.abs,
+              {
+                left: GAME_CONFIG.ROCK_X * scale,
+                top: GAME_CONFIG.ROCK_Y * scale,
+                width: GAME_CONFIG.ROCK_W * scale,
+                height: GAME_CONFIG.ROCK_H * scale,
+                zIndex: 9,
+              },
+            ]}
+            resizeMode="contain"
+          />
+
+          <SpriteSheet
+            pointerEvents="none"
+            source={stonesImg}
+            sheet={NEST_SHEET}
+            frame={nestFrame}
+            scale={GAME_CONFIG.NEST_SCALE * scale}
+            style={[
+              styles.abs,
+              {
+                left: GAME_CONFIG.NEST_X * scale,
+                top: GAME_CONFIG.NEST_Y * scale,
+                zIndex: 9,
+              },
+            ]}
+          />
 
           {GAME_CONFIG.SHOW_STATUS_PANEL ? (
             <View

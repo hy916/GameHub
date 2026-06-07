@@ -28,6 +28,7 @@ import {
 } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
+import { addGameReward } from "../../../utils/storage";
 
 // 物理更新帧率；调高会让碰撞更细腻，但会增加计算量。
 const TARGET_FPS = 120;
@@ -37,6 +38,7 @@ const RENDER_FPS = 90;
 const VIBRATION_COOLDOWN_MS = 250;
 // 顶部统一 GameHeader 的基础高度；真实顶部安全区由 GameHeader 自己处理。
 const HEADER_HEIGHT = 44;
+const REWARD = { coins: 5, exp: 5 };
 // 游戏画布最大宽度；手机全宽，桌面保持竖版小游戏比例。
 const MAX_STAGE_WIDTH = 480;
 // 重力；调大角色下落更快，调小会更飘。
@@ -706,11 +708,13 @@ export default function GameScreen() {
         message = outOfScreen ? "掉出屏幕了" : "血量耗尽";
         playSound("death");
         saveBest(score);
+        addGameReward(REWARD).catch(() => undefined);
         vibrate("heavy");
       } else if (score >= WIN_FLOOR) {
         status = "win";
         message = "成功下到 100 层！";
         saveBest(score);
+        addGameReward({ coins: 10, exp: 10 }).catch(() => undefined);
         vibrate("medium");
       }
       const next = {

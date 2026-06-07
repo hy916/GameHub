@@ -15,6 +15,7 @@ import {
   replayGameSoundAsync,
   unloadGameSoundsAsync,
 } from "../../../utils/gameAudio";
+import { addGameReward } from "../../../utils/storage";
 
 const WIDTH = 1216;
 const HEIGHT = 800;
@@ -23,6 +24,7 @@ const LAND_Y = HEIGHT - 204;
 const LAND_BODY_TOP = LAND_Y + 20;
 const HERO_Y = LAND_Y + 20;
 const STORAGE_BEST = "attackOnBallBestScore";
+const REWARD = { coins: 5, exp: 5 };
 
 const IMAGES = {
   bg: require("./assets/Bg.png"),
@@ -1599,6 +1601,7 @@ export default function AttackOnBallGame() {
       gameState.mode = "over";
       gameState.overTime = 0;
       AsyncStorage.setItem(STORAGE_BEST, String(nextBest)).catch(() => {});
+      addGameReward(REWARD).catch(() => {});
       playSound("ui");
     },
     [playSound],

@@ -6,7 +6,9 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useEffect, useRef } from "react";
 import { profileArt } from "../nexplay/constants";
+import { addGameReward } from "../../utils/storage";
 
 const resultArt = {
   win: require("../../assets/images/nexplay/profile/victory.png"),
@@ -97,8 +99,25 @@ function GameResultOverlay({
   imageStyle,
   onClose,
   reward,
+  persistReward = false,
 }) {
   const { width, height } = useWindowDimensions();
+
+  const rewardPersistedRef = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      rewardPersistedRef.current = false;
+      return;
+    }
+
+    if (!persistReward || rewardPersistedRef.current || !reward) return;
+
+    rewardPersistedRef.current = true;
+    addGameReward(reward).catch(() => {
+      rewardPersistedRef.current = false;
+    });
+  }, [persistReward, reward, visible]);
+
   if (!visible) return null;
 
   const normalizedResult = normalizeResult(result);

@@ -672,6 +672,7 @@ export default function SnakeGame() {
             title={gameWon ? "通关成功" : "游戏结束"}
             onClose={handleRestart}
             reward={{ coins: gameWon ? 20 : 5, exp: gameWon ? 20 : 5 }}
+            persistReward
             stats={[{ label: "最终得分", value: score }]}
             primaryLabel="再来一局"
             onPrimaryPress={handleRestart}

@@ -634,6 +634,7 @@ export default function WhackAMoleGame() {
             }
             onClose={restartGame}
             reward={{ coins: 5, exp: 5 }}
+            persistReward
             stats={[
               { label: "最终得分", value: score },
               bestScore > 0 && { label: "最高分", value: bestScore },

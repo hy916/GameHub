@@ -812,6 +812,7 @@ export default function SpiderSolitaireGame() {
         result="win"
         title="恭喜通关！"
         reward={{ coins: 10, exp: 10 }}
+        persistReward
         stats={[
           { label: "完成组数", value: TOTAL_SETS },
           { label: "得分", value: game.score },

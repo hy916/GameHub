@@ -650,6 +650,7 @@ export default function TetrisGame() {
             title="游戏结束"
             onClose={restartGame}
             reward={{ coins: 5, exp: 5 }}
+            persistReward
             stats={[{ label: "最终得分", value: score }]}
             primaryLabel="再来一局"
             onPrimaryPress={restartGame}

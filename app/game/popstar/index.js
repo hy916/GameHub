@@ -258,6 +258,7 @@ function ResultOverlay({
       title={won ? (isLast ? "全部通关！" : "恭喜过关！") : "游戏结束"}
       onClose={onClose}
       reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
+      persistReward
       subtitle={won ? `${level.label} 完成` : undefined}
       stats={[
         { label: "得分", value: score },

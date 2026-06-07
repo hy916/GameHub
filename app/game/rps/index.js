@@ -72,6 +72,11 @@ function Overlay({
       title={title}
       subtitle={subtitle}
       onClose={onClose}
+      reward={{
+        coins: result === "win" ? 10 : 5,
+        exp: result === "win" ? 10 : 5,
+      }}
+      persistReward
       primaryLabel={onRestartLabel || "再来一局"}
       onPrimaryPress={onRestart}
       secondaryLabel="返回首页"

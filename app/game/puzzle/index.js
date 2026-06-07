@@ -1463,6 +1463,8 @@ export default function PuzzleGame() {
             { label: "用时", value: formatTime(seconds) },
             { label: "步数", value: moves },
           ]}
+          reward={{ coins: 10, exp: 10 }}
+          persistReward
           actions={[
             {
               label: "查看拼图",

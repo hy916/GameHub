@@ -3561,6 +3561,11 @@ export default function StickmanArcherGame() {
               value: `第 ${chapter} 章 第 ${stage} 关 第 ${wave}/${WAVES_PER_STAGE} 波`,
             },
           ]}
+          reward={{
+            coins: chapterCleared ? 10 : 5,
+            exp: chapterCleared ? 10 : 5,
+          }}
+          persistReward
           primaryLabel="重新开始"
           onPrimaryPress={resetGame}
           secondaryLabel="退出游戏"

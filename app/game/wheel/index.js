@@ -419,6 +419,7 @@ export default function LuckyWheel() {
             setResult(null);
           }}
           reward={{ coins: 10, exp: 10 }}
+          persistReward
           subtitle={result}
           primaryLabel="再来一次"
           onPrimaryPress={() => {

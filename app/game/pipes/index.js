@@ -168,6 +168,7 @@ export default function Game() {
         result="win"
         title="水管连通！"
         reward={{ coins: 10, exp: 10 }}
+        persistReward
         stats={[
           { label: "关卡", value: LEVELS[levelIndex].label },
           { label: "步数", value: moves },

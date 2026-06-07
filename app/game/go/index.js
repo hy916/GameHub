@@ -757,6 +757,7 @@ export default function GoGame() {
                 ? 5
                 : 10,
         }}
+        persistReward
         primaryLabel={
           gameMode === MODE.ONLINE
             ? oppRestart

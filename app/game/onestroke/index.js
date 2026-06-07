@@ -384,6 +384,7 @@ export default function Game() {
         result="win"
         title="一笔画完成！"
         reward={{ coins: 10, exp: 10 }}
+        persistReward
         subtitle={level.name}
         primaryLabel={levelIdx < LEVELS.length - 1 ? "下一关" : "再来一局"}
         onPrimaryPress={levelIdx < LEVELS.length - 1 ? nextLevel : restart}

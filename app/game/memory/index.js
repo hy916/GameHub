@@ -413,6 +413,7 @@ export default function Game() {
         result={won ? "win" : "lose"}
         title={won ? "全部配对成功！" : "时间到！"}
         reward={{ coins: won ? 10 : 5, exp: won ? 10 : 5 }}
+        persistReward
         subtitle={
           won
             ? `${stars >= 1 ? "⭐" : "☆"}${stars >= 2 ? "⭐" : "☆"}${stars >= 3 ? "⭐" : "☆"}`

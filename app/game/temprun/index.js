@@ -127,6 +127,7 @@ export default function App() {
             title="Game Over"
             onClose={() => setGameOver(false)}
             reward={{ coins: 5, exp: 5 }}
+            persistReward
             stats={[{ label: "Score", value: score }]}
             primaryLabel="重新开始"
             onPrimaryPress={resetGame}
