@@ -15,15 +15,17 @@ const neon = {
 };
 
 const art = {
-  pageBackground: require("../../assets/images/nexplay/page-background.png"),
-  libraryTitle: require("../../assets/images/nexplay/library-title-art.png"),
-  shooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
+  avatar: require("../../assets/images/icon.png"),
   login: require("../../assets/images/nexplay/login.png"),
 
+  pageBackground: require("../../assets/images/nexplay/page-background.png"),
+  libraryTitle: require("../../assets/images/nexplay/library-title-art.png"),
+
+  // 游戏图片
+  shooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
   sudoku: require("../../assets/images/nexplay/optimized/sudoku.jpg"),
   hero2048: require("../../assets/images/nexplay/optimized/2048-hero.jpg"),
   gomoku: require("../../assets/images/nexplay/optimized/gomoku.jpg"),
-
   chess: require("../../assets/images/nexplay/optimized/chess.jpg"),
   animal: require("../../assets/images/nexplay/optimized/animalchess.jpg"),
   animalchess: require("../../assets/images/nexplay/optimized/animalchess.jpg"),
@@ -34,7 +36,6 @@ const art = {
   solitaire: require("../../assets/images/nexplay/optimized/solitaire.jpg"),
   popstar: require("../../assets/images/nexplay/optimized/popstar.jpg"),
   puzzle: require("../../assets/images/nexplay/optimized/puzzle.jpg"),
-  avatar: require("../../assets/images/icon.png"),
   chinesechess: require("../../assets/images/nexplay/optimized/chinesechess.jpg"),
   go: require("../../assets/images/nexplay/optimized/go.jpg"),
   tictactoe: require("../../assets/images/nexplay/optimized/tictactoe.jpg"),
@@ -49,7 +50,6 @@ const art = {
   flappy: require("../../assets/images/nexplay/optimized/flappy.jpg"),
   runner: require("../../assets/images/nexplay/optimized/runner.jpg"),
   spaceshooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),
-  spacejump: require("../../assets/images/nexplay/optimized/spacejump.jpg"),
   stickmanarcher: require("../../assets/images/nexplay/optimized/stickmanarcher.jpg"),
   bubble: require("../../assets/images/nexplay/optimized/bubble.jpg"),
   klotski: require("../../assets/images/nexplay/optimized/klotski.jpg"),
@@ -59,7 +59,6 @@ const art = {
   memory: require("../../assets/images/nexplay/optimized/memory.jpg"),
   linklink: require("../../assets/images/nexplay/optimized/linklink.jpg"),
   fruitcrush: require("../../assets/images/nexplay/optimized/fruitcrush.jpg"),
-  fruitninja: require("../../assets/images/nexplay/optimized/fruitninja.jpg"),
   blockclear: require("../../assets/images/nexplay/optimized/blockclear.jpg"),
   rps: require("../../assets/images/nexplay/optimized/rps.jpg"),
   guessnum: require("../../assets/images/nexplay/optimized/guessnum.jpg"),
@@ -69,20 +68,21 @@ const art = {
   doggodog: require("../../assets/images/nexplay/optimized/doggodog.jpg"),
   wheel: require("../../assets/images/nexplay/optimized/wheel.jpg"),
 
-  allalive: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  ballgame: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  blockdown: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  doudizhu: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  fruitwar: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  hitball: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  jumpone: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  knifehit3: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  legendofwolf: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  magicplain: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  p2ball: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  shenjingmao: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  skeletonguard: require("../../assets/images/nexplay/optimized/wheel.jpg"),
-  timberpig: require("../../assets/images/nexplay/optimized/wheel.jpg"),
+  fruitninja: require("../../assets/images/nexplay/optimized/fruitninja.jpg"),
+  spacejump: require("../../assets/images/nexplay/optimized/spacejump.jpg"),
+  allalive: require("../../assets/images/nexplay/optimized/allalive.jpg"),
+  ballgame: require("../../assets/images/nexplay/optimized/ballgame.jpg"),
+  blockdown: require("../../assets/images/nexplay/optimized/blockdown.jpg"),
+  attackonball: require("../../app/game/attackonball/assets/LaunchAndroid.png"),
+  fruitwar: require("../../assets/images/nexplay/optimized/fruitwar.jpg"),
+  hitball: require("../../assets/images/nexplay/optimized/hitball.jpg"),
+  jumpone: require("../../assets/images/nexplay/optimized/jumpone.jpg"),
+  knifehit3: require("../../assets/images/nexplay/optimized/knifehit3.jpg"),
+  legendofwolf: require("../../assets/images/nexplay/optimized/legendofwolf.jpg"),
+  p2ball: require("../../assets/images/nexplay/optimized/p2ball.jpg"),
+  shenjingmao: require("../../assets/images/nexplay/optimized/shenjingmao.jpg"),
+  skeletonguard: require("../../assets/images/nexplay/optimized/skeletonguard.jpg"),
+  timberpig: require("../../assets/images/nexplay/optimized/timberpig.jpg"),
 };
 
 const avatarFrames = [
@@ -362,17 +362,6 @@ const gameLibrary = [
     route: "/game/fruitcrush",
   },
   {
-    id: "fruitninja",
-    title: "切水果",
-    tag: "动作",
-    mode: "单机",
-    score: "4.5",
-    users: "6.3万人在玩",
-    cardImage: art.fruitninja,
-    heroImage: art.fruitninja,
-    route: "/game/fruitninja",
-  },
-  {
     id: "blockclear",
     title: "方块消除",
     tag: "消除",
@@ -615,6 +604,17 @@ const gameLibrary = [
     route: "/game/challenge100floors",
   },
   {
+    id: "fruitninja",
+    title: "切水果",
+    tag: "动作",
+    mode: "单机",
+    score: "4.5",
+    users: "6.3万人在玩",
+    cardImage: art.fruitninja,
+    heroImage: art.fruitninja,
+    route: "/game/fruitninja",
+  },
+  {
     id: "spacejump",
     title: "涂鸦跳跃",
     tag: "动作",
@@ -659,15 +659,15 @@ const gameLibrary = [
     route: "/game/blockdown",
   },
   {
-    id: "doudizhu",
-    title: "斗地主",
-    tag: "卡牌",
+    id: "attackonball",
+    title: "Attack On Ball",
+    tag: "动作",
     mode: "单机",
-    score: "4.6",
-    users: "6.6万人在玩",
-    cardImage: art.doudizhu,
-    heroImage: art.doudizhu,
-    route: "/game/doudizhu",
+    score: "4.5",
+    users: "3.6万人在玩",
+    cardImage: art.attackonball,
+    heroImage: art.attackonball,
+    route: "/game/attackonball",
   },
   {
     id: "fruitwar",
@@ -723,17 +723,6 @@ const gameLibrary = [
     cardImage: art.legendofwolf,
     heroImage: art.legendofwolf,
     route: "/game/legendofwolf",
-  },
-  {
-    id: "magicplain",
-    title: "魔法平原",
-    tag: "益智",
-    mode: "单机",
-    score: "4.5",
-    users: "3.5万人在玩",
-    cardImage: art.magicplain,
-    heroImage: art.magicplain,
-    route: "/game/magicplain",
   },
   {
     id: "p2ball",
@@ -1213,8 +1202,8 @@ const gameDescriptions = {
     "拖动蓝色球体撞击黄球，把黄球送过右侧边界；红色机器人会追击黄球并把它反推回来。",
   blockdown:
     "操控不断下落的物理方块移动、旋转和加速坠落，稳稳落到右侧平台上得分；一旦方块触底或堆叠过高，挑战就会结束。",
-  doudizhu:
-    "基于源素材重做的单机斗地主体验，包含叫地主、选牌、出牌、提示和 AI 轮转流程。",
+  attackonball:
+    "左半屏向左移动、右半屏向右移动，在不断弹跳袭来的彩球之间生存，拾取数字延长计时并挑战最高分。",
   fruitwar:
     "角色在水果间环绕跳跃，点击把握发射时机，连续命中水果即可持续得分。",
   hitball:
@@ -1224,8 +1213,6 @@ const gameDescriptions = {
   knifehit3:
     "点击投掷飞刀插入旋转目标，避开已有刀位。转速会动态变化，越往后越考验节奏。",
   legendofwolf: "控制战士在三条轨道阻击来袭敌人，投掷武器并释放技能守住阵地。",
-  magicplain:
-    "在格子平原中移动、放置炸弹、炸开障碍并清除敌人，保留源版冒险对战节奏。",
   p2ball:
     "拖动瞄准并发射多颗弹球，击碎带血量的几何砖块，砖块逐轮上移形成压迫感。",
   shenjingmao:

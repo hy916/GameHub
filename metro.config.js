@@ -8,7 +8,7 @@ config.transformer = {
 };
 
 config.resolver.assetExts = Array.from(
-  new Set([...config.resolver.assetExts.filter((ext) => ext !== "svg"), "wasm", "glb"]),
+  new Set([...config.resolver.assetExts.filter((ext) => ext !== "svg"), "wasm", "glb", "ogg"]),
 );
 config.resolver.sourceExts = Array.from(
   new Set([...config.resolver.sourceExts, "svg"]),
