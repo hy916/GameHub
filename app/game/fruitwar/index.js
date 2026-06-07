@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Image,
@@ -6,6 +7,9 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
+import { addGameReward } from "../../../utils/storage";
 
 /**
  * ============================================================
@@ -22,7 +26,6 @@ const Images = {
   background: require("./img/bg_apple.png"),
   bg: require("./img/bg_lianxu.png"),
   start: require("./img/start.png"),
-  restart: require("./img/restart.png"),
   player: require("./img/player1.png"),
   lemon: require("./img/lemon.png"),
   appleGround: require("./img/apple_ground.png"),
@@ -38,10 +41,10 @@ const DESIGN_H = 1024;
 const PLAYER_SRC = { w: 122, h: 180 };
 const LEMON_SRC = { w: 170, h: 170 };
 const START_SRC = { w: 308, h: 108 };
-const RESTART_SRC = { w: 243, h: 80 };
 const GROUND_SRC = { w: 1024, h: 184 };
 const WATER_SRC = { w: 1024, h: 128 };
 const SMALL_WATER_SRC = { w: 446, h: 90 };
+const REWARD = { coins: 5, exp: 5 };
 
 /**
  * ============================================================
@@ -73,8 +76,6 @@ const GAME_CONFIG = {
   WATER_FRONT_BOTTOM_OFFSET: 130, //前层横向水波距离底部的高度
   GROUND_SCALE: 0.5, // 底部苹果地面的高度缩放
   START_BUTTON_SCALE: 0.5, //开始按钮缩放
-  RESTART_BUTTON_SCALE: 0.5, //重新开始按钮缩放
-  RESTART_BUTTON_BOTTOM_OFFSET: 300, //重新开始按钮距离底部的高度
   PLAYER_HIT_RATIO: 0.35, //雪糕碰撞范围比例
   FRUIT_HIT_RATIO: 0.45, //水果碰撞范围比例
   MAX_DT: 0.066, //每帧最大时间间隔，单位秒
@@ -187,6 +188,7 @@ export default function App() {
       },
       fruits: [lemon],
       gameOver: false,
+      rewardGiven: false,
     };
 
     force((v) => v + 1);
@@ -332,6 +334,10 @@ export default function App() {
     g.gameOver = true;
     g.lemonF = false;
     g.overlapFlag = false;
+    if (!g.rewardGiven) {
+      g.rewardGiven = true;
+      addGameReward(REWARD).catch(() => {});
+    }
 
     g.player.vx = 0;
     g.player.vy = 0;
@@ -603,33 +609,18 @@ export default function App() {
         </Pressable>
       )}
 
-      {g.gameOver && (
-        <Pressable
-          onPress={() => reset("play")}
-          style={[
-            styles.abs,
-            styles.centerButton,
-            {
-              left:
-                width / 2 -
-                (RESTART_SRC.w * GAME_CONFIG.RESTART_BUTTON_SCALE * sx) / 2,
-              top:
-                height -
-                GAME_CONFIG.RESTART_BUTTON_BOTTOM_OFFSET * sy -
-                (RESTART_SRC.h * GAME_CONFIG.RESTART_BUTTON_SCALE * sy) / 2,
-            },
-          ]}
-        >
-          <Image
-            source={Images.restart}
-            style={{
-              width: RESTART_SRC.w * GAME_CONFIG.RESTART_BUTTON_SCALE * sx,
-              height: RESTART_SRC.h * GAME_CONFIG.RESTART_BUTTON_SCALE * sy,
-            }}
-            resizeMode="contain"
-          />
-        </Pressable>
-      )}
+      <GameResultOverlay
+        visible={g.gameOver}
+        result="lose"
+        title="游戏结束"
+        subtitle="水果转转战"
+        stats={[{ label: "坚持", value: `${Math.floor(g.time)}秒` }]}
+        reward={g.rewardGiven ? REWARD : null}
+        primaryLabel="再来一局"
+        onPrimaryPress={() => reset("play")}
+        secondaryLabel="返回详情"
+        onSecondaryPress={() => router.back()}
+      />
     </Pressable>
   );
 }

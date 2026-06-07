@@ -761,7 +761,7 @@ const gameLibrary = [
   },
   {
     id: "skeletonguard",
-    title: "骷髅守卫",
+    title: "骷髅防塔",
     tag: "动作",
     mode: "单机",
     score: "4.5",
@@ -1078,6 +1078,14 @@ const difficultyOptionConfig = {
       ["1", "渐入佳境", "中等 · 节奏更快"],
       ["2", "登峰造极", "困难 · 组合更多"],
       ["3", "地狱挑战", "极难 · 谨慎落子"],
+    ],
+  },
+  doudizhu: {
+    title: "人机强度",
+    options: [
+      ["easy", "简单", "规则 AI · 轻松练手"],
+      ["medium", "适中", "权重 AI · 标准对局"],
+      ["hard", "困难", "策略 AI · 更会卡牌"],
     ],
   },
   pipes: {

@@ -1,5 +1,5 @@
 import { Audio } from "expo-av";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
@@ -18,8 +18,6 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
 //前端素材
-const hallBgImg = require("./assets/resources/bg_login.jpg");
-const hallLogoImg = require("./assets/resources/hall_logo_pic.png");
 const tableBgImg = require("./assets/resources/table_bg_1.jpg");
 const cardAtlasImg = require("./assets/resources/UI/card/card.png");
 
@@ -30,12 +28,9 @@ const landlordImg = require("./assets/resources/UI/headimage/img_Card_dizhu.png"
 
 const roomAvatarFrameImg = require("./assets/resources/UI/room_touxiang.png");
 const roomMoneyFrameImg = require("./assets/resources/UI/room_money_frame.png");
-const offlineImg = require("./assets/resources/UI/gameplay_OffLine.png");
-const btnStartImg = require("./assets/resources/UI/bt_start_0.png");
 const btnHappy2Img = require("./assets/resources/UI/btn_happy_2.png");
 const btnHappy3Img = require("./assets/resources/UI/btn_happy_3.png");
 const btnHappy4Img = require("./assets/resources/UI/btn_happy_4.png");
-const btnReadyImg = require("./assets/resources/UI/btnready.png");
 const btnQuickStartImg = require("./assets/resources/UI/button/login_btn_quickStart.png");
 
 // button 目录按钮资源。抢地主、闹钟、出牌、提示等
@@ -320,10 +315,6 @@ const GAME_CONFIG = {
   DEAL_INTERVAL_MS: 85, // 发牌动画间隔，逐张把牌发到三家手里
   DEAL_SOUND_EVERY_N_CARDS: 2, // 每 2 张牌播放一次发牌音效，避免音效堆积拖尾
   DEAL_SOUND_MIN_INTERVAL_MS: 150, // 发牌音效最小间隔
-
-  // 两个 AI 的默认档位，可在大厅里切换：
-  // rule = 第 1 档规则 AI；weight = 第 2 档权重 AI；strategy = 第 3 档策略权重 AI。
-  DEFAULT_AI_LEVELS: { left: "rule", right: "strategy" },
 };
 
 const REWARD = GAME_CONFIG.REWARD;
@@ -715,11 +706,19 @@ const AI_LEVEL_META = {
   strategy: { label: "策略权重 AI", short: "策略" },
 };
 
-const AI_LEVEL_ORDER = ["rule", "weight", "strategy"];
+const AI_DIFFICULTY_LEVEL = {
+  easy: "rule",
+  medium: "weight",
+  normal: "weight",
+  hard: "strategy",
+  rule: "rule",
+  weight: "weight",
+  strategy: "strategy",
+};
 
-function nextAiLevel(level) {
-  const index = AI_LEVEL_ORDER.indexOf(level);
-  return AI_LEVEL_ORDER[(index + 1) % AI_LEVEL_ORDER.length];
+function makeAiLevelsFromDifficulty(difficulty) {
+  const level = AI_DIFFICULTY_LEVEL[difficulty] || AI_DIFFICULTY_LEVEL.medium;
+  return { left: level, right: level };
 }
 
 function sameCamp(a, b, landlord) {
@@ -1060,8 +1059,14 @@ function soundForCombo(combo) {
 
 export default function DoudizhuGame() {
   const { width } = useWindowDimensions();
-  const [screen, setScreen] = useState("hall");
-  const [aiLevels, setAiLevels] = useState(GAME_CONFIG.DEFAULT_AI_LEVELS);
+  const { difficulty: launchDifficulty } = useLocalSearchParams();
+  const requestedDifficulty = Array.isArray(launchDifficulty)
+    ? launchDifficulty[0]
+    : launchDifficulty;
+  const aiLevels = useMemo(
+    () => makeAiLevelsFromDifficulty(requestedDifficulty),
+    [requestedDifficulty],
+  );
   const [game, setGame] = useState(makeGame);
   const ref = useRef(game);
   const sounds = useRef({});
@@ -1262,14 +1267,6 @@ export default function DoudizhuGame() {
   const restart = useCallback(() => {
     ref.current = makeGame();
     setGame(cloneGame(ref.current));
-    setScreen("game");
-    resumeBgMusic();
-  }, [resumeBgMusic]);
-
-  const startFromHall = useCallback(() => {
-    ref.current = makeGame();
-    setGame(cloneGame(ref.current));
-    setScreen("game");
     resumeBgMusic();
   }, [resumeBgMusic]);
 
@@ -1308,18 +1305,6 @@ export default function DoudizhuGame() {
     playSound("tiny_start");
     commit();
   }, [commit, playSound, soundReady]);
-
-  const returnHall = useCallback(() => {
-    stopSound("bg");
-    setScreen("hall");
-  }, [stopSound]);
-
-  const cycleAiLevel = useCallback((actor) => {
-    setAiLevels((prev) => ({
-      ...prev,
-      [actor]: nextAiLevel(prev[actor]),
-    }));
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -1763,8 +1748,7 @@ export default function DoudizhuGame() {
   );
 
   useEffect(() => {
-    if (screen !== "game" || game.phase !== "dealing" || game.over)
-      return undefined;
+    if (game.phase !== "dealing" || game.over) return undefined;
 
     const id = setInterval(() => {
       const g = ref.current;
@@ -1810,7 +1794,7 @@ export default function DoudizhuGame() {
     }, GAME_CONFIG.DEAL_INTERVAL_MS);
 
     return () => clearInterval(id);
-  }, [commit, game.over, game.phase, playSound, screen, stopSound]);
+  }, [commit, game.over, game.phase, playSound, stopSound]);
 
   useEffect(() => {
     if (game.phase === "play" && game.turn !== "player" && !game.over) {
@@ -1820,7 +1804,7 @@ export default function DoudizhuGame() {
   }, [aiAct, game.over, game.phase, game.turn]);
 
   useEffect(() => {
-    if (screen !== "game" || game.over) return undefined;
+    if (game.over) return undefined;
 
     const waitingForPlayerBid = game.phase === "bid";
     const waitingForPlayerPlay =
@@ -1856,7 +1840,6 @@ export default function DoudizhuGame() {
     game.over,
     game.phase,
     game.turn,
-    screen,
   ]);
 
   const hand = game.hands.player;
@@ -1983,69 +1966,6 @@ export default function DoudizhuGame() {
       commit();
     }
   }, [commit, playerCanOperate, playerHasPlayable]);
-
-  if (screen === "hall") {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
-        <GameHeader
-          title="斗地主"
-          onBack={() => router.back()}
-          onRestart={startFromHall}
-        />
-
-        <ImageBackground
-          source={hallBgImg}
-          style={styles.hallRoot}
-          resizeMode="cover"
-        >
-          <Image
-            source={hallLogoImg}
-            style={styles.hallLogo}
-            resizeMode="contain"
-          />
-          <Image
-            source={offlineImg}
-            style={styles.hallMode}
-            resizeMode="contain"
-          />
-
-          <View style={styles.hallAiPanel}>
-            <Text style={styles.hallAiTitle}>人机强度</Text>
-            <Pressable
-              style={styles.aiLevelRow}
-              onPress={() => cycleAiLevel("left")}
-            >
-              <Text style={styles.aiLevelName}>左家</Text>
-              <Text style={styles.aiLevelValue}>
-                {AI_LEVEL_META[aiLevels.left]?.label || "规则 AI"}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={styles.aiLevelRow}
-              onPress={() => cycleAiLevel("right")}
-            >
-              <Text style={styles.aiLevelName}>右家</Text>
-              <Text style={styles.aiLevelValue}>
-                {AI_LEVEL_META[aiLevels.right]?.label || "策略权重 AI"}
-              </Text>
-            </Pressable>
-            <Text style={styles.aiLevelHint}>
-              点击可在：规则 / 权重 / 策略 三档之间切换
-            </Text>
-          </View>
-
-          <Pressable style={styles.hallStartButton} onPress={startFromHall}>
-            <Image
-              source={btnStartImg}
-              style={styles.hallStartImage}
-              resizeMode="contain"
-            />
-            <Text style={styles.hallStartText}>开始单机</Text>
-          </Pressable>
-        </ImageBackground>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
@@ -2503,56 +2423,11 @@ function Action({ text, onPress, disabled }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#143923" },
-  table: { flex: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 },
   opponents: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
   },
-  playerBadge: {
-    minWidth: 76,
-    alignItems: "center",
-    padding: 5,
-    borderRadius: 10,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    borderWidth: 1,
-    borderColor: "rgba(255,224,155,0.25)",
-  },
-  playerBadgeTurn: {
-    borderColor: "#ffe09b",
-    backgroundColor: "rgba(78,43,7,0.55)",
-  },
-  playerBadgeSelf: { position: "absolute", left: 0, bottom: 0 },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
-  name: { color: "#fff", fontWeight: "900", marginTop: 3 },
-  count: { color: "#dfffe2", fontSize: 12, fontWeight: "800" },
-  landlordTag: {
-    marginTop: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 7,
-    overflow: "hidden",
-    backgroundColor: "#d13620",
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  farmerTag: {
-    marginTop: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 7,
-    overflow: "hidden",
-    backgroundColor: "rgba(0,0,0,0.35)",
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  turnTag: { marginTop: 2, color: "#ffe09b", fontSize: 11, fontWeight: "900" },
   aiBacks: { height: 28, marginTop: 4, position: "relative" },
   aiBackCard: {
     position: "absolute",
@@ -2578,20 +2453,6 @@ const styles = StyleSheet.create({
     height: 210,
     alignItems: "center",
   },
-  message: {
-    color: "#ffe09b",
-    fontSize: 17,
-    fontWeight: "900",
-    marginBottom: 4,
-    textAlign: "center",
-  },
-  targetText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "700",
-    opacity: 0.9,
-    marginBottom: 8,
-  },
   tableCards: {
     minHeight: 62,
     flexDirection: "row",
@@ -2606,39 +2467,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginVertical: 1,
   },
-  selfArea: {
-    position: "absolute",
-    left: 10,
-    bottom: 112,
-    width: 86,
-    height: 90,
-  },
-  hand: { position: "absolute", alignSelf: "center", bottom: 88, height: 138 },
-  buttons: {
-    position: "absolute",
-    left: 12,
-    right: 12,
-    bottom: 12,
-    flexDirection: "row",
-    gap: 8,
-  },
-  action: {
-    flex: 1,
-    height: 42,
-    borderRadius: 8,
-    backgroundColor: "#f0b447",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#8a4b18",
-  },
   actionPressed: { opacity: 0.7, transform: [{ scale: 0.98 }] },
-  actionDisabled: {
-    backgroundColor: "rgba(150,150,150,0.55)",
-    borderColor: "rgba(255,255,255,0.2)",
-  },
-  actionText: { color: "#3e1e0c", fontWeight: "900", fontSize: 15 },
-  actionTextDisabled: { color: "rgba(255,255,255,0.55)" },
   cardSvgFrame: {
     overflow: "hidden",
     borderRadius: 6,
@@ -2672,108 +2501,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   cardBackText: { color: "#ffe09b", fontSize: 22, fontWeight: "900" },
-  hallRoot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 18,
-  },
-  hallLogo: {
-    position: "absolute",
-    top: 42,
-    width: 260,
-    height: 120,
-  },
-  hallMode: {
-    width: 270,
-    height: 110,
-    marginBottom: 16,
-  },
-  hallAiPanel: {
-    width: "92%",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    backgroundColor: "rgba(48,20,0,0.62)",
-    borderWidth: 1,
-    borderColor: "rgba(255,225,145,0.5)",
-    marginBottom: 18,
-  },
-  hallAiTitle: {
-    color: "#ffe09b",
-    fontSize: 18,
-    fontWeight: "900",
-    textAlign: "center",
-    marginBottom: 10,
-  },
-  aiLevelRow: {
-    height: 40,
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    marginTop: 8,
-    backgroundColor: "rgba(255,224,155,0.16)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  aiLevelName: {
-    color: "#fff",
-    fontWeight: "900",
-    fontSize: 15,
-  },
-  aiLevelValue: {
-    color: "#ffe09b",
-    fontWeight: "900",
-    fontSize: 15,
-  },
-  aiLevelHint: {
-    color: "rgba(255,255,255,0.76)",
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: 10,
-  },
-  hallStartButton: {
-    width: 240,
-    height: 88,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  hallStartImage: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-  },
-  hallStartText: {
-    color: "#4a2108",
-    fontSize: 22,
-    fontWeight: "900",
-    textShadowColor: "rgba(255,255,255,0.55)",
-    textShadowRadius: 2,
-  },
-  avatarWrap: {
-    width: 62,
-    height: 62,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarFrame: {
-    position: "absolute",
-    width: 62,
-    height: 62,
-  },
-  landlordIcon: {
-    position: "absolute",
-    right: -10,
-    bottom: -7,
-    width: 38,
-    height: 32,
-  },
-  aiLevelTag: {
-    marginTop: 2,
-    color: "#ffe09b",
-    fontSize: 11,
-    fontWeight: "900",
-  },
   cardAtlasFrame: {
     overflow: "hidden",
     backgroundColor: "#fff",
@@ -2783,16 +2510,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-  actionBg: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
-  },
-
   // 牌桌布局：按 tinyshu 参考图重新排位
   table: {
     flex: 1,

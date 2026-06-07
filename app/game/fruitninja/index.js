@@ -2,9 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
-  Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -12,9 +10,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
 
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import PanGestureView from "../../../components/game/PanGestureView";
 import { sharedStyles } from "../../../constants/gameStyles";
-import { getGameBestScore, saveGameBestScore } from "../../../utils/storage";
+import {
+  addGameReward,
+  getGameBestScore,
+  saveGameBestScore,
+} from "../../../utils/storage";
 
 const BASE_W = 640;
 const BASE_H = 480;
@@ -25,6 +28,7 @@ const GRAVITY = 1000;
 const HALF_GRAVITY = 2000;
 const MAX_LOST = 3;
 const HEADER_HEIGHT = 44;
+const REWARD = { coins: 5, exp: 5 };
 const GAME_MODE = {
   ENDLESS: "endless",
   NORMAL: "normal",
@@ -41,7 +45,6 @@ const ASSETS = {
   best: require("./assets/best.png"),
   bitmapFont: require("./assets/bitmapFont.png"),
   bomb: require("./assets/bomb.png"),
-  gameOver: require("./assets/game-over.png"),
   lose: require("./assets/lose.png"),
   score: require("./assets/score.png"),
   smoke: require("./assets/smoke.png"),
@@ -302,6 +305,7 @@ function createGame(mode = GAME_MODE.ENDLESS, best = 0) {
     lastTick: Date.now(),
     explosion: null,
     bestDirty: false,
+    rewardGiven: false,
   };
 
   spawnWave(game);
@@ -450,6 +454,10 @@ function endGame(game) {
   recordBestScore(game);
   game.slashing = false;
   game.bladePoints = [];
+  if (!game.rewardGiven) {
+    game.rewardGiven = true;
+    addGameReward(REWARD).catch(() => {});
+  }
 }
 
 function trimBlade(game, now) {
@@ -575,6 +583,7 @@ function createSnapshot(game) {
     loseMarks: game.loseMarks.map((mark) => ({ ...mark })),
     bladePoints: game.bladePoints.map((point) => ({ ...point })),
     bladePolygon: generateBlade(game.bladePoints),
+    rewardGiven: game.rewardGiven,
     explosion: game.explosion
       ? {
           ...game.explosion,
@@ -837,43 +846,6 @@ function Effects({ snapshot }) {
   );
 }
 
-function GameOver({ snapshot, scale, onRestart }) {
-  if (snapshot.phase !== "gameover") return null;
-
-  return (
-    <>
-      <View style={styles.gameOverShade} />
-      <WorldImage
-        source={ASSETS.gameOver}
-        x={BASE_W / 2}
-        y={BASE_H / 2}
-        width={490}
-        height={85}
-        scale={scale}
-      />
-      <Text
-        style={[
-          styles.finalScore,
-          {
-            left: 0,
-            top: 300 * scale,
-            width: BASE_W * scale,
-            fontSize: 24 * scale,
-          },
-        ]}
-      >
-        得分 {snapshot.score}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="重新开始切水果"
-        onPress={onRestart}
-        style={styles.restartLayer}
-      />
-    </>
-  );
-}
-
 export default function FruitNinjaGame() {
   const { mode: launchMode } = useLocalSearchParams();
   const gameMode = normalizeMode(launchMode);
@@ -1024,9 +996,23 @@ export default function FruitNinjaGame() {
             <GameObjects snapshot={snapshot} scale={scale} />
             <Hud snapshot={snapshot} scale={scale} />
             <Effects snapshot={snapshot} />
-            <GameOver snapshot={snapshot} scale={scale} onRestart={restart} />
           </View>
         </PanGestureView>
+        <GameResultOverlay
+          visible={snapshot.phase === "gameover"}
+          result="lose"
+          title="游戏结束"
+          subtitle={MODE_META[snapshot.mode]}
+          stats={[
+            { label: "得分", value: snapshot.score },
+            { label: "最高分", value: snapshot.best },
+          ]}
+          reward={snapshot.rewardGiven ? REWARD : null}
+          primaryLabel="再来一局"
+          onPrimaryPress={restart}
+          secondaryLabel="返回详情"
+          onSecondaryPress={() => router.back()}
+        />
       </View>
     </SafeAreaView>
   );
@@ -1060,22 +1046,6 @@ const styles = StyleSheet.create({
     position: "absolute",
   },
   svgLayer: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  gameOverShade: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.24)",
-  },
-  finalScore: {
-    position: "absolute",
-    color: "#fff",
-    fontWeight: "900",
-    textAlign: "center",
-    textShadowColor: "rgba(0,0,0,0.9)",
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 1,
-  },
-  restartLayer: {
     ...StyleSheet.absoluteFillObject,
   },
 });

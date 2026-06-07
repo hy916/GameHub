@@ -12,17 +12,15 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import Svg, {
-  Rect,
-  Image as SvgImage,
-  Text as SvgText,
-} from "react-native-svg";
+import Svg, { Image as SvgImage, Text as SvgText } from "react-native-svg";
 import {
   configureGameAudioAsync,
   createGameSoundAsync,
 } from "../../../utils/gameAudio";
+import { addGameReward } from "../../../utils/storage";
 
 import GameHeader from "../../../components/game/GameHeader";
+import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { sharedStyles } from "../../../constants/gameStyles";
 
 const BG = require("./images/bg.png");
@@ -99,9 +97,6 @@ const PLAYER_ACCEL = 1;
 const PLAYER_FRICTION = 0.18;
 // 左右最大速度；调大更灵活，但也更容易冲过平台。
 const MAX_PLAYER_VX = 9.5;
-// 游戏结束后“再玩一次”按钮的尺寸。
-const RESTART_BUTTON_W = 184;
-const RESTART_BUTTON_H = 52;
 // 角色两侧透明留白较多，碰撞盒内收后更贴近脚底宽度。
 const PLAYER_HITBOX_INSET = 15;
 // 背景音乐音量；Web 端需要用户先点击或按键后浏览器才允许播放。
@@ -113,20 +108,12 @@ const JUMP_HIGH_VOLUME = 0.9;
 // 死亡音效音量。
 const GAME_OVER_VOLUME = 0.88;
 const CONTROL_KEYS = new Set(["ArrowLeft", "ArrowRight", "a", "A", "d", "D"]);
+const REWARD = { coins: 5, exp: 5 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function getPlatformCount(h) {
   return Math.max(MIN_PLATFORM_COUNT, Math.ceil(h / PLATFORM_VERTICAL_GAP));
-}
-
-function getRestartButton(w, h) {
-  return {
-    x: w / 2 - RESTART_BUTTON_W / 2,
-    y: h / 2 + 48,
-    width: RESTART_BUTTON_W,
-    height: RESTART_BUTTON_H,
-  };
 }
 
 class SoundPool {
@@ -313,6 +300,7 @@ function createGame(w, h) {
     nextId: 1,
     springSeq: 0,
     playedOverSound: false,
+    rewardGiven: false,
   };
 
   for (let i = 0; i < length; i += 1) {
@@ -520,6 +508,10 @@ function endGame(game, sounds) {
   game.player.visible = false;
   game.player.isMovingLeft = false;
   game.player.isMovingRight = false;
+  if (!game.rewardGiven) {
+    game.rewardGiven = true;
+    addGameReward(REWARD).catch(() => {});
+  }
   if (!game.playedOverSound) {
     game.playedOverSound = true;
     sounds.stopBgm();
@@ -707,8 +699,8 @@ function createSnapshot(game) {
     h: game.h,
     score: game.score,
     isOver: game.isOver,
+    rewardGiven: game.rewardGiven,
     frames: spriteFrames(game),
-    restartButton: getRestartButton(game.w, game.h),
   };
 }
 
@@ -905,67 +897,6 @@ export default function SpaceJumpGame() {
                 {String(snapshot.score)}
               </SvgText>
             )}
-            {snapshot.isOver === 3 && (
-              <>
-                <Rect
-                  x={0}
-                  y={0}
-                  width={snapshot.w}
-                  height={snapshot.h}
-                  fill="rgba(2,8,18,0.62)"
-                />
-                <SvgText
-                  x={snapshot.w / 2}
-                  y={snapshot.h / 2 - 100}
-                  fill="#fff"
-                  fontSize={40}
-                  fontFamily="Arial"
-                  fontWeight="700"
-                  textAnchor="middle"
-                >
-                  游戏结束
-                </SvgText>
-                <SvgText
-                  x={snapshot.w / 2}
-                  y={snapshot.h / 2 - 24}
-                  fill="#fff"
-                  fontSize={30}
-                  fontFamily="Arial"
-                  textAnchor="middle"
-                >
-                  得分: {snapshot.score}
-                </SvgText>
-                <Rect
-                  x={snapshot.restartButton.x}
-                  y={snapshot.restartButton.y}
-                  width={snapshot.restartButton.width}
-                  height={snapshot.restartButton.height}
-                  rx={12}
-                  fill="#39e7ff"
-                />
-                <Rect
-                  x={snapshot.restartButton.x + 1}
-                  y={snapshot.restartButton.y + 1}
-                  width={snapshot.restartButton.width - 2}
-                  height={snapshot.restartButton.height - 2}
-                  rx={11}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.65)"
-                  strokeWidth={1}
-                />
-                <SvgText
-                  x={snapshot.w / 2}
-                  y={snapshot.restartButton.y + 33}
-                  fill="#050611"
-                  fontSize={20}
-                  fontFamily="Arial"
-                  fontWeight="700"
-                  textAnchor="middle"
-                >
-                  再玩一次
-                </SvgText>
-              </>
-            )}
           </Svg>
           {snapshot.isOver < 3 ? (
             <View style={styles.controlLayer}>
@@ -992,22 +923,19 @@ export default function SpaceJumpGame() {
                 </View>
               </Pressable>
             </View>
-          ) : (
-            <Pressable
-              style={[
-                styles.restartHitBox,
-                {
-                  left: snapshot.restartButton.x,
-                  top: snapshot.restartButton.y,
-                  width: snapshot.restartButton.width,
-                  height: snapshot.restartButton.height,
-                },
-              ]}
-              onPress={restart}
-              accessibilityRole="button"
-              accessibilityLabel="再玩一次"
-            />
-          )}
+          ) : null}
+          <GameResultOverlay
+            visible={snapshot.isOver === 3}
+            result="lose"
+            title="游戏结束"
+            subtitle="涂鸦跳跃"
+            stats={[{ label: "得分", value: snapshot.score }]}
+            reward={snapshot.rewardGiven ? REWARD : null}
+            primaryLabel="再来一局"
+            onPrimaryPress={restart}
+            secondaryLabel="返回详情"
+            onSecondaryPress={handleBack}
+          />
         </View>
       </View>
     </SafeAreaView>
@@ -1049,8 +977,5 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(5, 6, 17, 0.56)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.42)",
-  },
-  restartHitBox: {
-    position: "absolute",
   },
 });
