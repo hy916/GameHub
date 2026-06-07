@@ -103,7 +103,7 @@ echo "Done."
 # 使用方式
 
 ```bash
-./release.sh 2.0.0 12
+./release.sh 3.8.0 88
 ```
 
 自动：
