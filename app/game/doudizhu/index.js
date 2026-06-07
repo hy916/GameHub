@@ -312,7 +312,7 @@ const GAME_CONFIG = {
   TABLE_CARD_LIMIT: 20,
   PLAYER_CARD_WIDTH: 72, // tinyshu 牌面更高，玩家手牌默认放大到 72
   PLAYER_CARD_WIDTH_SMALL: 64, // 小屏玩家手牌宽度
-  HAND_SWIPE_SELECT_THRESHOLD: 5, // 横向滑动超过该距离后开始连续选牌
+  HAND_SWIPE_SELECT_THRESHOLD: 3, // 横向滑动超过该距离后开始连续选牌，数值越小越灵敏
   TURN_SECONDS: 20, // 抢地主 / 玩家出牌倒计时秒数
   ROOM_NO: "324983", // 牌桌左上角房间号
   BASE_SCORE: 1, // 牌桌左上角底分
@@ -968,6 +968,8 @@ export default function DoudizhuGame() {
   const [soundReady, setSoundReady] = useState(false);
   const [soundLoadText, setSoundLoadText] = useState("音频加载中...");
   const handDragRef = useRef({ active: false, seen: new Set() });
+  const handContainerRef = useRef(null);
+  const handPageXRef = useRef(0);
   ref.current = game;
   const commit = useCallback(() => setGame(cloneGame(ref.current)), []);
 
@@ -1534,17 +1536,34 @@ export default function DoudizhuGame() {
       const hand = g.hands.player;
       if (!hand.length) return;
 
+      /**
+       * 这里不能再用 event.nativeEvent.locationX 直接除 gap。
+       * 因为滑动开始时事件目标可能是某一张 Pressable 牌，
+       * locationX 会变成“相对这张牌”的坐标，而不是相对整个手牌容器。
+       *
+       * 现在外部传进来的 x 已经是“相对手牌容器”的坐标。
+       */
       const safeGap = Math.max(1, g._handGap || 1);
+      const handWidth = Math.max(1, g._handWidth || safeGap * hand.length);
+      const clampedX = Math.max(0, Math.min(handWidth - 1, x));
+
+      /**
+       * 用 floor 而不是 round。
+       * round 会在两张牌中间提前跳到下一张，造成“划这里，旁边牌弹起来”。
+       */
       const index = Math.max(
         0,
-        Math.min(hand.length - 1, Math.round(x / safeGap)),
+        Math.min(hand.length - 1, Math.floor(clampedX / safeGap)),
       );
+
       const card = hand[index];
       if (!card) return;
 
       if (mode === "toggle") {
         if (g.selected.has(card.id)) g.selected.delete(card.id);
         else g.selected.add(card.id);
+      } else if (mode === "remove") {
+        g.selected.delete(card.id);
       } else {
         g.selected.add(card.id);
       }
@@ -1553,6 +1572,41 @@ export default function DoudizhuGame() {
     },
     [commit],
   );
+
+  const selectCardByPageX = useCallback(
+    (pageX) => {
+      const x = pageX - handPageXRef.current;
+      selectCardByHandX(x, "add");
+    },
+    [selectCardByHandX],
+  );
+
+  const updateHandMeasure = useCallback(() => {
+    requestAnimationFrame(() => {
+      handContainerRef.current?.measureInWindow?.((x, _y, w) => {
+        handPageXRef.current = x || 0;
+        ref.current._handWidth = w || ref.current._handWidth || 1;
+      });
+    });
+  }, []);
+
+  const getHandIndexByPageX = useCallback((pageX) => {
+    const g = ref.current;
+    const hand = g.hands.player;
+
+    if (!hand.length) return -1;
+
+    const x = pageX - handPageXRef.current;
+    const safeGap = Math.max(1, g._handGap || 1);
+    const handWidthNow = Math.max(1, g._handWidth || safeGap * hand.length);
+    const clampedX = Math.max(0, Math.min(handWidthNow - 1, x));
+
+    return Math.max(
+      0,
+      Math.min(hand.length - 1, Math.floor(clampedX / safeGap)),
+    );
+  }, []);
+
   const aiAct = useCallback(
     (actor) => {
       const g = ref.current;
@@ -1714,30 +1768,57 @@ export default function DoudizhuGame() {
   );
   const handWidth = gap * (hand.length - 1) + cardWidth;
   ref.current._handGap = gap;
+  ref.current._handWidth = handWidth;
+  ref.current._handCardWidth = cardWidth;
 
   const handPanResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
         onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dx) > GAME_CONFIG.HAND_SWIPE_SELECT_THRESHOLD,
-        onPanResponderGrant: () => {
-          handDragRef.current = { active: true, seen: new Set() };
+          Math.abs(gesture.dx) > GAME_CONFIG.HAND_SWIPE_SELECT_THRESHOLD &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderGrant: (event, gesture) => {
+          updateHandMeasure();
+
+          const pageX = event?.nativeEvent?.pageX ?? gesture.x0;
+          const index = getHandIndexByPageX(pageX);
+          const startCard = ref.current.hands.player[index];
+
+          /**
+           * 滑动手势现在支持“反向划下去”：
+           * - 从未选中的牌开始滑：本次手势把经过的牌全部选中；
+           * - 从已选中的牌开始滑：本次手势把经过的牌全部取消选中。
+           */
+          const mode =
+            startCard && ref.current.selected.has(startCard.id)
+              ? "remove"
+              : "add";
+
+          handDragRef.current = { active: true, seen: new Set(), mode };
+
+          if (startCard) {
+            handDragRef.current.seen.add(startCard.id);
+            selectCardByHandX(pageX - handPageXRef.current, mode);
+          }
         },
-        onPanResponderMove: (event) => {
-          const x = event.nativeEvent.locationX;
+        onPanResponderMove: (event, gesture) => {
+          const pageX = event?.nativeEvent?.pageX ?? gesture.moveX;
+          const x = pageX - handPageXRef.current;
           const safeGap = Math.max(1, ref.current._handGap || gap || 1);
+          const handCards = ref.current.hands.player;
+          const handWidthNow = Math.max(1, ref.current._handWidth || handWidth);
+          const clampedX = Math.max(0, Math.min(handWidthNow - 1, x));
           const index = Math.max(
             0,
-            Math.min(
-              ref.current.hands.player.length - 1,
-              Math.round(x / safeGap),
-            ),
+            Math.min(handCards.length - 1, Math.floor(clampedX / safeGap)),
           );
-          const card = ref.current.hands.player[index];
+          const card = handCards[index];
+
           if (!card || handDragRef.current.seen.has(card.id)) return;
+
           handDragRef.current.seen.add(card.id);
-          selectCardByHandX(x, "add");
+          selectCardByHandX(clampedX, handDragRef.current.mode || "add");
         },
         onPanResponderRelease: () => {
           handDragRef.current = { active: false, seen: new Set() };
@@ -1746,15 +1827,59 @@ export default function DoudizhuGame() {
           handDragRef.current = { active: false, seen: new Set() };
         },
       }),
-    [gap, selectCardByHandX],
+    [gap, handWidth, getHandIndexByPageX, selectCardByHandX, updateHandMeasure],
   );
 
   const target = game.lastActor === "player" ? null : game.last;
+  const playerCanOperate =
+    game.phase === "play" && game.turn === "player" && !game.over;
+  const playerBestPlayable = useMemo(() => {
+    if (!playerCanOperate) return null;
+
+    const playTarget = game.lastActor === "player" ? null : game.last;
+    return findBestPlayByLevel(
+      game.hands.player,
+      playTarget,
+      game,
+      "player",
+      "rule",
+    );
+  }, [game, playerCanOperate]);
+
+  const playerHasPlayable = !!playerBestPlayable;
+  const selectedCards = useMemo(
+    () => game.hands.player.filter((card) => game.selected.has(card.id)),
+    [game.hands.player, game.selected],
+  );
+  const selectedCombo = useMemo(() => classify(selectedCards), [selectedCards]);
+  const selectedCanPlay = useMemo(() => {
+    if (!playerCanOperate || selectedCards.length === 0) return false;
+
+    const playTarget = game.lastActor === "player" ? null : game.last;
+    return canBeat(selectedCombo, playTarget);
+  }, [
+    game.last,
+    game.lastActor,
+    playerCanOperate,
+    selectedCards.length,
+    selectedCombo,
+  ]);
+
   const canPass =
     game.phase === "play" &&
     game.turn === "player" &&
     game.last &&
     game.lastActor !== "player";
+
+  useEffect(() => {
+    if (!playerCanOperate || playerHasPlayable) return;
+
+    const g = ref.current;
+    if (g.selected.size > 0) {
+      g.selected = new Set();
+      commit();
+    }
+  }, [commit, playerCanOperate, playerHasPlayable]);
 
   if (screen === "hall") {
     return (
@@ -1903,7 +2028,9 @@ export default function DoudizhuGame() {
                   ? "正在发牌"
                   : game.phase === "bid"
                     ? "抢地主阶段"
-                    : "当前可任意出牌"}
+                    : playerCanOperate && !playerHasPlayable
+                      ? "没有可出的牌，请选择不出"
+                      : "当前可任意出牌"}
           </Text>
         </View>
 
@@ -1920,6 +2047,8 @@ export default function DoudizhuGame() {
         </View>
 
         <View
+          ref={handContainerRef}
+          onLayout={updateHandMeasure}
           style={[styles.hand, { width: handWidth }]}
           {...handPanResponder.panHandlers}
         >
@@ -1933,7 +2062,11 @@ export default function DoudizhuGame() {
                   position: "absolute",
                   left: i * gap,
                   bottom: selected ? 28 : 0,
-                  zIndex: i + (selected ? 80 : 0),
+                  /**
+                   * 选中的牌不再额外提高 zIndex。
+                   * 原来的 +80 会让弹起的牌压住下面/旁边的牌。
+                   */
+                  zIndex: i,
                 }}
               >
                 <Card card={card} width={cardWidth} />
@@ -1961,12 +2094,12 @@ export default function DoudizhuGame() {
             <Action
               text="提示"
               onPress={hint}
-              disabled={game.turn !== "player" || game.over}
+              disabled={!playerCanOperate || !playerHasPlayable}
             />
             <Action
               text="出牌"
               onPress={playSelected}
-              disabled={game.turn !== "player" || game.over}
+              disabled={!selectedCanPlay}
             />
             <Action
               text="不出"
