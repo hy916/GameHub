@@ -223,11 +223,11 @@ const STICKMAN_PART_TUNING = {
    * 只做最终视觉微调，不改 Stickman.json 原始骨骼数据。
    * 单位都是 Spine 坐标系里的像素，后续还会乘 STICKMAN_SCALE。
    */
-  IDLE_HAND_INWARD_X: 0, // 站立时手向身体内侧收一点，解决“不动时手偏外”
+  IDLE_HAND_INWARD_X: 1, // 站立时手向身体内侧收一点，解决“不动时手偏外”
   RUN_HAND_INWARD_X: 0, // 跑步时手只轻微内收，避免破坏跑步摆臂
   LEG_OUTWARD_X: 0, // 腿左右略微分开
   LEG_DOWN_Y: 0, // 腿向下移一点，让腿和身体连接处更自然
-  BODY_UP_Y: -4, // 身体略微上提，进一步拉开身体和腿
+  BODY_UP_Y: -2, // 身体略微上提，进一步拉开身体和腿
 };
 const RUN_ANIMATIONS = ["Run0", "Run1", "Run2", "Run3", "RunSmile"];
 const IDLE_ANIMATIONS = ["Idle", "IdleSmile"];
@@ -1693,15 +1693,20 @@ function DeathEffects({ gameState, s }) {
   );
 }
 
+function endPlayButtonY(overTime) {
+  const delayedP = clamp((overTime - 0.2) / 0.5, 0, 1);
+  return (
+    HEIGHT + 284 + (HEIGHT - 304 - (HEIGHT + 284)) * easeOutBounce(delayedP)
+  );
+}
+
 function EndLayer({ gameState, s }) {
   if (gameState.mode !== "over") return null;
 
   const p = clamp(gameState.overTime / 0.5, 0, 1);
-  const delayedP = clamp((gameState.overTime - 0.2) / 0.5, 0, 1);
   const sideY =
     HEIGHT + 304 + (HEIGHT - 304 - (HEIGHT + 304)) * easeOutBounce(p);
-  const playY =
-    HEIGHT + 284 + (HEIGHT - 304 - (HEIGHT + 284)) * easeOutBounce(delayedP);
+  const playY = endPlayButtonY(gameState.overTime);
   const scoreP = easeOutCubic(clamp((gameState.overTime - 0.2) / 0.5, 0, 1));
   const bestX = -250 + (WIDTH / 2 - 330 + 250) * scoreP;
   const yourX = -250 + (WIDTH / 2 + 150 + 250) * scoreP;
@@ -1823,6 +1828,26 @@ export default function AttackOnBallGame() {
     },
     [playSound],
   );
+
+  const restartPlayFromOver = useCallback(() => {
+    const previous = gameRef.current;
+    const nextLandIndex =
+      typeof previous?.landIndex === "number"
+        ? previous.landIndex
+        : intRand(0, 5);
+
+    /**
+     * 游戏结束页中间的 ButtonPlay 是“再来一局”。
+     * 旧逻辑先回菜单 makeMenu()，再等玩家二次点击开始；
+     * 在 RN 触摸事件里很容易表现成“点了开始没反应”。
+     *
+     * 这里改成直接进入 play 状态，并重置触摸状态。
+     */
+    webPointerActiveRef.current = false;
+    gameRef.current = makePlay(nextLandIndex, bestScoreRef.current);
+    playSound("ui");
+    force((current) => current + 1);
+  }, [playSound]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_BEST)
@@ -2010,16 +2035,23 @@ export default function AttackOnBallGame() {
       }
 
       if (gameState.mode === "over") {
-        if (inBox(point, WIDTH / 2, HEIGHT - 304, 214, 212)) {
-          gameRef.current = makeMenu(bestScoreRef.current, intRand(0, 5));
-          playSound("ui");
-          force((current) => current + 1);
+        /**
+         * EndLayer 的播放按钮是带弹跳动画的，实际 y 会从屏幕下方弹到 HEIGHT - 304。
+         * 旧代码只检测最终位置，导致动画过程中点按钮经常无法命中。
+         */
+        const animatedPlayY = endPlayButtonY(gameState.overTime);
+        const hitPlayButton =
+          inBox(point, WIDTH / 2, animatedPlayY, 260, 250) ||
+          inBox(point, WIDTH / 2, HEIGHT - 304, 260, 250);
+
+        if (hitPlayButton) {
+          restartPlayFromOver();
           return;
         }
 
         if (
-          inBox(point, 120, HEIGHT - 304, 102, 101) ||
-          inBox(point, WIDTH - 120, HEIGHT - 304, 102, 101)
+          inBox(point, 120, HEIGHT - 304, 120, 120) ||
+          inBox(point, WIDTH - 120, HEIGHT - 304, 120, 120)
         ) {
           playSound("ui");
         }
@@ -2033,7 +2065,13 @@ export default function AttackOnBallGame() {
         setHeroDirectionFromX(point.x, true);
       }
     },
-    [playSound, setHeroDirectionFromX, toGamePoint, updateHeroFromTouches],
+    [
+      playSound,
+      restartPlayFromOver,
+      setHeroDirectionFromX,
+      toGamePoint,
+      updateHeroFromTouches,
+    ],
   );
 
   const handleTouchChange = useCallback(
