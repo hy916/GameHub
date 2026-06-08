@@ -333,7 +333,7 @@ const GAME_CONFIG = {
   PLAYER_CARD_WIDTH: 66, // 玩家手牌适当缩小，避免横屏底部拥挤
   PLAYER_CARD_WIDTH_SMALL: 58, // 小屏玩家手牌宽度同步缩小
   HAND_SWIPE_SELECT_THRESHOLD: 3, // 横向滑动超过该距离后开始连续选牌，数值越小越灵敏
-  TURN_SECONDS: 20, // 抢地主 / 玩家出牌倒计时秒数
+  TURN_SECONDS: 30, // 抢地主 / 玩家出牌倒计时秒数
   ROOM_NO: "324983", // 牌桌左上角房间号
   BASE_SCORE: 1, // 牌桌左上角底分
   INITIAL_MULTIPLIER: 1, // 牌桌左上角初始倍数
@@ -799,6 +799,44 @@ function isHighRiskLead(candidate) {
   if (combo.main >= RANK_VALUE["2"]) return true;
   if (hasJoker(cards)) return true;
   if (isHighTripleCombo(combo)) return true;
+
+  return false;
+}
+
+function shouldProtectTeammatePlay(combo, teammateRemainCount = 99) {
+  if (!combo) return false;
+
+  /**
+   * 不是“队友出了牌就一律不压”。
+   * 只有队友已经出了明显偏大的牌，或者队友快跑完时，AI 才选择保护队友不继续压。
+   */
+  if (teammateRemainCount <= 2) return true;
+  if (combo.type === "nuke" || combo.type === "bomb") return true;
+  if (combo.main >= RANK_VALUE["2"]) return true;
+
+  const simpleTypes = new Set([
+    "single",
+    "pair",
+    "triple",
+    "triple_single",
+    "triple_pair",
+  ]);
+
+  if (simpleTypes.has(combo.type) && combo.main >= RANK_VALUE["A"]) {
+    return true;
+  }
+
+  const chainTypes = new Set([
+    "straight",
+    "pair_straight",
+    "plane",
+    "plane_single",
+    "plane_pair",
+  ]);
+
+  if (chainTypes.has(combo.type) && combo.main >= RANK_VALUE["K"]) {
+    return true;
+  }
 
   return false;
 }
@@ -1747,6 +1785,60 @@ export default function DoudizhuGame() {
       )
         return;
       const target = g.lastActor === actor ? null : g.last;
+
+      /**
+       * AI 协作策略：
+       * 两个人机同为农民时，不是一律“不出”。
+       *
+       * 只有队友上一手已经很大，例如 A/2/王/炸弹，或者队友快跑完时，
+       * 当前 AI 才保护队友，不继续压牌。
+       *
+       * 如果队友只是普通小牌，当前 AI 仍然可以按权重策略继续出牌。
+       */
+      const teammatePlayed =
+        target &&
+        g.lastActor &&
+        g.lastActor !== actor &&
+        sameCamp(actor, g.lastActor, g.landlord);
+      const teammateRemainCount = teammatePlayed
+        ? (g.hands[g.lastActor]?.length ?? 99)
+        : 99;
+
+      if (
+        teammatePlayed &&
+        shouldProtectTeammatePlay(target, teammateRemainCount)
+      ) {
+        g.playedBy = { player: [], left: [], right: [], ...(g.playedBy || {}) };
+        g.passTextBy = {
+          player: "",
+          left: "",
+          right: "",
+          ...(g.passTextBy || {}),
+        };
+        g.playedBy[actor] = [];
+        g.passTextBy[actor] = "不出";
+        g.passCount += 1;
+        g.history.unshift(`${actorLabel(actor)}：不出`);
+        g.history = g.history.slice(0, 4);
+        g.message = `${actorLabel(actor)} 保护队友大牌，不出`;
+        playSound("discard");
+
+        if (g.passCount >= 2) {
+          g.last = null;
+          g.lastActor = null;
+          g.passCount = 0;
+          g.table = [];
+          g.playedBy = { player: [], left: [], right: [] };
+          g.passTextBy = { player: "", left: "", right: "" };
+          g.message = `新一轮，${actorLabel(nextActor(actor))} 出牌`;
+        }
+
+        g.turn = nextActor(actor);
+        g.countdown = GAME_CONFIG.TURN_SECONDS;
+        commit();
+        return;
+      }
+
       const best = findBestPlayByLevel(
         g.hands[actor],
         target,
@@ -2018,13 +2110,15 @@ export default function DoudizhuGame() {
         style={styles.table}
         resizeMode="cover"
       >
-        <View style={styles.topPotArea}>
-          <View style={styles.topPotCards}>
-            {game.phase === "play"
-              ? game.pot.map((c) => <Card key={c.id} card={c} small />)
-              : [0, 1, 2].map((i) => <CardBack key={i} small />)}
+        {game.phase !== "ready" ? (
+          <View style={styles.topPotArea}>
+            <View style={styles.topPotCards}>
+              {game.phase === "play"
+                ? game.pot.map((c) => <Card key={c.id} card={c} small />)
+                : [0, 1, 2].map((i) => <CardBack key={i} small />)}
+            </View>
           </View>
-        </View>
+        ) : null}
 
         <View
           style={[
@@ -2089,30 +2183,6 @@ export default function DoudizhuGame() {
           passText={game.passTextBy?.player}
           align="center"
         />
-
-        <View
-          style={[
-            styles.centerInfo,
-            isCompactLandscape && styles.centerInfoCompact,
-          ]}
-          pointerEvents="none"
-        >
-          <Text style={styles.message}>{game.message}</Text>
-          <Text style={styles.targetText}>
-            {target
-              ? `需要压过：${actorLabel(game.lastActor)} 的 ${comboName(target)}`
-              : game.phase === "ready"
-                ? "点击中间按钮开始"
-                : game.phase === "dealing"
-                  ? "正在发牌"
-                  : game.phase === "bid"
-                    ? "抢地主阶段"
-                    : playerCanOperate && !playerHasPlayable
-                      ? "没有可出的牌，请选择不出"
-                      : "当前可任意出牌"}
-          </Text>
-        </View>
-
         <View
           style={[
             styles.selfArea,
@@ -2120,7 +2190,7 @@ export default function DoudizhuGame() {
           ]}
         >
           <PlayerBadge
-            name="tiny882"
+            name="玩家"
             actor="player"
             landlord={game.landlord}
             portrait={portrait3}
@@ -2176,6 +2246,7 @@ export default function DoudizhuGame() {
             countdown={game.countdown ?? GAME_CONFIG.TURN_SECONDS}
             onNo={() => bid(false)}
             onYes={() => bid(true)}
+            compact={isCompactLandscape}
           />
         ) : (
           <PlayControls
@@ -2267,9 +2338,9 @@ function Clock({ count, small }) {
   );
 }
 
-function BidControls({ countdown, onNo, onYes }) {
+function BidControls({ countdown, onNo, onYes, compact }) {
   return (
-    <View style={styles.bidControls}>
+    <View style={[styles.bidControls, compact && styles.bidControlsCompact]}>
       <Pressable style={styles.bidAssetButton} onPress={onNo}>
         <Image
           source={btnNoRobImg}
@@ -2304,9 +2375,9 @@ function PlayControls({
   return (
     <View style={[styles.playControls, compact && styles.playControlsCompact]}>
       <Action text="提示" onPress={onHint} disabled={hintDisabled} />
-      <Action text="出牌" onPress={onPlay} disabled={playDisabled} />
-      <Clock count={countdown} />
       <Action text="不出" onPress={onPass} disabled={passDisabled} />
+      <Clock count={countdown} />
+      <Action text="出牌" onPress={onPlay} disabled={playDisabled} />
     </View>
   );
 }
@@ -2353,7 +2424,7 @@ function VerticalBackCards({ count, side }) {
       {Array.from({ length: shown }).map((_, index) => (
         <View
           key={index}
-          style={[styles.verticalBackCard, { top: index * 16 }]}
+          style={[styles.verticalBackCard, { top: index * 12 }]}
         >
           <CardBack small />
         </View>
@@ -2399,16 +2470,6 @@ function PlayerBadge({
       </View>
       <Text style={styles.name}>{name}</Text>
       <Text style={styles.count}>剩 {count}</Text>
-      {isLandlord ? (
-        <Text style={styles.landlordTag}>地主</Text>
-      ) : (
-        <Text style={styles.farmerTag}>农民</Text>
-      )}
-      {!self && aiLevel ? (
-        <Text style={styles.aiLevelTag}>
-          {AI_LEVEL_META[aiLevel]?.short || "AI"}
-        </Text>
-      ) : null}
       {turn ? <Text style={styles.turnTag}>出牌中</Text> : null}
     </View>
   );
@@ -2611,7 +2672,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    top: 22,
+    top: 4,
     alignItems: "center",
     zIndex: 18,
   },
@@ -2622,7 +2683,7 @@ const styles = StyleSheet.create({
   leftSeat: {
     position: "absolute",
     left: 22,
-    top: 118,
+    top: 76,
     width: 150,
     height: 410,
     zIndex: 12,
@@ -2630,7 +2691,7 @@ const styles = StyleSheet.create({
   rightSeat: {
     position: "absolute",
     right: 22,
-    top: 118,
+    top: 76,
     width: 150,
     height: 410,
     zIndex: 12,
@@ -2676,17 +2737,19 @@ const styles = StyleSheet.create({
     height: 34,
   },
   name: {
-    color: "#d7c51d",
+    color: "#ffe17a",
     fontWeight: "900",
     marginTop: 2,
-    fontSize: 13,
+    fontSize: 12,
     textShadowColor: "rgba(0,0,0,0.45)",
     textShadowRadius: 2,
   },
   count: {
-    color: "#d7c51d",
+    color: "#7ff7ff",
     fontSize: 13,
     fontWeight: "900",
+    textShadowColor: "rgba(0,0,0,0.45)",
+    textShadowRadius: 2,
   },
   farmerTag: {
     display: "none",
@@ -2719,7 +2782,7 @@ const styles = StyleSheet.create({
     left: 88,
     top: 8,
     width: 52,
-    height: 325,
+    height: 250,
     zIndex: 10,
   },
   verticalBackCardsRight: {
@@ -2798,7 +2861,7 @@ const styles = StyleSheet.create({
   selfArea: {
     position: "absolute",
     left: 20,
-    bottom: 72,
+    bottom: 14,
     width: 90,
     height: 100,
     zIndex: 18,
@@ -2806,7 +2869,7 @@ const styles = StyleSheet.create({
   hand: {
     position: "absolute",
     alignSelf: "center",
-    bottom: 72,
+    bottom: 36,
     height: 156,
     zIndex: 25,
   },
@@ -2823,7 +2886,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 210,
+    bottom: 118,
     height: 76,
     flexDirection: "row",
     justifyContent: "center",
@@ -2831,11 +2894,16 @@ const styles = StyleSheet.create({
     gap: 44,
     zIndex: 45,
   },
+  bidControlsCompact: {
+    bottom: 88,
+    height: 66,
+    gap: 22,
+  },
   playControls: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 210,
+    bottom: 118,
     height: 76,
     flexDirection: "row",
     justifyContent: "center",
@@ -2844,7 +2912,7 @@ const styles = StyleSheet.create({
     zIndex: 45,
   },
   playControlsCompact: {
-    bottom: 172,
+    bottom: 88,
     height: 66,
     gap: 10,
   },
@@ -2893,11 +2961,11 @@ const styles = StyleSheet.create({
     zIndex: 42,
   },
   leftSeatCompact: {
-    top: 70,
+    top: 42,
     left: 10,
   },
   rightSeatCompact: {
-    top: 70,
+    top: 42,
     right: 10,
   },
   centerInfoCompact: {
@@ -2907,12 +2975,12 @@ const styles = StyleSheet.create({
   },
   leftPlayedZoneCompact: {
     left: 205,
-    top: 112,
+    top: 88,
     width: 210,
   },
   rightPlayedZoneCompact: {
     right: 205,
-    top: 112,
+    top: 88,
     width: 210,
   },
   playerPlayedZoneCompact: {
@@ -2920,10 +2988,10 @@ const styles = StyleSheet.create({
   },
   selfAreaCompact: {
     left: 10,
-    bottom: 44,
+    bottom: 4,
   },
   handCompact: {
-    bottom: 38,
+    bottom: 14,
     height: 124,
   },
   buttonsCompact: {
@@ -2965,7 +3033,7 @@ const styles = StyleSheet.create({
   centerStartButton: {
     position: "absolute",
     left: "50%",
-    top: "50%",
+    top: "58%",
     width: 220,
     height: 92,
     marginLeft: -110,
