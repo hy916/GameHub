@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
+  StatusBar,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -39,6 +41,30 @@ const MODE_META = {
   [GAME_MODE.NORMAL]: "普通模式",
   [GAME_MODE.HARD]: "困难模式",
 };
+
+async function lockLandscapeAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    );
+  } catch {}
+}
+
+async function lockPortraitAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    );
+  } catch {}
+}
+
+async function unlockOrientationAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.DEFAULT,
+    );
+  } catch {}
+}
 
 const ASSETS = {
   background: require("./assets/background.jpg"),
@@ -103,16 +129,96 @@ const FRUIT_KEYS = Object.keys(FRUITS);
 const BITMAP_FONT_SIZE = 70;
 const BITMAP_FONT_IMAGE_SIZE = 512;
 const DIGIT_GLYPHS = {
-  0: { x: 268, y: 308, width: 44, height: 42, xoffset: 6, yoffset: 28, xadvance: 45 },
-  1: { x: 313, y: 308, width: 22, height: 42, xoffset: 7, yoffset: 24, xadvance: 25 },
-  2: { x: 383, y: 308, width: 42, height: 40, xoffset: 5, yoffset: 27, xadvance: 41 },
-  3: { x: 320, y: 141, width: 36, height: 56, xoffset: 3, yoffset: 26, xadvance: 35 },
-  4: { x: 1, y: 256, width: 48, height: 51, xoffset: 3, yoffset: 26, xadvance: 44 },
-  5: { x: 1, y: 76, width: 39, height: 64, xoffset: 3, yoffset: 25, xadvance: 36 },
-  6: { x: 162, y: 200, width: 49, height: 54, xoffset: 5, yoffset: 18, xadvance: 50 },
-  7: { x: 212, y: 200, width: 40, height: 54, xoffset: 2, yoffset: 27, xadvance: 35 },
-  8: { x: 205, y: 256, width: 46, height: 48, xoffset: 5, yoffset: 25, xadvance: 47 },
-  9: { x: 142, y: 141, width: 43, height: 57, xoffset: 3, yoffset: 25, xadvance: 43 },
+  0: {
+    x: 268,
+    y: 308,
+    width: 44,
+    height: 42,
+    xoffset: 6,
+    yoffset: 28,
+    xadvance: 45,
+  },
+  1: {
+    x: 313,
+    y: 308,
+    width: 22,
+    height: 42,
+    xoffset: 7,
+    yoffset: 24,
+    xadvance: 25,
+  },
+  2: {
+    x: 383,
+    y: 308,
+    width: 42,
+    height: 40,
+    xoffset: 5,
+    yoffset: 27,
+    xadvance: 41,
+  },
+  3: {
+    x: 320,
+    y: 141,
+    width: 36,
+    height: 56,
+    xoffset: 3,
+    yoffset: 26,
+    xadvance: 35,
+  },
+  4: {
+    x: 1,
+    y: 256,
+    width: 48,
+    height: 51,
+    xoffset: 3,
+    yoffset: 26,
+    xadvance: 44,
+  },
+  5: {
+    x: 1,
+    y: 76,
+    width: 39,
+    height: 64,
+    xoffset: 3,
+    yoffset: 25,
+    xadvance: 36,
+  },
+  6: {
+    x: 162,
+    y: 200,
+    width: 49,
+    height: 54,
+    xoffset: 5,
+    yoffset: 18,
+    xadvance: 50,
+  },
+  7: {
+    x: 212,
+    y: 200,
+    width: 40,
+    height: 54,
+    xoffset: 2,
+    yoffset: 27,
+    xadvance: 35,
+  },
+  8: {
+    x: 205,
+    y: 256,
+    width: 46,
+    height: 48,
+    xoffset: 5,
+    yoffset: 25,
+    xadvance: 47,
+  },
+  9: {
+    x: 142,
+    y: 141,
+    width: 43,
+    height: 57,
+    xoffset: 3,
+    yoffset: 25,
+    xadvance: 43,
+  },
 };
 
 function normalizeMode(mode) {
@@ -207,7 +313,9 @@ function generateBlade(points) {
   res.push(calcParallel(points[last], points[last - 1], headLength));
   res.push(calcVertical(points[last - 1], points[last], headWidth, true));
   for (let i = last; i > 0; i -= 1) {
-    const width = Math.round(((headWidth - tailWidth) * (i - 1)) / last + tailWidth);
+    const width = Math.round(
+      ((headWidth - tailWidth) * (i - 1)) / last + tailWidth,
+    );
     res.push(calcVertical(points[i], points[i - 1], width, false));
   }
 
@@ -345,9 +453,7 @@ function isOutOfWorld(item) {
 function addLoseMark(game, item) {
   const x = Math.max(30, Math.min(BASE_W - 30, item.x));
   const y =
-    item.y > BASE_H
-      ? BASE_H - 30
-      : Math.max(30, Math.min(BASE_H - 30, item.y));
+    item.y > BASE_H ? BASE_H - 30 : Math.max(30, Math.min(BASE_H - 30, item.y));
 
   game.loseMarks.push({
     id: nextId(game, "lose"),
@@ -613,9 +719,30 @@ function worldTopLeft(x, y, width, height, scale) {
 
 function renderLostAssets(lostCount) {
   return [
-    { key: "x", asset: lostCount >= 1 ? ASSETS.xf : ASSETS.x, x: 0, y: 0, w: 22, h: 19 },
-    { key: "xx", asset: lostCount >= 2 ? ASSETS.xxf : ASSETS.xx, x: 22, y: 0, w: 27, h: 26 },
-    { key: "xxx", asset: lostCount >= 3 ? ASSETS.xxxf : ASSETS.xxx, x: 49, y: 0, w: 32, h: 32 },
+    {
+      key: "x",
+      asset: lostCount >= 1 ? ASSETS.xf : ASSETS.x,
+      x: 0,
+      y: 0,
+      w: 22,
+      h: 19,
+    },
+    {
+      key: "xx",
+      asset: lostCount >= 2 ? ASSETS.xxf : ASSETS.xx,
+      x: 22,
+      y: 0,
+      w: 27,
+      h: 26,
+    },
+    {
+      key: "xxx",
+      asset: lostCount >= 3 ? ASSETS.xxxf : ASSETS.xxx,
+      x: 49,
+      y: 0,
+      w: 32,
+      h: 32,
+    },
   ];
 }
 
@@ -703,9 +830,31 @@ function BitmapNumber({ value, x, y, fontSize, scale, hideZero = false }) {
 function Hud({ snapshot, scale }) {
   return (
     <>
-      <WorldImage source={ASSETS.score} x={8} y={8} width={29} height={31} scale={scale} topLeft />
-      <BitmapNumber value={snapshot.score} x={75} y={8} fontSize={32} scale={scale} />
-      <WorldImage source={ASSETS.best} x={8} y={52} width={69} height={23} scale={scale} topLeft />
+      <WorldImage
+        source={ASSETS.score}
+        x={8}
+        y={8}
+        width={29}
+        height={31}
+        scale={scale}
+        topLeft
+      />
+      <BitmapNumber
+        value={snapshot.score}
+        x={75}
+        y={8}
+        fontSize={32}
+        scale={scale}
+      />
+      <WorldImage
+        source={ASSETS.best}
+        x={8}
+        y={52}
+        width={69}
+        height={23}
+        scale={scale}
+        topLeft
+      />
       <BitmapNumber
         value={snapshot.best}
         x={82}
@@ -789,7 +938,8 @@ function GameObjects({ snapshot, scale }) {
       })}
       {snapshot.loseMarks.map((mark) => {
         const age = Date.now() - mark.born;
-        const scaleIn = age < 300 ? age / 300 : age > 1300 ? 1 - (age - 1300) / 300 : 1;
+        const scaleIn =
+          age < 300 ? age / 300 : age > 1300 ? 1 - (age - 1300) / 300 : 1;
         return (
           <WorldImage
             key={mark.id}
@@ -814,7 +964,8 @@ function Effects({ snapshot }) {
   const activeRayCount = snapshot.explosion
     ? Math.min(8, Math.floor(explosionAge / 100) + 1)
     : 0;
-  const flashOpacity = explosionAge > 800 ? Math.min(1, (explosionAge - 800) / 120) : 0;
+  const flashOpacity =
+    explosionAge > 800 ? Math.min(1, (explosionAge - 800) / 120) : 0;
 
   return (
     <Svg
@@ -835,12 +986,26 @@ function Effects({ snapshot }) {
           />
         );
       })}
-      {snapshot.explosion?.rays.slice(0, activeRayCount).map((points, index) => (
-        <Polygon key={`${points}-${index}`} points={points} fill="#fff" opacity={0.9} />
-      ))}
+      {snapshot.explosion?.rays
+        .slice(0, activeRayCount)
+        .map((points, index) => (
+          <Polygon
+            key={`${points}-${index}`}
+            points={points}
+            fill="#fff"
+            opacity={0.9}
+          />
+        ))}
       {polygon && <Polygon points={polygon} fill="#fff" opacity={0.96} />}
       {flashOpacity > 0 && (
-        <Rect x={0} y={0} width={BASE_W} height={BASE_H} fill="#fff" opacity={flashOpacity} />
+        <Rect
+          x={0}
+          y={0}
+          width={BASE_W}
+          height={BASE_H}
+          fill="#fff"
+          opacity={flashOpacity}
+        />
       )}
     </Svg>
   );
@@ -850,14 +1015,23 @@ export default function FruitNinjaGame() {
   const { mode: launchMode } = useLocalSearchParams();
   const gameMode = normalizeMode(launchMode);
   const windowSize = useWindowDimensions();
+  const isTabletLayout =
+    Math.min(windowSize.width || 390, windowSize.height || 640) >= 600;
+  const showGameHeader = isTabletLayout;
+
   const gameRef = useRef(createGame(gameMode));
-  const [snapshot, setSnapshot] = useState(() => createSnapshot(gameRef.current));
+  const [snapshot, setSnapshot] = useState(() =>
+    createSnapshot(gameRef.current),
+  );
 
   const scale = useMemo(() => {
     const maxW = Math.max(1, windowSize.width);
-    const maxH = Math.max(1, windowSize.height - HEADER_HEIGHT);
+    const maxH = Math.max(
+      1,
+      windowSize.height - (showGameHeader ? HEADER_HEIGHT : 0),
+    );
     return Math.min(maxW / BASE_W, maxH / BASE_H);
-  }, [windowSize.height, windowSize.width]);
+  }, [showGameHeader, windowSize.height, windowSize.width]);
   const canvasW = BASE_W * scale;
   const canvasH = BASE_H * scale;
 
@@ -914,9 +1088,13 @@ export default function FruitNinjaGame() {
   }, [publish]);
 
   const restart = useCallback(() => {
+    if (!isTabletLayout) {
+      lockLandscapeAsync();
+    }
+
     restartGame(gameRef.current, gameMode);
     publish();
-  }, [gameMode, publish]);
+  }, [gameMode, isTabletLayout, publish]);
 
   const handlers = useMemo(
     () => ({
@@ -929,6 +1107,24 @@ export default function FruitNinjaGame() {
     }),
     [beginSlash, endSlash, moveSlash],
   );
+
+  useEffect(() => {
+    if (!isTabletLayout) {
+      lockLandscapeAsync();
+
+      return () => {
+        unlockOrientationAsync();
+      };
+    }
+
+    return () => {};
+  }, [isTabletLayout]);
+
+  useEffect(() => {
+    if (!isTabletLayout && snapshot.phase === "gameover") {
+      lockPortraitAsync();
+    }
+  }, [isTabletLayout, snapshot.phase]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -964,12 +1160,20 @@ export default function FruitNinjaGame() {
   }, [gameMode, publish]);
 
   return (
-    <SafeAreaView style={styles.root} edges={["bottom"]}>
-      <GameHeader
-        title={`切水果 · ${MODE_META[gameMode]}`}
-        onBack={() => router.back()}
-        onRestart={restart}
-      />
+    <SafeAreaView style={styles.root} edges={showGameHeader ? ["bottom"] : []}>
+      {!showGameHeader ? <StatusBar hidden /> : null}
+
+      {showGameHeader ? (
+        <GameHeader
+          title={`切水果 · ${MODE_META[gameMode]}`}
+          onBack={() => {
+            unlockOrientationAsync();
+            router.back();
+          }}
+          onRestart={restart}
+        />
+      ) : null}
+
       <View style={styles.gameArea}>
         <PanGestureView
           handlers={handlers}
@@ -1011,7 +1215,10 @@ export default function FruitNinjaGame() {
           primaryLabel="再来一局"
           onPrimaryPress={restart}
           secondaryLabel="返回详情"
-          onSecondaryPress={() => router.back()}
+          onSecondaryPress={() => {
+            unlockOrientationAsync();
+            router.back();
+          }}
         />
       </View>
     </SafeAreaView>

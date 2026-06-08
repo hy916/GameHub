@@ -10,9 +10,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
-import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
@@ -44,8 +41,8 @@ const GAME_CONFIG = {
   W: 544, // 原仓库 worldWidth
   H: 908, // 原仓库 worldHeight
 
-  STAGE_PADDING_X: 18, // 舞台横向适配屏幕预留边距
-  STAGE_PADDING_Y: 112, // 舞台纵向适配屏幕预留空间
+  STAGE_PADDING_X: 0, // 全屏显示，不再给舞台额外预留横向边距
+  STAGE_PADDING_Y: 0, // 全屏显示，不再给舞台额外预留纵向边距
 
   WIN_SCORE: 49, // 原源码 score == 49 胜利
   REWARD: { coins: 5, exp: 5 }, // 游戏结束奖励
@@ -53,15 +50,18 @@ const GAME_CONFIG = {
   TREE_GROUP_Y: -5, // 原 tree group y
   TREE_MOVE_STEP: 57, // 原每次砍树后 tree child.y += 57
   TREE_BOTTOM_EPS: 1.2, // 判断最底部可砍树段的容差
+  TREE_RENDER_SCALE_Y: 1.035, // 树段渲染时纵向轻微重叠，遮住树与树之间的白色缝线
+  TREE_PIXEL_SNAP: true, // 树段坐标像素对齐，减少小数缩放造成的接缝
 
   TIME_X: 182, // 原 time 组里 top/middle/bottom x
   TIME_TOP_Y: 60, // 原 top.y
   TIME_BOTTOM_Y: 54, // 原 bottom.y
   TIME_W: 176, // 原 time.top.width
   TIME_H: 15, // 原 time.top.height
-  TIME_MAX: 176, // 原时间条按像素宽度衰减
-  TIME_DECAY_PER_SECOND: 60, // 原 update 每帧 width--，按 60fps 约 60px/s
-  TIME_ADD_ON_CHOP: 5, // 原每砍一次 this.time.mt.children.top.width += 5
+  TIME_MAX: 230, // 起始时间条长度；比原版 176 更长，开局时间更充足
+  ENABLE_TIME_LIMIT: true, // 恢复时间限制
+  TIME_DECAY_PER_SECOND: 40, // 时间条衰减速度；比原版慢，避免一局太快结束
+  TIME_ADD_ON_CHOP: 5, // 每次砍树增加的时间；比原版更宽松，适合手机触控
 
   PLAYER_LEFT_X: 184, // 原 demo.js player.leftX
   PLAYER_RIGHT_X: 354, // 原 demo.js player.rightX
@@ -413,13 +413,23 @@ export default function TimberpigGame() {
   const viewWidth = width || fallbackWindow.width || 390;
   const viewHeight = height || fallbackWindow.height || 640;
 
-  const scale = Math.max(
-    0.1,
-    Math.min(
-      Math.max(220, viewWidth - GAME_CONFIG.STAGE_PADDING_X) / W,
-      Math.max(320, viewHeight - GAME_CONFIG.STAGE_PADDING_Y) / H,
-    ),
-  );
+  /**
+   * 全屏适配：
+   *
+   * 1. 仍然使用 cover 缩放，让背景图铺满手机和平板屏幕。
+   * 2. 计算 visibleGameX / visibleGameY，把时间条和分数放到“当前屏幕可见区域”里。
+   *    否则平板横纵比不同，舞台上下被裁切时，UI 可能跑到屏幕外。
+   */
+  const scale = Math.max(0.1, Math.max(viewWidth / W, viewHeight / H));
+  const stageW = W * scale;
+  const stageH = H * scale;
+  const visibleGameX = Math.max(0, (stageW - viewWidth) / 2) / scale;
+  const visibleGameY = Math.max(0, (stageH - viewHeight) / 2) / scale;
+  const visibleGameW = Math.min(W, viewWidth / scale);
+  const uiTimeX =
+    visibleGameX + Math.max(12, (visibleGameW - GAME_CONFIG.TIME_W) / 2);
+  const uiTimeY = visibleGameY + GAME_CONFIG.TIME_BOTTOM_Y;
+  const uiScoreY = visibleGameY + GAME_CONFIG.SCORE_Y;
 
   const gameRef = useRef(makeGame());
   const [game, setGame] = useState(() => snapshot(gameRef.current));
@@ -529,7 +539,7 @@ export default function TimberpigGame() {
         }
       }
 
-      if (g.status === "playing") {
+      if (g.status === "playing" && GAME_CONFIG.ENABLE_TIME_LIMIT) {
         g.timeWidth = Math.max(
           0,
           g.timeWidth - GAME_CONFIG.TIME_DECAY_PER_SECOND * dt,
@@ -667,11 +677,13 @@ export default function TimberpigGame() {
       }
 
       g.score += 1;
-      g.timeWidth = clamp(
-        g.timeWidth + GAME_CONFIG.TIME_ADD_ON_CHOP,
-        0,
-        GAME_CONFIG.TIME_MAX,
-      );
+      if (GAME_CONFIG.ENABLE_TIME_LIMIT) {
+        g.timeWidth = clamp(
+          g.timeWidth + GAME_CONFIG.TIME_ADD_ON_CHOP,
+          0,
+          GAME_CONFIG.TIME_MAX,
+        );
+      }
 
       playSound(cutRef);
 
@@ -715,15 +727,9 @@ export default function TimberpigGame() {
   const playerWon = game.result === "win";
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader
-        title="伐木小猪"
-        onBack={() => router.back()}
-        onRestart={restart}
-      />
-
+    <View style={styles.container}>
       <View style={styles.center}>
-        <View style={[styles.stage, { width: W * scale, height: H * scale }]}>
+        <View style={[styles.stage, { width: stageW, height: stageH }]}>
           <Image
             pointerEvents="none"
             source={bgImg}
@@ -762,23 +768,35 @@ export default function TimberpigGame() {
               const y = (piece.y + GAME_CONFIG.TREE_GROUP_Y) * scale;
               return y + frame.h * scale > -80 * scale && y < H * scale;
             })
-            .map((piece) => (
-              <Sprite
-                key={piece.id}
-                source={treeImg}
-                sheet={TREE_SHEET}
-                frame={TREE[piece.frame]}
-                scale={scale}
-                style={[
-                  styles.abs,
-                  {
-                    left: piece.x * scale,
-                    top: (piece.y + GAME_CONFIG.TREE_GROUP_Y) * scale,
-                    zIndex: 4,
-                  },
-                ]}
-              />
-            ))}
+            .map((piece) => {
+              const treeLeft = GAME_CONFIG.TREE_PIXEL_SNAP
+                ? Math.round(piece.x * scale)
+                : piece.x * scale;
+              const treeTop = GAME_CONFIG.TREE_PIXEL_SNAP
+                ? Math.round((piece.y + GAME_CONFIG.TREE_GROUP_Y) * scale)
+                : (piece.y + GAME_CONFIG.TREE_GROUP_Y) * scale;
+
+              return (
+                <Sprite
+                  key={piece.id}
+                  source={treeImg}
+                  sheet={TREE_SHEET}
+                  frame={TREE[piece.frame]}
+                  scale={scale}
+                  contentScaleY={
+                    piece.frame === 3 ? 1 : GAME_CONFIG.TREE_RENDER_SCALE_Y
+                  }
+                  style={[
+                    styles.abs,
+                    {
+                      left: treeLeft,
+                      top: treeTop,
+                      zIndex: 4,
+                    },
+                  ]}
+                />
+              );
+            })}
 
           <Sprite
             source={treeImg}
@@ -788,8 +806,14 @@ export default function TimberpigGame() {
             style={[
               styles.abs,
               {
-                left: STUMP_PIECE.x * scale,
-                top: (STUMP_PIECE.y + GAME_CONFIG.TREE_GROUP_Y) * scale,
+                left: GAME_CONFIG.TREE_PIXEL_SNAP
+                  ? Math.round(STUMP_PIECE.x * scale)
+                  : STUMP_PIECE.x * scale,
+                top: GAME_CONFIG.TREE_PIXEL_SNAP
+                  ? Math.round(
+                      (STUMP_PIECE.y + GAME_CONFIG.TREE_GROUP_Y) * scale,
+                    )
+                  : (STUMP_PIECE.y + GAME_CONFIG.TREE_GROUP_Y) * scale,
                 zIndex: 5,
               },
             ]}
@@ -862,15 +886,15 @@ export default function TimberpigGame() {
             );
           })}
 
-          {game.status !== "start" ? (
+          {game.status !== "start" && GAME_CONFIG.ENABLE_TIME_LIMIT ? (
             <>
               <View
                 pointerEvents="none"
                 style={[
                   styles.timeBack,
                   {
-                    left: GAME_CONFIG.TIME_X * scale,
-                    top: GAME_CONFIG.TIME_BOTTOM_Y * scale,
+                    left: uiTimeX * scale,
+                    top: uiTimeY * scale,
                     width: GAME_CONFIG.TIME_W * scale,
                     height: 26 * scale,
                   },
@@ -890,22 +914,24 @@ export default function TimberpigGame() {
                   ]}
                 />
               </View>
-
-              <Text
-                pointerEvents="none"
-                style={[
-                  styles.score,
-                  {
-                    left: 0,
-                    top: GAME_CONFIG.SCORE_Y * scale,
-                    width: W * scale,
-                    fontSize: GAME_CONFIG.SCORE_FONT_SIZE * scale,
-                  },
-                ]}
-              >
-                {game.score}
-              </Text>
             </>
+          ) : null}
+
+          {game.status !== "start" ? (
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.score,
+                {
+                  left: 0,
+                  top: GAME_CONFIG.SCORE_Y * scale,
+                  width: W * scale,
+                  fontSize: GAME_CONFIG.SCORE_FONT_SIZE * scale,
+                },
+              ]}
+            >
+              {game.score}
+            </Text>
           ) : null}
 
           {game.status === "start" ? (
@@ -951,24 +977,27 @@ export default function TimberpigGame() {
         secondaryLabel="返回详情"
         onSecondaryPress={() => router.back()}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#84d2e4",
+    backgroundColor: "#000",
+    overflow: "hidden",
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: "#000",
   },
   stage: {
     position: "relative",
     overflow: "hidden",
-    backgroundColor: "#84d2e4",
+    backgroundColor: "#000",
   },
   abs: {
     position: "absolute",

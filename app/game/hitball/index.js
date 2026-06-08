@@ -7,6 +7,7 @@ import {
   PanResponder,
   StyleSheet,
   Text,
+  Vibration,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -184,6 +185,19 @@ const GAME_CONFIG = {
    */
   STAGE_PADDING_X: 18,
   STAGE_PADDING_Y: 118,
+
+  /**
+   * 手机震动反馈
+   *
+   * React Native Vibration 在 iOS 上时长可能由系统决定，
+   * Android 上会按传入毫秒值震动。
+   */
+  ENABLE_HAPTICS: true, // 是否开启撞击震动
+  HAPTIC_WALL_MS: 10, // 撞墙轻微震动
+  HAPTIC_COIN_MS: 16, // 吃到金币震动
+  HAPTIC_DEADLY_MS: 28, // 撞危险球/死亡震动
+  HAPTIC_FIRE_MS: 8, // 发射瞬间轻微震动
+  HAPTIC_MIN_INTERVAL_MS: 45, // 多次连续碰撞的最小震动间隔，避免震动过密
 
   /**
    * 结果奖励
@@ -380,6 +394,7 @@ export default function HitballGame() {
   const rafRef = useRef(null);
   const lastRef = useRef(0);
   const stageRef = useRef(null);
+  const lastHapticAtRef = useRef(0);
 
   /**
    * stage 在屏幕中的真实位置。
@@ -412,6 +427,29 @@ export default function HitballGame() {
     });
   }, []);
 
+  const triggerHaptic = useCallback((type = "wall") => {
+    if (!GAME_CONFIG.ENABLE_HAPTICS) return;
+    if (typeof Vibration?.vibrate !== "function") return;
+
+    const now = Date.now();
+    if (now - lastHapticAtRef.current < GAME_CONFIG.HAPTIC_MIN_INTERVAL_MS) {
+      return;
+    }
+
+    lastHapticAtRef.current = now;
+
+    const duration =
+      type === "deadly"
+        ? GAME_CONFIG.HAPTIC_DEADLY_MS
+        : type === "coin"
+          ? GAME_CONFIG.HAPTIC_COIN_MS
+          : type === "fire"
+            ? GAME_CONFIG.HAPTIC_FIRE_MS
+            : GAME_CONFIG.HAPTIC_WALL_MS;
+
+    Vibration.vibrate(duration);
+  }, []);
+
   const commit = useCallback(() => {
     setSnap(makeSnapshot(gameRef.current));
   }, []);
@@ -436,9 +474,11 @@ export default function HitballGame() {
     }
 
     commit();
-  }, [commit]);
+  }, [commit, triggerHaptic]);
 
   const restart = useCallback(() => {
+    Vibration.cancel?.();
+    lastHapticAtRef.current = 0;
     rewardGivenRef.current = false;
     setRewardGiven(false);
     lastRef.current = 0;
@@ -528,21 +568,25 @@ export default function HitballGame() {
         if (b.x < R) {
           b.x = R;
           b.xSpeed *= -1;
+          triggerHaptic("wall");
         }
 
         if (b.y < R) {
           b.y = R;
           b.ySpeed *= -1;
+          triggerHaptic("wall");
         }
 
         if (b.x > W - R) {
           b.x = W - R;
           b.xSpeed *= -1;
+          triggerHaptic("wall");
         }
 
         if (b.y > H - R) {
           b.y = H - R;
           b.ySpeed *= -1;
+          triggerHaptic("wall");
         }
 
         /**
@@ -561,6 +605,7 @@ export default function HitballGame() {
           d2(b, game.coin) < radiusDistance2(GAME_CONFIG.HIT_DISTANCE_RADIUS)
         ) {
           game.score += 1;
+          triggerHaptic("coin");
           game.best = Math.max(game.best, game.score);
           setBest((prev) => Math.max(prev, game.score));
 
@@ -576,6 +621,7 @@ export default function HitballGame() {
           if (
             d2(b, deadly) < radiusDistance2(GAME_CONFIG.HIT_DISTANCE_RADIUS)
           ) {
+            triggerHaptic("deadly");
             finish();
             break;
           }
@@ -589,11 +635,13 @@ export default function HitballGame() {
     rafRef.current = requestAnimationFrame(tick);
 
     return () => {
+      Vibration.cancel?.();
+
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [commit, finish]);
+  }, [commit, finish, triggerHaptic]);
 
   const beginCharge = useCallback(() => {
     const game = gameRef.current;
@@ -628,6 +676,8 @@ export default function HitballGame() {
     game.ball.ySpeed +=
       (Math.sin(angle) * game.power) / GAME_CONFIG.FIRE_DIVISOR;
 
+    triggerHaptic("fire");
+
     game.power = 0;
     game.charging = false;
 
@@ -637,7 +687,7 @@ export default function HitballGame() {
     game.rotateDirection *= -1;
 
     commit();
-  }, [commit]);
+  }, [commit, triggerHaptic]);
 
   const panResponder = useMemo(
     () =>
@@ -787,7 +837,7 @@ export default function HitballGame() {
               },
             ]}
           >
-            Power: {Math.floor(game.power)} * Score: {game.score}
+            力度: {Math.floor(game.power)} — 得分: {game.score}
           </Text>
 
           <View

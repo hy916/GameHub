@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -11,7 +12,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
@@ -186,8 +186,10 @@ const GAME_CONFIG = {
   W: 512, // 原游戏宽度
   H: 256, // 原游戏高度
 
-  STAGE_PADDING_X: 18, // 舞台横向适配边距
-  STAGE_PADDING_Y: 112, // 舞台纵向适配边距
+  STAGE_PADDING_X: 18, // 横屏游戏舞台横向适配边距
+  STAGE_PADDING_Y: 18, // 横屏游戏舞台纵向适配边距；去掉原来的 112，避免平板/手机横屏舞台过小
+  PORTRAIT_STAGE_PADDING_X: 12, // 竖屏结算时舞台预览横向边距
+  PORTRAIT_STAGE_PADDING_Y: 96, // 竖屏结算时给顶部/底部 UI 预留空间
 
   SKY_W: 335, // 原 sky tileSprite 宽度
   SKY_H: 87, // 原 sky tileSprite 高度
@@ -265,6 +267,30 @@ const GAME_CONFIG = {
 const W = GAME_CONFIG.W;
 const H = GAME_CONFIG.H;
 const REWARD = GAME_CONFIG.REWARD;
+
+async function lockLandscapeAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    );
+  } catch {}
+}
+
+async function lockPortraitAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    );
+  } catch {}
+}
+
+async function unlockOrientationAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.DEFAULT,
+    );
+  } catch {}
+}
 
 function assetSize(source, fallback = { w: 50, h: 50 }) {
   const resolved = Image.resolveAssetSource(source);
@@ -590,20 +616,37 @@ export default function SkeletonGuardGame() {
   const { width, height } = useWindowDimensions();
   const fallbackWindow = Dimensions.get("window");
 
-  const viewWidth = width || fallbackWindow.width || 390;
-  const viewHeight = height || fallbackWindow.height || 640;
-
-  const scale = Math.max(
-    0.1,
-    Math.min(
-      Math.max(220, viewWidth - GAME_CONFIG.STAGE_PADDING_X) / W,
-      Math.max(180, viewHeight - GAME_CONFIG.STAGE_PADDING_Y) / H,
-    ),
-  );
-
   const gameRef = useRef(makeGame());
   const [game, setGame] = useState(() => snapshot(gameRef.current));
   const [rewardGiven, setRewardGiven] = useState(false);
+
+  const viewWidth = width || fallbackWindow.width || 390;
+  const viewHeight = height || fallbackWindow.height || 640;
+  const isPortraitLayout = viewHeight >= viewWidth;
+  const isResultLayout = game.over;
+
+  /**
+   * 手机 / 平板适配：
+   *
+   * - 游戏中默认横屏，按 512x256 等比 fit 到可见区域。
+   * - 结算时自动切竖屏，舞台只作为背景预览，给 GameResultOverlay 留空间。
+   * - 不再使用固定 112 的纵向留白，否则平板和大屏手机横屏时舞台会偏小。
+   */
+  const availableW = Math.max(
+    220,
+    viewWidth -
+      (isPortraitLayout
+        ? GAME_CONFIG.PORTRAIT_STAGE_PADDING_X
+        : GAME_CONFIG.STAGE_PADDING_X),
+  );
+  const availableH = Math.max(
+    160,
+    viewHeight -
+      (isResultLayout || isPortraitLayout
+        ? GAME_CONFIG.PORTRAIT_STAGE_PADDING_Y
+        : GAME_CONFIG.STAGE_PADDING_Y),
+  );
+  const scale = Math.max(0.1, Math.min(availableW / W, availableH / H));
 
   const rewardGivenRef = useRef(false);
   const rafRef = useRef(null);
@@ -621,6 +664,9 @@ export default function SkeletonGuardGame() {
       g.over = true;
       g.result = result;
 
+      // 游戏结束后自动切换竖屏，让结算弹窗按手机/平板竖屏展示。
+      lockPortraitAsync();
+
       if (!rewardGivenRef.current) {
         rewardGivenRef.current = true;
         setRewardGiven(true);
@@ -633,12 +679,23 @@ export default function SkeletonGuardGame() {
   );
 
   const restart = useCallback(() => {
+    // 重新开始时恢复横屏游戏布局。
+    lockLandscapeAsync();
+
     rewardGivenRef.current = false;
     setRewardGiven(false);
     lastRef.current = 0;
     gameRef.current = makeGame();
     commit();
   }, [commit]);
+
+  useEffect(() => {
+    lockLandscapeAsync();
+
+    return () => {
+      unlockOrientationAsync();
+    };
+  }, []);
 
   const spawnAlly = useCallback(
     (kind) => {
@@ -843,11 +900,11 @@ export default function SkeletonGuardGame() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader
+      {/* <GameHeader
         title="骷髅防塔"
         onBack={() => router.back()}
         onRestart={restart}
-      />
+      /> */}
 
       <View style={styles.center}>
         <View

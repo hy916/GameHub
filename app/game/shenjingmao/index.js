@@ -10,9 +10,8 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import GameHeader from "../../../components/game/GameHeader";
+
 import { addGameReward } from "../../../utils/storage";
 
 /**
@@ -47,8 +46,8 @@ const GAME_CONFIG = {
   W: 640, // 原 mt.data.map.viewportWidth
   H: 1136, // 原 mt.data.map.viewportHeight
 
-  STAGE_PADDING_X: 18, // 舞台横向适配边距
-  STAGE_PADDING_Y: 112, // 舞台纵向适配边距
+  STAGE_PADDING_X: 0, // 全屏模式不再给舞台额外留边
+  STAGE_PADDING_Y: 0, // 全屏模式不再给舞台额外留边
 
   GRID_COLS: 8, // 原源码 8 列
   GRID_ROWS: 8, // 原源码 8 行
@@ -262,14 +261,22 @@ function playSound(ref) {
   ref.current?.replayAsync?.().catch(() => {});
 }
 
-function Sprite({ source, sheet, frame, scale, style }) {
+function Sprite({
+  source,
+  sheet,
+  frame,
+  scale = 1,
+  scaleX = scale,
+  scaleY = scale,
+  style,
+}) {
   return (
     <View
       pointerEvents="none"
       style={[
         {
-          width: frame.w * scale,
-          height: frame.h * scale,
+          width: frame.w * scaleX,
+          height: frame.h * scaleY,
           overflow: "hidden",
         },
         style,
@@ -281,10 +288,10 @@ function Sprite({ source, sheet, frame, scale, style }) {
         resizeMode="stretch"
         style={{
           position: "absolute",
-          left: -frame.x * scale,
-          top: -frame.y * scale,
-          width: sheet.w * scale,
-          height: sheet.h * scale,
+          left: -frame.x * scaleX,
+          top: -frame.y * scaleY,
+          width: sheet.w * scaleX,
+          height: sheet.h * scaleY,
         }}
       />
     </View>
@@ -446,14 +453,30 @@ export default function ShenjingmaoGame() {
 
   const viewWidth = width || fallbackWindow.width || 390;
   const viewHeight = height || fallbackWindow.height || 640;
+  const [playArea, setPlayArea] = useState({
+    width: viewWidth,
+    height: Math.max(320, viewHeight - 88),
+  });
 
-  const scale = Math.max(
-    0.1,
-    Math.min(
-      Math.max(220, viewWidth - GAME_CONFIG.STAGE_PADDING_X) / W,
-      Math.max(320, viewHeight - GAME_CONFIG.STAGE_PADDING_Y) / H,
-    ),
+  /**
+   * 手机 / 平板全屏适配：
+   *
+   * 黑块出现的原因是上一版按 contain 等比缩放：
+   * 手机屏幕比原 640x1136 更“高窄”，游戏层会被居中，顶部自然留出黑边。
+   *
+   * 现在改为：
+   * 1. 先用 onLayout 拿到 GameHeader 下面真实可用区域。
+   * 2. 舞台铺满这个区域。
+   * 3. 原 640x1136 坐标按 sx / sy 分别映射到舞台，确保导航栏下面没有黑边。
+   */
+  const screenW = Math.max(1, playArea.width || viewWidth);
+  const screenH = Math.max(
+    1,
+    playArea.height || Math.max(320, viewHeight - 88),
   );
+  const sx = screenW / W;
+  const sy = screenH / H;
+  const uiScale = Math.max(0.1, Math.min(sx, sy));
 
   const gameRef = useRef(makeGame());
   const [game, setGame] = useState(() => makeSnapshot(gameRef.current));
@@ -624,15 +647,28 @@ export default function ShenjingmaoGame() {
   const catY = catPot.y + GAME_CONFIG.CAT_CENTER_OFFSET_Y;
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
+    <View style={styles.container}>
       <GameHeader
         title="围住神经猫"
         onBack={() => router.back()}
         onRestart={game.mode === "menu" ? startPlay : restart}
       />
+      <View
+        style={styles.playArea}
+        onLayout={(event) => {
+          const { width: layoutW, height: layoutH } = event.nativeEvent.layout;
 
-      <View style={styles.center}>
-        <View style={[styles.stage, { width: W * scale, height: H * scale }]}>
+          if (layoutW > 0 && layoutH > 0) {
+            setPlayArea((prev) =>
+              Math.abs(prev.width - layoutW) > 0.5 ||
+              Math.abs(prev.height - layoutH) > 0.5
+                ? { width: layoutW, height: layoutH }
+                : prev,
+            );
+          }
+        }}
+      >
+        <View style={[styles.stage, { width: screenW, height: screenH }]}>
           <Image
             pointerEvents="none"
             source={bgImg}
@@ -646,10 +682,10 @@ export default function ShenjingmaoGame() {
                 source={startImg}
                 style={{
                   position: "absolute",
-                  left: GAME_CONFIG.START_X * scale,
-                  top: GAME_CONFIG.START_Y * scale,
-                  width: GAME_CONFIG.START_W * scale,
-                  height: GAME_CONFIG.START_H * scale,
+                  left: GAME_CONFIG.START_X * sx,
+                  top: GAME_CONFIG.START_Y * sy,
+                  width: GAME_CONFIG.START_W * sx,
+                  height: GAME_CONFIG.START_H * sy,
                 }}
                 resizeMode="stretch"
               />
@@ -667,10 +703,10 @@ export default function ShenjingmaoGame() {
                     style={[
                       styles.potPress,
                       {
-                        left: (p.x - GAME_CONFIG.POT_PRESS_EXTRA / 2) * scale,
-                        top: (p.y - GAME_CONFIG.POT_PRESS_EXTRA / 2) * scale,
-                        width: (p.w + GAME_CONFIG.POT_PRESS_EXTRA) * scale,
-                        height: (p.h + GAME_CONFIG.POT_PRESS_EXTRA) * scale,
+                        left: (p.x - GAME_CONFIG.POT_PRESS_EXTRA / 2) * sx,
+                        top: (p.y - GAME_CONFIG.POT_PRESS_EXTRA / 2) * sy,
+                        width: (p.w + GAME_CONFIG.POT_PRESS_EXTRA) * sx,
+                        height: (p.h + GAME_CONFIG.POT_PRESS_EXTRA) * sy,
                       },
                     ]}
                     onPress={() => handlePotPress(index)}
@@ -684,10 +720,11 @@ export default function ShenjingmaoGame() {
                         w: GAME_CONFIG.POT_FRAME_W,
                         h: GAME_CONFIG.POT_FRAME_H,
                       }}
-                      scale={scale}
+                      scaleX={sx}
+                      scaleY={sy}
                       style={{
-                        left: (GAME_CONFIG.POT_PRESS_EXTRA / 2) * scale,
-                        top: (GAME_CONFIG.POT_PRESS_EXTRA / 2) * scale,
+                        left: (GAME_CONFIG.POT_PRESS_EXTRA / 2) * sx,
+                        top: (GAME_CONFIG.POT_PRESS_EXTRA / 2) * sy,
                       }}
                     />
                   </Pressable>
@@ -698,13 +735,13 @@ export default function ShenjingmaoGame() {
                 source={catImg}
                 sheet={CAT_SHEET}
                 frame={catFrame}
-                scale={scale}
+                scaleX={sx}
+                scaleY={sy}
                 style={[
                   styles.cat,
                   {
-                    left:
-                      (catX - catFrame.w * GAME_CONFIG.CAT_ANCHOR_X) * scale,
-                    top: (catY - catFrame.h * GAME_CONFIG.CAT_ANCHOR_Y) * scale,
+                    left: (catX - catFrame.w * GAME_CONFIG.CAT_ANCHOR_X) * sx,
+                    top: (catY - catFrame.h * GAME_CONFIG.CAT_ANCHOR_Y) * sy,
                   },
                 ]}
               />
@@ -714,8 +751,8 @@ export default function ShenjingmaoGame() {
                 style={[
                   styles.stepText,
                   {
-                    top: 380 * scale,
-                    fontSize: 26 * scale,
+                    top: 380 * sy,
+                    fontSize: 26 * uiScale,
                   },
                 ]}
               >
@@ -738,16 +775,16 @@ export default function ShenjingmaoGame() {
                       styles.resultImage,
                       game.result === "win"
                         ? {
-                            left: GAME_CONFIG.VICTORY_X * scale,
-                            top: GAME_CONFIG.VICTORY_Y * scale,
-                            width: GAME_CONFIG.VICTORY_W * scale,
-                            height: GAME_CONFIG.VICTORY_H * scale,
+                            left: GAME_CONFIG.VICTORY_X * sx,
+                            top: GAME_CONFIG.VICTORY_Y * sy,
+                            width: GAME_CONFIG.VICTORY_W * sx,
+                            height: GAME_CONFIG.VICTORY_H * sy,
                           }
                         : {
-                            left: GAME_CONFIG.FAILED_X * scale,
-                            top: GAME_CONFIG.FAILED_Y * scale,
-                            width: GAME_CONFIG.FAILED_W * scale,
-                            height: GAME_CONFIG.FAILED_H * scale,
+                            left: GAME_CONFIG.FAILED_X * sx,
+                            top: GAME_CONFIG.FAILED_Y * sy,
+                            width: GAME_CONFIG.FAILED_W * sx,
+                            height: GAME_CONFIG.FAILED_H * sy,
                           },
                     ]}
                     resizeMode="stretch"
@@ -760,9 +797,9 @@ export default function ShenjingmaoGame() {
                         style={[
                           styles.resultStep,
                           {
-                            left: GAME_CONFIG.RESULT_STEP_X * scale,
-                            top: GAME_CONFIG.RESULT_STEP_Y * scale,
-                            fontSize: 26 * scale,
+                            left: GAME_CONFIG.RESULT_STEP_X * sx,
+                            top: GAME_CONFIG.RESULT_STEP_Y * sy,
+                            fontSize: 26 * uiScale,
                           },
                         ]}
                       >
@@ -776,10 +813,10 @@ export default function ShenjingmaoGame() {
                         style={[
                           styles.resultName,
                           {
-                            left: GAME_CONFIG.RESULT_NAME_X * scale,
-                            top: GAME_CONFIG.RESULT_NAME_Y * scale,
-                            width: 260 * scale,
-                            fontSize: 24 * scale,
+                            left: GAME_CONFIG.RESULT_NAME_X * sx,
+                            top: GAME_CONFIG.RESULT_NAME_Y * sy,
+                            width: 260 * sx,
+                            fontSize: 24 * uiScale,
                           },
                         ]}
                       >
@@ -792,10 +829,10 @@ export default function ShenjingmaoGame() {
                     style={[
                       styles.replay,
                       {
-                        left: GAME_CONFIG.REPLAY_X * scale,
-                        top: GAME_CONFIG.REPLAY_Y * scale,
-                        width: GAME_CONFIG.REPLAY_W * scale,
-                        height: GAME_CONFIG.REPLAY_H * scale,
+                        left: GAME_CONFIG.REPLAY_X * sx,
+                        top: GAME_CONFIG.REPLAY_Y * sy,
+                        width: GAME_CONFIG.REPLAY_W * sx,
+                        height: GAME_CONFIG.REPLAY_H * sy,
                       },
                     ]}
                     onPress={restart}
@@ -812,24 +849,25 @@ export default function ShenjingmaoGame() {
           ) : null}
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#676767",
+    backgroundColor: "#000",
+    overflow: "hidden",
   },
-  center: {
+  playArea: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: "#000",
+    overflow: "hidden",
   },
   stage: {
     position: "relative",
     overflow: "hidden",
-    backgroundColor: "#676767",
+    backgroundColor: "#000",
   },
   full: {
     position: "absolute",

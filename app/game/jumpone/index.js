@@ -485,6 +485,18 @@ export default function JumpOneGame() {
 
   const viewWidth = width || fallbackWindow.width || 390;
   const viewHeight = height || fallbackWindow.height || 640;
+  const isTabletLayout = Math.min(viewWidth, viewHeight) >= 600;
+
+  /**
+   * 手机专用适配：
+   * - 平板保持原来的缩放逻辑不动。
+   * - 手机保留顶部导航栏。
+   * - 手机游戏区域按 GameHeader 下面真实可用区域等比最大化显示。
+   */
+  const [phonePlayArea, setPhonePlayArea] = useState({
+    width: viewWidth,
+    height: Math.max(320, viewHeight - 88),
+  });
 
   const [best, setBest] = useState(0);
   const playerStyleRef = useRef(0);
@@ -498,13 +510,24 @@ export default function JumpOneGame() {
   const rafRef = useRef(null);
   const lastRef = useRef(0);
 
-  const scale = Math.max(
+  const tabletScale = Math.max(
     0.1,
     Math.min(
       Math.max(220, viewWidth - GAME_CONFIG.STAGE_PADDING_X) / W,
       Math.max(320, viewHeight - GAME_CONFIG.STAGE_PADDING_Y) / H,
     ),
   );
+
+  const phoneScale = Math.max(
+    0.1,
+    Math.min(
+      Math.max(220, phonePlayArea.width) / W,
+      Math.max(320, phonePlayArea.height) / H,
+    ),
+  );
+
+  // 平板保持原逻辑；手机只改为“导航栏下方等比最大化”。
+  const scale = isTabletLayout ? tabletScale : phoneScale;
 
   const commit = useCallback(() => {
     setGame(makeSnapshot(gameRef.current));
@@ -984,7 +1007,24 @@ export default function JumpOneGame() {
         onRestart={restart}
       />
 
-      <Pressable style={styles.center} onPressIn={down} onPressOut={up}>
+      <Pressable
+        style={styles.center}
+        onPressIn={down}
+        onPressOut={up}
+        onLayout={(event) => {
+          if (isTabletLayout) return;
+
+          const { width: layoutW, height: layoutH } = event.nativeEvent.layout;
+          if (layoutW > 0 && layoutH > 0) {
+            setPhonePlayArea((prev) =>
+              Math.abs(prev.width - layoutW) > 0.5 ||
+              Math.abs(prev.height - layoutH) > 0.5
+                ? { width: layoutW, height: layoutH }
+                : prev,
+            );
+          }
+        }}
+      >
         <View style={[styles.stage, { width: W * scale, height: H * scale }]}>
           <Image
             pointerEvents="none"
@@ -1214,6 +1254,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
   stage: {
     position: "relative",

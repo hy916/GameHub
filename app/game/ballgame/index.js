@@ -1,7 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, PanResponder, StyleSheet, View } from "react-native";
+import {
+  Image,
+  PanResponder,
+  StatusBar,
+  StyleSheet,
+  Vibration,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import GameHeader from "../../../components/game/GameHeader";
@@ -42,6 +51,30 @@ const REWARD = { coins: 5, exp: 5 };
 
 const STORAGE_WINS = "ballgameWins";
 const STORAGE_LOSSES = "ballgameLosses";
+
+async function lockLandscapeAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    );
+  } catch {}
+}
+
+async function lockPortraitAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    );
+  } catch {}
+}
+
+async function unlockOrientationAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.DEFAULT,
+    );
+  } catch {}
+}
 
 /**
  * ============================================================
@@ -138,11 +171,50 @@ const GAME_CONFIG = {
   ROBOT_WIN_X: 0,
 
   /**
+   * 初始位置
+   *
+   * 注意：
+   * blue.x / red.x / yellow.x 都是图片左上角 X；
+   * blue.y / red.y / yellow.y 是球心 Y。
+   *
+   * 之前黄色球 x=445，太靠左，手机横屏后看起来和原始位置不一致。
+   * 这里把黄色球放回舞台中心。
+   */
+  INITIAL_BLUE_X: 90, // 蓝方后移，更靠近左侧屏幕边缘
+  INITIAL_BLUE_Y: H / 2,
+  INITIAL_RED_X: W - RED_SIZE - 90, // 红方后移，更靠近右侧屏幕边缘
+  INITIAL_RED_Y: H / 2,
+  INITIAL_YELLOW_X: 445, // 黄球/篮球保持原始位置
+  INITIAL_YELLOW_Y: H / 2,
+
+  /**
    * 是否允许拖动红球
    *
    * 原游戏里红球是 AI 机器人控制，默认 false。
    */
   ALLOW_RED_DRAG: false,
+
+  /**
+   * 手机震动反馈
+   */
+  ENABLE_HAPTICS: true,
+  HAPTIC_HIT_MS: 18, // 蓝球/红球撞击黄球
+  HAPTIC_WALL_MS: 10, // 黄球撞上下边界
+  HAPTIC_GOAL_MS: 32, // 进球/结算
+  HAPTIC_DRAG_HIT_MS: 14, // 拖动中顶到黄球
+  HAPTIC_MIN_INTERVAL_MS: 55, // 连续碰撞最小震动间隔，避免过密
+
+  /**
+   * 拖动控制优化
+   *
+   * 不再允许“蓝方半场任意位置按下就拖动”，否则手指按在左上角时，
+   * 蓝球会被瞬间拉到左上角，看起来像左上角多了一个球并闪烁。
+   *
+   * 这里改成扩大蓝球命中区域：仍然需要靠近蓝球，但不用非常精准点中球体。
+   */
+  BLUE_DRAG_ANYWHERE_IN_HALF: true, // 蓝方半场从屏幕边缘到中线都可按住拖动
+  BLUE_DRAG_HIT_PADDING: 90,
+  BLUE_HALF_DRAG_JUMP_TO_FINGER: false, // 半场拖动时不让蓝球瞬间跳到手指，避免左上角闪球
 };
 
 /**
@@ -215,20 +287,20 @@ function makeGame() {
      * y = 球体中心点 Y
      */
     blue: {
-      x: 190,
-      y: H / 2,
+      x: GAME_CONFIG.INITIAL_BLUE_X,
+      y: GAME_CONFIG.INITIAL_BLUE_Y,
     },
 
     red: {
-      x: 1620,
-      y: H / 2,
+      x: GAME_CONFIG.INITIAL_RED_X,
+      y: GAME_CONFIG.INITIAL_RED_Y,
       vx: 0,
       vy: 0,
     },
 
     yellow: {
-      x: 445,
-      y: H / 2,
+      x: GAME_CONFIG.INITIAL_YELLOW_X,
+      y: GAME_CONFIG.INITIAL_YELLOW_Y,
       vx: 0,
       vy: 0,
       moving: false,
@@ -322,11 +394,43 @@ function moveToward(ball, targetX, targetY, speed, dt) {
 }
 
 function pointInBall(point, ball, size) {
+  if (!point) return false;
+
   const c = center(ball, size);
   return Math.hypot(point.x - c.x, point.y - c.y) <= size / 2;
 }
 
+function pointNearBall(point, ball, size, padding = 0) {
+  if (!point) return false;
+
+  const c = center(ball, size);
+  return Math.hypot(point.x - c.x, point.y - c.y) <= size / 2 + padding;
+}
+
+function distanceToBallCenter(point, ball, size) {
+  if (!point) return Number.POSITIVE_INFINITY;
+
+  const c = center(ball, size);
+  return Math.hypot(point.x - c.x, point.y - c.y);
+}
+
+function isPointInBlueHalf(point) {
+  if (!point) return false;
+
+  return (
+    point.x >= GAME_CONFIG.BLUE_MIN_X &&
+    point.x <= GAME_CONFIG.BLUE_MAX_X + BLUE_SIZE &&
+    point.y >= 0 &&
+    point.y <= H
+  );
+}
+
 export default function BallGame() {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isTabletLayout =
+    Math.min(windowWidth || 390, windowHeight || 640) >= 600;
+  const showGameHeader = isTabletLayout;
+
   const [layout, setLayout] = useState({ width: W, height: H });
   const [game, setGame] = useState(makeGame);
   const [record, setRecord] = useState({ wins: 0, losses: 0 });
@@ -335,6 +439,7 @@ export default function BallGame() {
   const gameRef = useRef(game);
   const dragRef = useRef(null);
   const lastRef = useRef(0);
+  const lastHapticAtRef = useRef(0);
 
   /**
    * 舞台引用。
@@ -354,8 +459,8 @@ export default function BallGame() {
   const scale = Math.max(
     0.1,
     Math.min(
-      (layout.width - GAME_CONFIG.STAGE_PADDING) / W,
-      (layout.height - GAME_CONFIG.STAGE_PADDING) / H,
+      (layout.width - (showGameHeader ? GAME_CONFIG.STAGE_PADDING : 0)) / W,
+      (layout.height - (showGameHeader ? GAME_CONFIG.STAGE_PADDING : 0)) / H,
     ),
   );
 
@@ -392,9 +497,49 @@ export default function BallGame() {
     });
   }, []);
 
+  const triggerHaptic = useCallback((type = "hit") => {
+    if (!GAME_CONFIG.ENABLE_HAPTICS) return;
+    if (typeof Vibration?.vibrate !== "function") return;
+
+    const now = Date.now();
+    if (now - lastHapticAtRef.current < GAME_CONFIG.HAPTIC_MIN_INTERVAL_MS) {
+      return;
+    }
+
+    lastHapticAtRef.current = now;
+
+    const duration =
+      type === "goal"
+        ? GAME_CONFIG.HAPTIC_GOAL_MS
+        : type === "wall"
+          ? GAME_CONFIG.HAPTIC_WALL_MS
+          : type === "dragHit"
+            ? GAME_CONFIG.HAPTIC_DRAG_HIT_MS
+            : GAME_CONFIG.HAPTIC_HIT_MS;
+
+    Vibration.vibrate(duration);
+  }, []);
+
   useEffect(() => {
     measureStage();
   }, [measureStage, stage.width, stage.height]);
+
+  useEffect(() => {
+    if (!isTabletLayout) {
+      lockLandscapeAsync();
+      const timer = setTimeout(measureStage, 160);
+      const timer2 = setTimeout(measureStage, 420);
+
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(timer2);
+        Vibration.cancel?.();
+        unlockOrientationAsync();
+      };
+    }
+
+    return () => {};
+  }, [isTabletLayout, measureStage]);
 
   useEffect(() => {
     let mounted = true;
@@ -440,6 +585,14 @@ export default function BallGame() {
       g.over = true;
       g.result = winner;
 
+      triggerHaptic("goal");
+
+      // 手机上结算默认切为竖屏；平板保持原来的展示方式。
+      if (!isTabletLayout) {
+        lockPortraitAsync();
+        setTimeout(measureStage, 160);
+      }
+
       g.yellow.vx = 0;
       g.yellow.vy = 0;
       g.yellow.moving = false;
@@ -466,17 +619,24 @@ export default function BallGame() {
 
       commit();
     },
-    [commit],
+    [commit, isTabletLayout, measureStage, triggerHaptic],
   );
 
   const restart = useCallback(() => {
+    if (!isTabletLayout) {
+      lockLandscapeAsync();
+      setTimeout(measureStage, 160);
+    }
+
+    Vibration.cancel?.();
+    lastHapticAtRef.current = 0;
     lastRef.current = 0;
     dragRef.current = null;
     finishedRef.current = false;
     setRewardGiven(false);
     setGame(makeGame());
     measureStage();
-  }, [measureStage]);
+  }, [isTabletLayout, measureStage]);
 
   useEffect(() => {
     let raf;
@@ -503,11 +663,13 @@ export default function BallGame() {
           if (y.y < YELLOW_SIZE / 2) {
             y.y = YELLOW_SIZE / 2;
             y.vy = Math.abs(y.vy);
+            triggerHaptic("wall");
           }
 
           if (y.y > H - YELLOW_SIZE / 2) {
             y.y = H - YELLOW_SIZE / 2;
             y.vy = -Math.abs(y.vy);
+            triggerHaptic("wall");
           }
         }
 
@@ -580,11 +742,13 @@ export default function BallGame() {
           ) {
             fireYellowFrom(g.blue, BLUE_SIZE, y);
             g.hitCooldown = GAME_CONFIG.HIT_COOLDOWN;
+            triggerHaptic("hit");
           }
 
           if (g.hitCooldown <= 0 && overlap(g.red, RED_SIZE, y, YELLOW_SIZE)) {
             fireYellowFrom(g.red, RED_SIZE, y);
             g.hitCooldown = GAME_CONFIG.HIT_COOLDOWN;
+            triggerHaptic("hit");
           }
         }
 
@@ -596,28 +760,92 @@ export default function BallGame() {
 
     raf = requestAnimationFrame(tick);
 
-    return () => cancelAnimationFrame(raf);
-  }, [commit, finish]);
+    return () => {
+      Vibration.cancel?.();
+      cancelAnimationFrame(raf);
+    };
+  }, [commit, finish, triggerHaptic]);
 
   /**
    * 触摸坐标转换：
    * 使用 pageX/pageY - 舞台绝对位置，避免边框层影响 locationX/locationY。
    */
   const eventPoint = useCallback(
-    (event) => {
-      const { pageX, pageY } = event.nativeEvent;
-      const offset = stageOffsetRef.current;
+    (event, gestureState, referenceBall = null, referenceSize = BLUE_SIZE) => {
+      const nativeEvent = event.nativeEvent || event;
+      const points = [];
 
-      return {
-        x: (pageX - offset.x) / scale,
-        y: (pageY - offset.y) / scale,
-      };
+      /**
+       * local 坐标：理论上是相对 stage 的坐标。
+       * 某些 Android 横屏 + Image 层级下，locationX/locationY 可能相对触发目标产生偏移。
+       */
+      if (
+        Number.isFinite(nativeEvent.locationX) &&
+        Number.isFinite(nativeEvent.locationY)
+      ) {
+        points.push({
+          source: "local",
+          x: nativeEvent.locationX / scale,
+          y: nativeEvent.locationY / scale,
+        });
+      }
+
+      /**
+       * page 坐标：用屏幕绝对坐标减去 stage 绝对位置。
+       * 某些设备方向切换后，page 坐标反而比 local 更准。
+       */
+      const pageX = Number.isFinite(gestureState?.moveX)
+        ? gestureState.moveX
+        : Number.isFinite(nativeEvent.pageX)
+          ? nativeEvent.pageX
+          : null;
+      const pageY = Number.isFinite(gestureState?.moveY)
+        ? gestureState.moveY
+        : Number.isFinite(nativeEvent.pageY)
+          ? nativeEvent.pageY
+          : null;
+
+      if (Number.isFinite(pageX) && Number.isFinite(pageY)) {
+        const offset = stageOffsetRef.current;
+        points.push({
+          source: "page",
+          x: (pageX - offset.x) / scale,
+          y: (pageY - offset.y) / scale,
+        });
+      }
+
+      const validPoints = points.filter(
+        (point) =>
+          Number.isFinite(point.x) &&
+          Number.isFinite(point.y) &&
+          point.x >= -BLUE_SIZE &&
+          point.x <= W + BLUE_SIZE &&
+          point.y >= -BLUE_SIZE &&
+          point.y <= H + BLUE_SIZE,
+      );
+
+      if (validPoints.length === 0) return null;
+
+      if (referenceBall) {
+        return validPoints.reduce((best, point) =>
+          distanceToBallCenter(point, referenceBall, referenceSize) <
+          distanceToBallCenter(best, referenceBall, referenceSize)
+            ? point
+            : best,
+        );
+      }
+
+      return validPoints[0];
     },
     [scale],
   );
 
   const moveDrag = useCallback(
     (point) => {
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+        return;
+      }
+
       const drag = dragRef.current;
       const g = gameRef.current;
 
@@ -647,11 +875,12 @@ export default function BallGame() {
       if (overlap(ball, size, g.yellow, YELLOW_SIZE) && g.hitCooldown <= 0) {
         fireYellowFrom(ball, size, g.yellow);
         g.hitCooldown = GAME_CONFIG.HIT_COOLDOWN;
+        triggerHaptic("dragHit");
       }
 
       commit();
     },
-    [commit],
+    [commit, triggerHaptic],
   );
 
   const pressIn = useCallback(
@@ -662,11 +891,20 @@ export default function BallGame() {
 
       measureStage();
 
-      const point = eventPoint(event);
+      const point = eventPoint(event, null, g.blue, BLUE_SIZE);
 
-      if (pointInBall(point, g.blue, BLUE_SIZE)) {
+      if (
+        pointInBall(point, g.blue, BLUE_SIZE) ||
+        pointNearBall(
+          point,
+          g.blue,
+          BLUE_SIZE,
+          GAME_CONFIG.BLUE_DRAG_HIT_PADDING,
+        )
+      ) {
         dragRef.current = {
           side: "blue",
+          source: point.source,
           offsetX: point.x - g.blue.x,
           offsetY: point.y - g.blue.y,
         };
@@ -675,9 +913,34 @@ export default function BallGame() {
         return;
       }
 
+      /**
+       * 手机横屏扩展控制：
+       * 蓝方半场从左屏幕边缘到中线都能按住拖动。
+       * 这里不立即 moveDrag，避免按在左上角时蓝球瞬间跳过去造成闪烁。
+       */
+      if (GAME_CONFIG.BLUE_DRAG_ANYWHERE_IN_HALF && isPointInBlueHalf(point)) {
+        dragRef.current = {
+          side: "blue",
+          source: point.source,
+          offsetX: GAME_CONFIG.BLUE_HALF_DRAG_JUMP_TO_FINGER
+            ? BLUE_SIZE / 2
+            : point.x - g.blue.x,
+          offsetY: GAME_CONFIG.BLUE_HALF_DRAG_JUMP_TO_FINGER
+            ? 0
+            : point.y - g.blue.y,
+        };
+
+        if (GAME_CONFIG.BLUE_HALF_DRAG_JUMP_TO_FINGER) {
+          moveDrag(point);
+        }
+
+        return;
+      }
+
       if (GAME_CONFIG.ALLOW_RED_DRAG && pointInBall(point, g.red, RED_SIZE)) {
         dragRef.current = {
           side: "red",
+          source: point.source,
           offsetX: point.x - g.red.x,
           offsetY: point.y - g.red.y,
         };
@@ -689,8 +952,41 @@ export default function BallGame() {
   );
 
   const pressMove = useCallback(
-    (event) => {
-      moveDrag(eventPoint(event));
+    (event, gestureState) => {
+      const drag = dragRef.current;
+      const g = gameRef.current;
+
+      const referenceBall =
+        drag?.side === "red" ? g.red : drag?.side === "blue" ? g.blue : null;
+      const referenceSize =
+        drag?.side === "red"
+          ? RED_SIZE
+          : drag?.side === "blue"
+            ? BLUE_SIZE
+            : BLUE_SIZE;
+
+      const point = eventPoint(
+        event,
+        gestureState,
+        referenceBall,
+        referenceSize,
+      );
+
+      if (
+        !dragRef.current &&
+        GAME_CONFIG.BLUE_DRAG_ANYWHERE_IN_HALF &&
+        isPointInBlueHalf(point) &&
+        !g.over
+      ) {
+        dragRef.current = {
+          side: "blue",
+          source: point.source,
+          offsetX: point.x - g.blue.x,
+          offsetY: point.y - g.blue.y,
+        };
+      }
+
+      moveDrag(point);
     },
     [eventPoint, moveDrag],
   );
@@ -705,9 +1001,18 @@ export default function BallGame() {
 
       if (g.over) return false;
 
-      const point = eventPoint(event);
+      const point = eventPoint(event, null, g.blue, BLUE_SIZE);
 
-      if (pointInBall(point, g.blue, BLUE_SIZE)) {
+      if (
+        pointInBall(point, g.blue, BLUE_SIZE) ||
+        pointNearBall(
+          point,
+          g.blue,
+          BLUE_SIZE,
+          GAME_CONFIG.BLUE_DRAG_HIT_PADDING,
+        ) ||
+        (GAME_CONFIG.BLUE_DRAG_ANYWHERE_IN_HALF && isPointInBlueHalf(point))
+      ) {
         return true;
       }
 
@@ -728,6 +1033,7 @@ export default function BallGame() {
 
         onMoveShouldSetPanResponder: () => !!dragRef.current,
         onMoveShouldSetPanResponderCapture: () => !!dragRef.current,
+        onPanResponderTerminationRequest: () => false,
 
         onPanResponderGrant: pressIn,
         onPanResponderMove: pressMove,
@@ -747,12 +1053,19 @@ export default function BallGame() {
   const playerWon = game.result === "blue";
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader
-        title="撞球"
-        onBack={() => router.back()}
-        onRestart={restart}
-      />
+    <SafeAreaView
+      style={styles.container}
+      edges={showGameHeader ? ["bottom"] : []}
+    >
+      {!showGameHeader ? <StatusBar hidden /> : null}
+
+      {showGameHeader ? (
+        <GameHeader
+          title="撞球"
+          onBack={() => router.back()}
+          onRestart={restart}
+        />
+      ) : null}
 
       <View
         style={styles.center}
@@ -901,7 +1214,10 @@ export default function BallGame() {
         primaryLabel="再来一局"
         onPrimaryPress={restart}
         secondaryLabel="返回详情"
-        onSecondaryPress={() => router.back()}
+        onSecondaryPress={() => {
+          unlockOrientationAsync();
+          router.back();
+        }}
       />
     </SafeAreaView>
   );

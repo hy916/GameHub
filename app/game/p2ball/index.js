@@ -6,6 +6,7 @@ import {
   PanResponder,
   StyleSheet,
   Text,
+  Vibration,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -54,8 +55,9 @@ const GAME_CONFIG = {
   H: 860, // 原游戏高度
 
   BG_COLOR: "#112233", // 原版背景色
-  STAGE_PADDING_X: 18, // 舞台横向留白
-  STAGE_PADDING_Y: 112, // 舞台纵向留白
+  STAGE_PADDING_X: 0, // 保留顶部导航栏，但游戏区域本身不再额外留白
+  STAGE_PADDING_Y: 0, // 保留顶部导航栏，但游戏区域本身不再额外留白
+  FULLSCREEN_STRETCH: false, // 必须关闭非等比拉伸，避免圆形变椭圆、正方形变长方形
 
   GRAVITY_Y: 1000, // 原 P2 gravity.y = 1000
   MAX_DT: 1 / 30, // 单帧最大时间，防止切后台后瞬移
@@ -82,10 +84,17 @@ const GAME_CONFIG = {
   AIM_LINE_VISUAL_OFFSET_X: 0, // 瞄准线整体 X 微调，正常保持 0
   AIM_LINE_VISUAL_OFFSET_Y: 0, // 瞄准线整体 Y 微调，正常保持 0
 
+  SHOW_STAGE_BORDER: false, // 是否显示游戏区域外边框
+  SHOW_INNER_GUIDES: false, // 是否显示顶部/底部碰撞辅助线
   STAGE_BORDER_COLOR: "rgba(255,255,255,0.75)", // 游戏区域边框颜色
   STAGE_BORDER_WIDTH: 2, // 游戏区域边框宽度，按舞台缩放
   STAGE_INNER_GUIDE_COLOR: "rgba(255,255,255,0.18)", // 顶部/底部碰撞边界辅助线颜色
   STAGE_INNER_GUIDE_WIDTH: 1, // 顶部/底部碰撞边界辅助线宽度
+
+  ENABLE_HAPTICS: true, // 球撞击时触发手机震动反馈
+  HAPTIC_LIGHT_MS: 12, // 普通撞击震动时长
+  HAPTIC_STRONG_MS: 22, // 击中砖块/底部回收时震动时长
+  HAPTIC_MIN_INTERVAL_MS: 55, // 多球连续撞击时的最小震动间隔，避免震动过密
 
   FIRE_SPEED: 800, // 原 _velocityFromRotation(line.rotation, 800)
   BALL_DELAY: 0.2, // 原 game.time.events.add(200*i)
@@ -125,7 +134,9 @@ function Sprite({
   source,
   sheet,
   frame,
-  scale,
+  scale = 1,
+  scaleX = scale,
+  scaleY = scale,
   style,
   rotation = 0,
   opacity = 1,
@@ -135,8 +146,8 @@ function Sprite({
       pointerEvents="none"
       style={[
         {
-          width: frame.w * scale,
-          height: frame.h * scale,
+          width: snapPx(frame.w * scaleX),
+          height: snapPx(frame.h * scaleY),
           overflow: "hidden",
           opacity,
           transform: [{ rotate: `${rotation}deg` }],
@@ -150,10 +161,10 @@ function Sprite({
         resizeMode="stretch"
         style={{
           position: "absolute",
-          left: -frame.x * scale,
-          top: -frame.y * scale,
-          width: sheet.w * scale,
-          height: sheet.h * scale,
+          left: -frame.x * scaleX,
+          top: -frame.y * scaleY,
+          width: sheet.w * scaleX,
+          height: sheet.h * scaleY,
         }}
       />
     </View>
@@ -190,6 +201,10 @@ function velocityFromRotation(rotation, speed) {
     x: Math.cos(rotation) * speed,
     y: Math.sin(rotation) * speed,
   };
+}
+
+function snapPx(value) {
+  return Math.max(1, Math.round(value));
 }
 
 function reflectVelocity(
@@ -445,14 +460,29 @@ export default function P2BallGame() {
 
   const viewWidth = width || fallbackWindow.width || 390;
   const viewHeight = height || fallbackWindow.height || 640;
+  const [playArea, setPlayArea] = useState({
+    width: viewWidth,
+    height: Math.max(320, viewHeight - 88),
+  });
 
-  const scale = Math.max(
-    0.1,
-    Math.min(
-      Math.max(220, viewWidth - GAME_CONFIG.STAGE_PADDING_X) / W,
-      Math.max(320, viewHeight - GAME_CONFIG.STAGE_PADDING_Y) / H,
-    ),
+  const playW = Math.max(220, playArea.width || viewWidth);
+  const playH = Math.max(
+    320,
+    playArea.height || Math.max(320, viewHeight - 88),
   );
+
+  /**
+   * 必须使用唯一等比缩放。
+   *
+   * 之前 sx = playW / W、sy = playH / H 时，只要手机/平板比例和 500x860 不一致，
+   * 球、砖块、dot 就会被 X/Y 分别拉伸，造成圆形变椭圆、正方形变长方形。
+   */
+  const uniformScale = Math.max(0.1, Math.min(playW / W, playH / H));
+  const sx = uniformScale;
+  const sy = uniformScale;
+  const uiScale = uniformScale;
+  const stageW = W * uniformScale;
+  const stageH = H * uniformScale;
 
   const gameRef = useRef(makeGame());
   const [game, setGame] = useState(() => makeSnapshot(gameRef.current));
@@ -464,6 +494,22 @@ export default function P2BallGame() {
   const lastRef = useRef(0);
   const stageRef = useRef(null);
   const stageOffsetRef = useRef({ x: 0, y: 0 });
+  const lastHapticAtRef = useRef(0);
+
+  const triggerHaptic = useCallback((strong = false) => {
+    if (!GAME_CONFIG.ENABLE_HAPTICS) return;
+    if (typeof Vibration?.vibrate !== "function") return;
+
+    const now = Date.now();
+    if (now - lastHapticAtRef.current < GAME_CONFIG.HAPTIC_MIN_INTERVAL_MS) {
+      return;
+    }
+
+    lastHapticAtRef.current = now;
+    Vibration.vibrate(
+      strong ? GAME_CONFIG.HAPTIC_STRONG_MS : GAME_CONFIG.HAPTIC_LIGHT_MS,
+    );
+  }, []);
 
   const commit = useCallback(() => {
     setGame(makeSnapshot(gameRef.current));
@@ -485,6 +531,8 @@ export default function P2BallGame() {
   }, [commit]);
 
   const restart = useCallback(() => {
+    Vibration.cancel?.();
+    lastHapticAtRef.current = 0;
     rewardGivenRef.current = false;
     setRewardGiven(false);
     lastRef.current = 0;
@@ -502,7 +550,7 @@ export default function P2BallGame() {
 
   useEffect(() => {
     measureStage();
-  }, [measureStage, scale]);
+  }, [measureStage, stageW, stageH]);
 
   const eventPoint = useCallback(
     (event) => {
@@ -510,11 +558,11 @@ export default function P2BallGame() {
       const offset = stageOffsetRef.current;
 
       return {
-        x: (pageX - offset.x) / scale,
-        y: (pageY - offset.y) / scale,
+        x: (pageX - offset.x) / sx,
+        y: (pageY - offset.y) / sy,
       };
     },
-    [scale],
+    [sx, sy],
   );
 
   const startAim = useCallback(
@@ -689,18 +737,21 @@ export default function P2BallGame() {
               ball.x = GAME_CONFIG.BALL_RADIUS;
               ball.vx = Math.abs(ball.vx) * GAME_CONFIG.BALL_RESTITUTION;
               ball.gravity = true;
+              triggerHaptic(false);
             }
 
             if (ball.x > W - GAME_CONFIG.BALL_RADIUS) {
               ball.x = W - GAME_CONFIG.BALL_RADIUS;
               ball.vx = -Math.abs(ball.vx) * GAME_CONFIG.BALL_RESTITUTION;
               ball.gravity = true;
+              triggerHaptic(false);
             }
 
             if (ball.y < GAME_CONFIG.BALL_RADIUS) {
               ball.y = GAME_CONFIG.BALL_RADIUS;
               ball.vy = Math.abs(ball.vy) * GAME_CONFIG.BALL_RESTITUTION;
               ball.gravity = true;
+              triggerHaptic(false);
             }
 
             /**
@@ -714,6 +765,7 @@ export default function P2BallGame() {
             ) {
               ball.alive = false;
               g.ballKill += 1;
+              triggerHaptic(true);
 
               if (g.ballKill >= g.ballNum) {
                 startShiftUp(g);
@@ -756,6 +808,7 @@ export default function P2BallGame() {
 
               brick.hp -= 1;
               g.score += 1;
+              triggerHaptic(true);
 
               if (brick.hp <= 0) {
                 brick.dead = true;
@@ -817,11 +870,13 @@ export default function P2BallGame() {
     rafRef.current = requestAnimationFrame(tick);
 
     return () => {
+      Vibration.cancel?.();
+
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [commit, finish]);
+  }, [commit, finish, triggerHaptic]);
 
   const g = game;
 
@@ -833,6 +888,8 @@ export default function P2BallGame() {
           g.aim.x - GAME_CONFIG.AIM_ORIGIN_X,
         );
 
+  const aimVisualAngle = aimAngle;
+
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <GameHeader
@@ -841,14 +898,27 @@ export default function P2BallGame() {
         onRestart={restart}
       />
 
-      <View style={styles.center}>
+      <View
+        style={styles.center}
+        onLayout={(event) => {
+          const { width: layoutW, height: layoutH } = event.nativeEvent.layout;
+          if (layoutW > 0 && layoutH > 0) {
+            setPlayArea((prev) =>
+              Math.abs(prev.width - layoutW) > 0.5 ||
+              Math.abs(prev.height - layoutH) > 0.5
+                ? { width: layoutW, height: layoutH }
+                : prev,
+            );
+          }
+        }}
+      >
         <View
           ref={stageRef}
           style={[
             styles.stage,
             {
-              width: W * scale,
-              height: H * scale,
+              width: stageW,
+              height: stageH,
             },
           ]}
           onLayout={measureStage}
@@ -860,8 +930,8 @@ export default function P2BallGame() {
             style={[
               styles.topGround,
               {
-                width: GAME_CONFIG.GROUND_W * scale,
-                height: GAME_CONFIG.TOP_GROUND_H * scale,
+                width: GAME_CONFIG.GROUND_W * sx,
+                height: GAME_CONFIG.TOP_GROUND_H * sy,
                 opacity: 0.5,
               },
             ]}
@@ -874,8 +944,8 @@ export default function P2BallGame() {
             style={[
               styles.bottomGround,
               {
-                width: GAME_CONFIG.GROUND_W * scale,
-                height: GAME_CONFIG.BOTTOM_GROUND_H * scale,
+                width: GAME_CONFIG.GROUND_W * sx,
+                height: GAME_CONFIG.BOTTOM_GROUND_H * sy,
               },
             ]}
             resizeMode="stretch"
@@ -885,14 +955,14 @@ export default function P2BallGame() {
             source={ballsImg}
             sheet={BALL_SHEET}
             frame={ballFrame(GAME_CONFIG.HOME_FRAME)}
-            scale={GAME_CONFIG.HOME_SCALE * scale}
+            scaleX={GAME_CONFIG.HOME_SCALE * sx}
+            scaleY={GAME_CONFIG.HOME_SCALE * sy}
             opacity={!g.over && !g.going ? 1 : 0.5}
             style={[
               styles.abs,
               {
-                left:
-                  (GAME_CONFIG.HOME_X - 16 * GAME_CONFIG.HOME_SCALE) * scale,
-                top: (GAME_CONFIG.HOME_Y - 16 * GAME_CONFIG.HOME_SCALE) * scale,
+                left: (GAME_CONFIG.HOME_X - 16 * GAME_CONFIG.HOME_SCALE) * sx,
+                top: (GAME_CONFIG.HOME_Y - 16 * GAME_CONFIG.HOME_SCALE) * sy,
               },
             ]}
           />
@@ -902,9 +972,9 @@ export default function P2BallGame() {
             style={[
               styles.score,
               {
-                left: 10 * scale,
-                top: 30 * scale,
-                fontSize: 20 * scale,
+                left: 10 * sx,
+                top: 30 * sy,
+                fontSize: 20 * uiScale,
               },
             ]}
           >
@@ -916,9 +986,9 @@ export default function P2BallGame() {
             style={[
               styles.level,
               {
-                right: 10 * scale,
-                top: 30 * scale,
-                fontSize: 20 * scale,
+                right: 10 * sx,
+                top: 30 * sy,
+                fontSize: 20 * uiScale,
               },
             ]}
           >
@@ -934,12 +1004,12 @@ export default function P2BallGame() {
                   left:
                     (GAME_CONFIG.AIM_LINE_X +
                       GAME_CONFIG.AIM_LINE_VISUAL_OFFSET_X) *
-                    scale,
+                    sx,
                   top:
                     (GAME_CONFIG.AIM_LINE_Y +
                       GAME_CONFIG.AIM_LINE_VISUAL_OFFSET_Y) *
-                    scale,
-                  transform: [{ rotate: `${aimAngle}rad` }],
+                    sy,
+                  transform: [{ rotate: `${aimVisualAngle}rad` }],
                 },
               ]}
             >
@@ -955,10 +1025,10 @@ export default function P2BallGame() {
                   source={dotImg}
                   style={{
                     position: "absolute",
-                    left: i * GAME_CONFIG.AIM_DOT_GAP * scale,
-                    top: (-GAME_CONFIG.AIM_DOT_SIZE / 2) * scale,
-                    width: GAME_CONFIG.AIM_DOT_SIZE * scale,
-                    height: GAME_CONFIG.AIM_DOT_SIZE * scale,
+                    left: i * GAME_CONFIG.AIM_DOT_GAP * sx,
+                    top: (-GAME_CONFIG.AIM_DOT_SIZE / 2) * sy,
+                    width: snapPx(GAME_CONFIG.AIM_DOT_SIZE * uiScale),
+                    height: snapPx(GAME_CONFIG.AIM_DOT_SIZE * uiScale),
                   }}
                   resizeMode="stretch"
                 />
@@ -973,10 +1043,10 @@ export default function P2BallGame() {
               style={[
                 styles.brickWrap,
                 {
-                  left: (brick.x - GAME_CONFIG.BRICK_SIZE / 2) * scale,
-                  top: (brick.y - GAME_CONFIG.BRICK_SIZE / 2) * scale,
-                  width: GAME_CONFIG.BRICK_SIZE * scale,
-                  height: GAME_CONFIG.BRICK_SIZE * scale,
+                  left: (brick.x - GAME_CONFIG.BRICK_SIZE / 2) * sx,
+                  top: (brick.y - GAME_CONFIG.BRICK_SIZE / 2) * sy,
+                  width: snapPx(GAME_CONFIG.BRICK_SIZE * uiScale),
+                  height: snapPx(GAME_CONFIG.BRICK_SIZE * uiScale),
                 },
               ]}
             >
@@ -984,7 +1054,8 @@ export default function P2BallGame() {
                 source={balls2Img}
                 sheet={SHAPE_SHEET}
                 frame={shapeFrame(brick.type)}
-                scale={scale}
+                scaleX={sx}
+                scaleY={sy}
                 rotation={brick.angle}
                 style={{
                   position: "absolute",
@@ -999,9 +1070,9 @@ export default function P2BallGame() {
                   styles.brickHp,
                   {
                     left: 0,
-                    top: 11 * scale,
-                    width: GAME_CONFIG.BRICK_SIZE * scale,
-                    fontSize: 20 * scale,
+                    top: 11 * sy,
+                    width: snapPx(GAME_CONFIG.BRICK_SIZE * uiScale),
+                    fontSize: 20 * uiScale,
                   },
                 ]}
               >
@@ -1018,13 +1089,13 @@ export default function P2BallGame() {
                 source={ballsImg}
                 sheet={BALL_SHEET}
                 frame={ballFrame(GAME_CONFIG.BALL_FRAME)}
-                scale={GAME_CONFIG.BALL_DISPLAY_SCALE * scale}
+                scaleX={GAME_CONFIG.BALL_DISPLAY_SCALE * sx}
+                scaleY={GAME_CONFIG.BALL_DISPLAY_SCALE * sy}
                 style={[
                   styles.abs,
                   {
-                    left:
-                      (ball.x - 16 * GAME_CONFIG.BALL_DISPLAY_SCALE) * scale,
-                    top: (ball.y - 16 * GAME_CONFIG.BALL_DISPLAY_SCALE) * scale,
+                    left: (ball.x - 16 * GAME_CONFIG.BALL_DISPLAY_SCALE) * sx,
+                    top: (ball.y - 16 * GAME_CONFIG.BALL_DISPLAY_SCALE) * sy,
                   },
                 ]}
               />
@@ -1037,9 +1108,9 @@ export default function P2BallGame() {
                 styles.levelToast,
                 {
                   left: 0,
-                  top: g.levelToast.y * scale,
-                  width: W * scale,
-                  fontSize: 36 * scale,
+                  top: g.levelToast.y * sy,
+                  width: W * sx,
+                  fontSize: 36 * uiScale,
                   opacity: g.levelToast.alpha,
                 },
               ]}
@@ -1048,52 +1119,55 @@ export default function P2BallGame() {
             </Text>
           ) : null}
 
-          {/* 游戏区域外边框：显示真实舞台边界 */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.stageBorder,
-              {
-                borderWidth: Math.max(
-                  1,
-                  GAME_CONFIG.STAGE_BORDER_WIDTH * scale,
-                ),
-                borderColor: GAME_CONFIG.STAGE_BORDER_COLOR,
-              },
-            ]}
-          />
+          {GAME_CONFIG.SHOW_STAGE_BORDER ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.stageBorder,
+                {
+                  borderWidth: Math.max(
+                    1,
+                    GAME_CONFIG.STAGE_BORDER_WIDTH * uiScale,
+                  ),
+                  borderColor: GAME_CONFIG.STAGE_BORDER_COLOR,
+                },
+              ]}
+            />
+          ) : null}
 
-          {/* 顶部反弹边界辅助线 */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.innerGuide,
-              {
-                top: GAME_CONFIG.BALL_RADIUS * scale,
-                height: Math.max(
-                  1,
-                  GAME_CONFIG.STAGE_INNER_GUIDE_WIDTH * scale,
-                ),
-                backgroundColor: GAME_CONFIG.STAGE_INNER_GUIDE_COLOR,
-              },
-            ]}
-          />
+          {GAME_CONFIG.SHOW_INNER_GUIDES ? (
+            <>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.innerGuide,
+                  {
+                    top: GAME_CONFIG.BALL_RADIUS * sy,
+                    height: Math.max(
+                      1,
+                      GAME_CONFIG.STAGE_INNER_GUIDE_WIDTH * uiScale,
+                    ),
+                    backgroundColor: GAME_CONFIG.STAGE_INNER_GUIDE_COLOR,
+                  },
+                ]}
+              />
 
-          {/* 底部回收边界辅助线 */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.innerGuide,
-              {
-                top: GAME_CONFIG.BOTTOM_GROUND_TOP * scale,
-                height: Math.max(
-                  1,
-                  GAME_CONFIG.STAGE_INNER_GUIDE_WIDTH * scale,
-                ),
-                backgroundColor: GAME_CONFIG.STAGE_INNER_GUIDE_COLOR,
-              },
-            ]}
-          />
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.innerGuide,
+                  {
+                    top: GAME_CONFIG.BOTTOM_GROUND_TOP * sy,
+                    height: Math.max(
+                      1,
+                      GAME_CONFIG.STAGE_INNER_GUIDE_WIDTH * uiScale,
+                    ),
+                    backgroundColor: GAME_CONFIG.STAGE_INNER_GUIDE_COLOR,
+                  },
+                ]}
+              />
+            </>
+          ) : null}
         </View>
       </View>
 
@@ -1127,6 +1201,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: GAME_CONFIG.BG_COLOR,
   },
   stage: {
     position: "relative",

@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
@@ -80,8 +81,10 @@ const GAME_CONFIG = {
   W: 710, // 原游戏宽度
   H: 580, // 原游戏高度
 
-  STAGE_PADDING_X: 18, // 舞台横向适配边距
-  STAGE_PADDING_Y: 112, // 舞台纵向适配边距
+  STAGE_PADDING_X: 12, // 横屏游戏舞台横向适配边距
+  STAGE_PADDING_Y: 12, // 横屏游戏舞台纵向适配边距；不再用固定 112，避免手机/平板横屏过小
+  RESULT_STAGE_MAX_HEIGHT_RATIO: 0.5, // 竖屏结算时舞台最多占屏幕高度比例，避免压住结算弹窗
+  KEEP_ASPECT_RATIO: true, // 始终保持 710x580 原始比例，禁止非等比拉伸
 
   LANE_COUNT: 6, // 轨道数量
   LANE_INPUT_TOP: 80, // 原源码触摸区域起始 y
@@ -148,6 +151,30 @@ const W = GAME_CONFIG.W;
 const H = GAME_CONFIG.H;
 const REWARD = GAME_CONFIG.REWARD;
 const STORAGE_BEST = GAME_CONFIG.STORAGE_BEST;
+
+async function lockLandscapeAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    );
+  } catch {}
+}
+
+async function lockPortraitAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    );
+  } catch {}
+}
+
+async function unlockOrientationAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.DEFAULT,
+    );
+  } catch {}
+}
 
 /**
  * ============================================================
@@ -484,19 +511,44 @@ export default function LegendOfWolfGame() {
   const fallbackWindow = Dimensions.get("window");
   const viewWidth = width || fallbackWindow.width || 390;
   const viewHeight = height || fallbackWindow.height || 640;
-
-  const scale = Math.max(
-    0.1,
-    Math.min(
-      Math.max(220, viewWidth - GAME_CONFIG.STAGE_PADDING_X) / W,
-      Math.max(320, viewHeight - GAME_CONFIG.STAGE_PADDING_Y) / H,
-    ),
-  );
+  const [playArea, setPlayArea] = useState({
+    width: viewWidth,
+    height: Math.max(240, viewHeight),
+  });
 
   const [best, setBest] = useState(0);
   const gameRef = useRef(makeGame(0));
   const [game, setGame] = useState(() => snapshot(gameRef.current));
   const [rewardGiven, setRewardGiven] = useState(false);
+
+  const isPortraitLayout = viewHeight >= viewWidth;
+  const isTabletLayout = Math.min(viewWidth, viewHeight) >= 600;
+  const showGameHeader = isTabletLayout;
+  const resultLayout = game.over;
+  const playW = Math.max(220, playArea.width || viewWidth);
+  const playH = Math.max(240, playArea.height || Math.max(240, viewHeight));
+  const availableW = Math.max(220, playW - GAME_CONFIG.STAGE_PADDING_X);
+  const availableH = Math.max(
+    180,
+    resultLayout && isPortraitLayout
+      ? Math.min(
+          playH - GAME_CONFIG.STAGE_PADDING_Y,
+          viewHeight * GAME_CONFIG.RESULT_STAGE_MAX_HEIGHT_RATIO,
+        )
+      : playH - GAME_CONFIG.STAGE_PADDING_Y,
+  );
+
+  /**
+   * 手机 / 平板适配：
+   * - 游戏中默认横屏。
+   * - 手机上隐藏顶部导航栏，平板保留顶部导航栏。
+   * - 舞台始终按 710x580 等比最大化，不使用 sx/sy 分别拉伸。
+   * - 这样人物、轨道、背景、技能图标都不会被横向拉长或纵向压扁。
+   * - 结算时切竖屏，舞台作为背景预览缩小，GameResultOverlay 负责竖屏结算。
+   */
+  const scale = GAME_CONFIG.KEEP_ASPECT_RATIO
+    ? Math.max(0.1, Math.min(availableW / W, availableH / H))
+    : Math.max(0.1, Math.min(availableW / W, availableH / H));
 
   const rewardGivenRef = useRef(false);
   const rafRef = useRef(0);
@@ -515,6 +567,10 @@ export default function LegendOfWolfGame() {
       g.result = result;
       g.best = Math.max(g.best, g.score);
 
+      // 游戏结束后切换竖屏，用竖屏结算弹窗展示结果。
+      lockPortraitAsync();
+      setTimeout(commit, 120);
+
       if (g.best > best) {
         setBest(g.best);
         AsyncStorage.setItem(STORAGE_BEST, String(g.best)).catch(() => {});
@@ -532,12 +588,28 @@ export default function LegendOfWolfGame() {
   );
 
   const restart = useCallback(() => {
+    // 再来一局时恢复横屏游戏。
+    lockLandscapeAsync();
+
     rewardGivenRef.current = false;
     setRewardGiven(false);
     lastRef.current = 0;
     gameRef.current = makeGame(best);
     commit();
+
+    // 部分手机横屏切换后第一帧 layout 还没稳定，延迟刷新一次避免导航栏/舞台尺寸异常。
+    setTimeout(commit, 120);
   }, [best, commit]);
+
+  useEffect(() => {
+    lockLandscapeAsync();
+    const timer = setTimeout(commit, 120);
+
+    return () => {
+      clearTimeout(timer);
+      unlockOrientationAsync();
+    };
+  }, [commit]);
 
   useEffect(() => {
     let mounted = true;
@@ -1146,14 +1218,41 @@ export default function LegendOfWolfGame() {
   const playerWon = game.result === "win";
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader
-        title="狼之传说"
-        onBack={() => router.back()}
-        onRestart={restart}
-      />
+    <SafeAreaView
+      style={styles.container}
+      edges={
+        showGameHeader
+          ? ["top", "left", "right", "bottom"]
+          : ["left", "right", "bottom"]
+      }
+    >
+      {showGameHeader ? (
+        <View style={styles.headerWrap}>
+          <GameHeader
+            title="狼之传说"
+            onBack={() => {
+              unlockOrientationAsync();
+              router.back();
+            }}
+            onRestart={restart}
+          />
+        </View>
+      ) : null}
 
-      <View style={styles.center}>
+      <View
+        style={styles.center}
+        onLayout={(event) => {
+          const { width: layoutW, height: layoutH } = event.nativeEvent.layout;
+          if (layoutW > 0 && layoutH > 0) {
+            setPlayArea((prev) =>
+              Math.abs(prev.width - layoutW) > 0.5 ||
+              Math.abs(prev.height - layoutH) > 0.5
+                ? { width: layoutW, height: layoutH }
+                : prev,
+            );
+          }
+        }}
+      >
         <View style={[styles.stage, { width: W * scale, height: H * scale }]}>
           <Image
             pointerEvents="none"
@@ -1683,14 +1782,16 @@ export default function LegendOfWolfGame() {
         reward={rewardGiven ? REWARD : null}
         stats={[
           { label: "得分", value: game.score },
-          { label: "最高分", value: Math.max(best, game.best) },
           { label: "生命", value: Math.max(0, Math.round(game.life)) },
           { label: "进度", value: `${Math.round(game.progress)}%` },
         ]}
         primaryLabel="再来一局"
         onPrimaryPress={restart}
         secondaryLabel="返回详情"
-        onSecondaryPress={() => router.back()}
+        onSecondaryPress={() => {
+          unlockOrientationAsync();
+          router.back();
+        }}
       />
     </SafeAreaView>
   );
@@ -1698,7 +1799,20 @@ export default function LegendOfWolfGame() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#374649" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  headerWrap: {
+    width: "100%",
+    backgroundColor: "#374649",
+    zIndex: 100,
+    elevation: 100,
+  },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#374649",
+    overflow: "hidden",
+    zIndex: 1,
+  },
   stage: {
     position: "relative",
     overflow: "hidden",

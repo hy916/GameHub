@@ -223,11 +223,11 @@ const STICKMAN_PART_TUNING = {
    * 只做最终视觉微调，不改 Stickman.json 原始骨骼数据。
    * 单位都是 Spine 坐标系里的像素，后续还会乘 STICKMAN_SCALE。
    */
-  IDLE_HAND_INWARD_X: 1, // 站立时手向身体内侧收一点，解决“不动时手偏外”
-  RUN_HAND_INWARD_X: 0, // 跑步时手只轻微内收，避免破坏跑步摆臂
-  LEG_OUTWARD_X: 0, // 腿左右略微分开
-  LEG_DOWN_Y: 0, // 腿向下移一点，让腿和身体连接处更自然
-  BODY_UP_Y: -2, // 身体略微上提，进一步拉开身体和腿
+  IDLE_HAND_INWARD_X: 4.5, // 站立时手向身体内侧收一点，解决“不动时手偏外”
+  RUN_HAND_INWARD_X: 1.2, // 跑步时手只轻微内收，避免破坏跑步摆臂
+  LEG_OUTWARD_X: 2.4, // 腿左右略微分开
+  LEG_DOWN_Y: 1.8, // 腿向下移一点，让腿和身体连接处更自然
+  BODY_UP_Y: -0.8, // 身体略微上提，进一步拉开身体和腿
 };
 const RUN_ANIMATIONS = ["Run0", "Run1", "Run2", "Run3", "RunSmile"];
 const IDLE_ANIMATIONS = ["Idle", "IdleSmile"];
@@ -1808,6 +1808,8 @@ export default function AttackOnBallGame() {
   const rafRef = useRef(null);
   const soundsRef = useRef({});
   const webPointerActiveRef = useRef(false);
+  const stageRef = useRef(null);
+  const stageOriginRef = useRef({ x: 0, y: 0 });
   const [, force] = useState(0);
 
   const playSound = useCallback((key) => {
@@ -1944,9 +1946,43 @@ export default function AttackOnBallGame() {
     };
   }, [finishGame, playSound]);
 
+  const updateStageMeasure = useCallback(() => {
+    requestAnimationFrame(() => {
+      stageRef.current?.measureInWindow?.((x, y) => {
+        stageOriginRef.current = { x: x || 0, y: y || 0 };
+      });
+    });
+  }, []);
+
   const toGamePoint = useCallback(
     (event) => {
       const nativeEvent = event.nativeEvent || event;
+      const touch =
+        nativeEvent.touches?.[nativeEvent.touches.length - 1] ||
+        nativeEvent.changedTouches?.[nativeEvent.changedTouches.length - 1] ||
+        nativeEvent;
+
+      /**
+       * 关键修复：
+       * RN 的 locationX/locationY 是相对“当前触发事件的子元素”的坐标。
+       * 结算页点到 ButtonPlay 图片时，locationX 会变成相对按钮图片，
+       * 导致命中检测算错，看起来就是“按钮没反应”。
+       *
+       * 这里优先用 pageX/pageY 减去舞台在屏幕中的位置，得到稳定的舞台坐标。
+       */
+      let pageX = touch.pageX;
+      let pageY = touch.pageY;
+
+      if (pageX == null && touch.clientX != null) pageX = touch.clientX;
+      if (pageY == null && touch.clientY != null) pageY = touch.clientY;
+
+      if (pageX != null && pageY != null) {
+        return {
+          x: (pageX - stageOriginRef.current.x) / scale,
+          y: (pageY - stageOriginRef.current.y) / scale,
+        };
+      }
+
       let localX = nativeEvent.locationX;
       let localY = nativeEvent.locationY;
 
@@ -2007,16 +2043,20 @@ export default function AttackOnBallGame() {
       }
 
       const lastTouch = touches[touches.length - 1];
-      setHeroDirectionFromX(
-        (lastTouch.locationX || 0) / scale,
-        restartAnimation,
-      );
+      const touchX =
+        lastTouch.pageX != null
+          ? (lastTouch.pageX - stageOriginRef.current.x) / scale
+          : (lastTouch.locationX || 0) / scale;
+
+      setHeroDirectionFromX(touchX, restartAnimation);
     },
     [scale, setHeroDirectionFromX, stopHero],
   );
 
   const handleTouchStart = useCallback(
     (event) => {
+      updateStageMeasure();
+
       const gameState = gameRef.current;
       const point = toGamePoint(event);
 
@@ -2071,6 +2111,7 @@ export default function AttackOnBallGame() {
       setHeroDirectionFromX,
       toGamePoint,
       updateHeroFromTouches,
+      updateStageMeasure,
     ],
   );
 
@@ -2122,6 +2163,8 @@ export default function AttackOnBallGame() {
     <View style={styles.screen}>
       <StatusBar hidden />
       <View
+        ref={stageRef}
+        onLayout={updateStageMeasure}
         style={[
           styles.stage,
           {
