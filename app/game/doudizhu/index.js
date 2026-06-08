@@ -15,7 +15,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
 //前端素材
@@ -1547,8 +1546,8 @@ export default function DoudizhuGame() {
       g.result = win ? "win" : "lose";
       g.message = win ? "你赢了" : "你输了";
 
-      // 结算页面切为竖屏显示。
-      lockPortraitAsync();
+      // 结算不再切竖屏，保持当前横屏牌桌展示。
+      lockLandscapeAsync();
 
       stopSound("bg");
       playSound(win ? "win" : "lose");
@@ -1982,9 +1981,11 @@ export default function DoudizhuGame() {
   );
 
   useEffect(() => {
-    if (game.over) {
-      lockPortraitAsync();
-    }
+    if (!game.over) return undefined;
+
+    lockLandscapeAsync();
+
+    return undefined;
   }, [game.over]);
 
   useEffect(() => {
@@ -2279,7 +2280,11 @@ export default function DoudizhuGame() {
                 turn={game.turn === "left"}
                 style={styles.sidePlayerBadge}
               />
-              <VerticalBackCards count={game.hands.left.length} side="left" />
+              {game.over ? (
+                <SideResultCards cards={game.hands.left} side="left" />
+              ) : (
+                <VerticalBackCards count={game.hands.left.length} side="left" />
+              )}
             </View>
 
             <View
@@ -2297,7 +2302,14 @@ export default function DoudizhuGame() {
                 turn={game.turn === "right"}
                 style={[styles.sidePlayerBadge, styles.sidePlayerBadgeRight]}
               />
-              <VerticalBackCards count={game.hands.right.length} side="right" />
+              {game.over ? (
+                <SideResultCards cards={game.hands.right} side="right" />
+              ) : (
+                <VerticalBackCards
+                  count={game.hands.right.length}
+                  side="right"
+                />
+              )}
             </View>
 
             <PlayedCards
@@ -2407,25 +2419,12 @@ export default function DoudizhuGame() {
           />
         )}
 
-        <GameResultOverlay
+        <DdzResultOverlay
           visible={game.over}
-          result={game.result === "win" ? "win" : "lose"}
-          title={game.result === "win" ? "你赢了" : "你输了"}
-          subtitle="斗地主"
-          message="点击再来一局重新发牌。"
+          game={game}
           reward={game.rewardGiven ? REWARD : null}
-          stats={[
-            {
-              label: "身份",
-              value: game.landlord === "player" ? "地主" : "农民",
-            },
-            { label: "地主", value: actorLabel(game.landlord, game) },
-            { label: "剩余手牌", value: game.hands.player.length },
-          ]}
-          primaryLabel="再来一局"
-          onPrimaryPress={restart}
-          secondaryLabel="返回详情"
-          onSecondaryPress={() => {
+          onRestart={restart}
+          onBack={() => {
             unlockOrientationAsync();
             router.back();
           }}
@@ -2554,6 +2553,100 @@ function PlayedCards({ cards = [], passText, align = "center", style }) {
       {cards.map((card) => (
         <Card key={card.id} card={card} small />
       ))}
+    </View>
+  );
+}
+
+function ResultHandRow({ title, cards }) {
+  const shownCards = cards || [];
+
+  return (
+    <View style={styles.resultHandRow}>
+      <Text style={styles.resultHandTitle}>
+        {title}：{shownCards.length} 张
+      </Text>
+      <View style={styles.resultHandCards}>
+        {shownCards.length ? (
+          shownCards.map((card) => <Card key={card.id} card={card} small />)
+        ) : (
+          <Text style={styles.resultNoCards}>已出完</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function RewardItem({ type, value }) {
+  const isCoin = type === "coin";
+
+  return (
+    <View style={styles.resultRewardItem}>
+      <View
+        style={[
+          styles.resultRewardIcon,
+          isCoin ? styles.resultCoinIcon : styles.resultExpIcon,
+        ]}
+      >
+        <Text style={styles.resultRewardIconText}>{isCoin ? "金" : "经"}</Text>
+      </View>
+      <Text style={styles.resultRewardText}>+{value ?? 0}</Text>
+    </View>
+  );
+}
+
+function SideResultCards({ cards = [], side }) {
+  const sortedCards = sortCards(cards || []);
+
+  return (
+    <View
+      style={[
+        styles.sideResultCards,
+        side === "right" && styles.sideResultCardsRight,
+      ]}
+      pointerEvents="none"
+    >
+      {sortedCards.length ? (
+        sortedCards.map((card) => <Card key={card.id} card={card} small />)
+      ) : (
+        <Text style={styles.sideResultNoCards}>已出完</Text>
+      )}
+    </View>
+  );
+}
+
+function DdzResultOverlay({ visible, game, reward, onRestart, onBack }) {
+  if (!visible) return null;
+
+  const isWin = game.result === "win";
+
+  return (
+    <View style={styles.resultBackdrop} pointerEvents="auto">
+      <View style={styles.resultPanel}>
+        <Text
+          style={[
+            styles.resultTitle,
+            isWin ? styles.resultWin : styles.resultLose,
+          ]}
+        >
+          {isWin ? "你赢了" : "你输了"}
+        </Text>
+
+        <View style={styles.resultActions}>
+          <Pressable
+            style={[styles.resultButton, styles.resultPrimaryButton]}
+            onPress={onRestart}
+          >
+            <Text style={styles.resultPrimaryText}>再来一局</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.resultButton, styles.resultSecondaryButton]}
+            onPress={onBack}
+          >
+            <Text style={styles.resultSecondaryText}>退出游戏</Text>
+          </Pressable>
+        </View>
+      </View>
     </View>
   );
 }
@@ -2933,7 +3026,7 @@ const styles = StyleSheet.create({
   },
   verticalBackCardsRight: {
     left: undefined,
-    right: 92,
+    right: 78,
   },
   verticalBackCard: {
     position: "absolute",
@@ -3223,6 +3316,142 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     textShadowColor: "rgba(0,0,0,0.8)",
+    textShadowRadius: 3,
+  },
+
+  resultBackdrop: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 200,
+    backgroundColor: "rgba(0,0,0,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  resultPanel: {
+    width: 260,
+    height: 260,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 20,
+    backgroundColor: "rgba(48, 24, 10, 0.72)",
+    borderWidth: 2,
+    borderColor: "rgba(246,199,109,0.82)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resultTitle: {
+    fontSize: 34,
+    fontWeight: "900",
+    textAlign: "center",
+    textShadowColor: "rgba(0,0,0,0.7)",
+    textShadowRadius: 4,
+  },
+  resultWin: {
+    color: "#ffe66d",
+  },
+  resultLose: {
+    color: "#d7f0ff",
+  },
+  resultRewardBox: {
+    marginTop: 12,
+    flexDirection: "row",
+    gap: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: "rgba(255, 224, 145, 0.12)",
+  },
+  resultRewardItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  resultRewardIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  resultCoinIcon: {
+    backgroundColor: "#ffd24a",
+    borderColor: "#fff2a8",
+  },
+  resultExpIcon: {
+    backgroundColor: "#62d7ff",
+    borderColor: "#c8f6ff",
+  },
+  resultRewardIconText: {
+    color: "#4a2b00",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  resultRewardText: {
+    color: "#ffe66d",
+    fontSize: 17,
+    fontWeight: "900",
+  },
+  resultActions: {
+    width: "100%",
+    marginTop: 28,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 10,
+  },
+  resultButton: {
+    minWidth: 96,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+  },
+  resultPrimaryButton: {
+    backgroundColor: "#f3b03d",
+  },
+  resultSecondaryButton: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+  },
+  resultPrimaryText: {
+    color: "#3a2108",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  resultSecondaryText: {
+    color: "#fff6d0",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  sideResultCards: {
+    position: "absolute",
+    left: 92,
+    top: 46,
+    width: 260,
+    minHeight: 120,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 3,
+    alignItems: "center",
+    zIndex: 30,
+  },
+  sideResultCardsRight: {
+    left: undefined,
+    right: 92,
+    justifyContent: "flex-end",
+  },
+  sideResultNoCards: {
+    color: "#fff6d0",
+    fontSize: 14,
+    fontWeight: "900",
+    textShadowColor: "rgba(0,0,0,0.7)",
     textShadowRadius: 3,
   },
 });
