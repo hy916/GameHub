@@ -1131,6 +1131,28 @@ function portraitForActor(actor, landlord) {
   return farmerIndex % 2 === 0 ? farmerA : farmerB;
 }
 
+const AI_BADGE_TOP = 58;
+const AI_BADGE_HEIGHT = 104;
+const AI_BADGE_CENTER_Y = AI_BADGE_TOP + AI_BADGE_HEIGHT / 2;
+const AI_BACK_CARD_STEP = 10;
+const AI_BACK_CARD_HEIGHT = 60;
+
+function getAiBackStackHeight(count) {
+  const shown = Math.max(1, Math.min(count, 17));
+  return (shown - 1) * AI_BACK_CARD_STEP + AI_BACK_CARD_HEIGHT;
+}
+
+function getAiBackStackTop(count) {
+  /**
+   * 头像信息固定不动。
+   * 牌堆根据剩余牌数调整 top，让“牌堆中心”始终对齐“头像信息中心”。
+   */
+  return Math.max(
+    0,
+    Math.round(AI_BADGE_CENTER_Y - getAiBackStackHeight(count) / 2),
+  );
+}
+
 function soundForCombo(combo) {
   if (!combo) return "discard";
   const cat = SOUND_CATEGORY[combo.cards[0].rank];
@@ -1726,76 +1748,132 @@ export default function DoudizhuGame() {
     commit();
   }, [commit, playSound]);
 
-  const selectCardByHandX = useCallback(
-    (x, mode = "add") => {
-      const g = ref.current;
-      if (g.phase !== "play" || g.turn !== "player" || g.over) return;
-
-      const hand = g.hands.player;
-      if (!hand.length) return;
-
-      /**
-       * 这里不能再用 event.nativeEvent.locationX 直接除 gap。
-       * 因为滑动开始时事件目标可能是某一张 Pressable 牌，
-       * locationX 会变成“相对这张牌”的坐标，而不是相对整个手牌容器。
-       *
-       * 现在外部传进来的 x 已经是“相对手牌容器”的坐标。
-       */
-      const safeGap = Math.max(1, g._handGap || 1);
-      const handWidth = Math.max(1, g._handWidth || safeGap * hand.length);
-      const clampedX = Math.max(0, Math.min(handWidth - 1, x));
-
-      /**
-       * 用 floor 而不是 round。
-       * round 会在两张牌中间提前跳到下一张，造成“划这里，旁边牌弹起来”。
-       */
-      const index = Math.max(
-        0,
-        Math.min(hand.length - 1, Math.floor(clampedX / safeGap)),
-      );
-
-      const card = hand[index];
-      if (!card) return;
-
-      if (mode === "toggle") {
-        if (g.selected.has(card.id)) g.selected.delete(card.id);
-        else g.selected.add(card.id);
-      } else if (mode === "remove") {
-        g.selected.delete(card.id);
-      } else {
-        g.selected.add(card.id);
-      }
-
-      commit();
-    },
-    [commit],
-  );
-
-  const updateHandMeasure = useCallback(() => {
-    requestAnimationFrame(() => {
-      handContainerRef.current?.measureInWindow?.((x, _y, w) => {
-        handPageXRef.current = x || 0;
-        ref.current._handWidth = w || ref.current._handWidth || 1;
-      });
-    });
-  }, []);
-
-  const getHandIndexByPageX = useCallback((pageX) => {
+  const getHandIndexByHandX = useCallback((x) => {
     const g = ref.current;
     const hand = g.hands.player;
 
-    if (!hand.length) return -1;
+    if (!hand.length || !Number.isFinite(x)) return -1;
 
-    const x = pageX - handPageXRef.current;
     const safeGap = Math.max(1, g._handGap || 1);
     const handWidthNow = Math.max(1, g._handWidth || safeGap * hand.length);
     const clampedX = Math.max(0, Math.min(handWidthNow - 1, x));
 
+    /**
+     * 用 floor 而不是 round。
+     * round 会在两张牌中间提前跳到下一张，造成“划这里，旁边牌弹起来”。
+     */
     return Math.max(
       0,
       Math.min(hand.length - 1, Math.floor(clampedX / safeGap)),
     );
   }, []);
+
+  const applyHandIndexSelection = useCallback((index, mode = "add") => {
+    const g = ref.current;
+    if (g.phase !== "play" || g.turn !== "player" || g.over) return null;
+
+    const hand = g.hands.player;
+    if (!hand.length || index < 0 || index >= hand.length) return null;
+
+    const card = hand[index];
+    if (!card) return null;
+
+    if (mode === "toggle") {
+      if (g.selected.has(card.id)) g.selected.delete(card.id);
+      else g.selected.add(card.id);
+    } else if (mode === "remove") {
+      g.selected.delete(card.id);
+    } else {
+      g.selected.add(card.id);
+    }
+
+    return card;
+  }, []);
+
+  const selectCardByHandX = useCallback(
+    (x, mode = "add") => {
+      const index = getHandIndexByHandX(x);
+      const card = applyHandIndexSelection(index, mode);
+      if (card) commit();
+    },
+    [applyHandIndexSelection, commit, getHandIndexByHandX],
+  );
+
+  const updateHandMeasure = useCallback(() => {
+    requestAnimationFrame(() => {
+      handContainerRef.current?.measureInWindow?.((x, _y, w) => {
+        handPageXRef.current = Number.isFinite(x) ? x : 0;
+        ref.current._handWidth = w || ref.current._handWidth || 1;
+      });
+    });
+  }, []);
+
+  const getHandLocalXByPageX = useCallback(
+    (pageX) => {
+      const g = ref.current;
+      const handWidthNow = Math.max(1, g._handWidth || handWidth || 1);
+      const measuredX = handPageXRef.current || 0;
+      const fallbackX = g._handPageXFallback || 0;
+
+      let x = pageX - measuredX;
+
+      /**
+       * measureInWindow 是异步的。
+       * 横屏刚进入 / 刚发完牌时，前几张牌经常因为 handPageXRef 还是旧值而算不到。
+       * 如果 measuredX 算出来明显越界，就改用当前窗口宽度推导出的居中 fallback。
+       */
+      if (
+        !Number.isFinite(x) ||
+        x < -GAME_CONFIG.PLAYER_CARD_WIDTH ||
+        x > handWidthNow + GAME_CONFIG.PLAYER_CARD_WIDTH
+      ) {
+        x = pageX - fallbackX;
+      }
+
+      return x;
+    },
+    [handWidth],
+  );
+
+  const getHandLocalXFromResponder = useCallback(
+    (event, gesture, preferStart = false) => {
+      const nativeEvent = event?.nativeEvent || {};
+
+      /**
+       * 这次修复的关键：
+       * 手势从第一、第二张牌开始时，pageX 可能要等 responder grant 后才稳定；
+       * locationX 是相对当前 hand 容器的本地坐标，最适合判断前几张牌。
+       */
+      if (
+        Number.isFinite(nativeEvent.locationX) &&
+        nativeEvent.locationX >= -GAME_CONFIG.PLAYER_CARD_WIDTH &&
+        nativeEvent.locationX <=
+          (ref.current._handWidth || handWidth || 1) +
+            GAME_CONFIG.PLAYER_CARD_WIDTH
+      ) {
+        return nativeEvent.locationX;
+      }
+
+      const pageX =
+        preferStart && Number.isFinite(gesture?.x0)
+          ? gesture.x0
+          : Number.isFinite(gesture?.moveX)
+            ? gesture.moveX
+            : Number.isFinite(nativeEvent.pageX)
+              ? nativeEvent.pageX
+              : Number.isFinite(gesture?.x0)
+                ? gesture.x0
+                : 0;
+
+      return getHandLocalXByPageX(pageX);
+    },
+    [getHandLocalXByPageX, handWidth],
+  );
+
+  const getHandIndexByPageX = useCallback(
+    (pageX) => getHandIndexByHandX(getHandLocalXByPageX(pageX)),
+    [getHandIndexByHandX, getHandLocalXByPageX],
+  );
 
   const aiAct = useCallback(
     (actor) => {
@@ -2010,67 +2088,111 @@ export default function DoudizhuGame() {
     handMaxWidth / Math.max(1, hand.length),
   );
   const handWidth = gap * (hand.length - 1) + cardWidth;
+  const handPageXFallback = Math.max(0, (width - handWidth) / 2);
+
   ref.current._handGap = gap;
   ref.current._handWidth = handWidth;
   ref.current._handCardWidth = cardWidth;
+  ref.current._handPageXFallback = handPageXFallback;
 
   const handPanResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dx) > GAME_CONFIG.HAND_SWIPE_SELECT_THRESHOLD &&
-          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onStartShouldSetPanResponder: () => {
+          const g = ref.current;
+          return g.phase === "play" && g.turn === "player" && !g.over;
+        },
+        onStartShouldSetPanResponderCapture: () => {
+          const g = ref.current;
+          return g.phase === "play" && g.turn === "player" && !g.over;
+        },
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onPanResponderTerminationRequest: () => false,
+
         onPanResponderGrant: (event, gesture) => {
           updateHandMeasure();
 
-          const pageX = event?.nativeEvent?.pageX ?? gesture.x0;
-          const index = getHandIndexByPageX(pageX);
+          const x = getHandLocalXFromResponder(event, gesture, true);
+          const index = getHandIndexByHandX(x);
           const startCard = ref.current.hands.player[index];
 
-          /**
-           * 滑动手势现在支持“反向划下去”：
-           * - 从未选中的牌开始滑：本次手势把经过的牌全部选中；
-           * - 从已选中的牌开始滑：本次手势把经过的牌全部取消选中。
-           */
           const mode =
             startCard && ref.current.selected.has(startCard.id)
               ? "remove"
               : "add";
 
-          handDragRef.current = { active: true, seen: new Set(), mode };
+          handDragRef.current = {
+            active: true,
+            seen: new Set(),
+            mode,
+            lastIndex: index,
+          };
 
           if (startCard) {
             handDragRef.current.seen.add(startCard.id);
-            selectCardByHandX(pageX - handPageXRef.current, mode);
+            applyHandIndexSelection(index, mode);
+            commit();
           }
         },
+
         onPanResponderMove: (event, gesture) => {
-          const pageX = event?.nativeEvent?.pageX ?? gesture.moveX;
-          const x = pageX - handPageXRef.current;
-          const safeGap = Math.max(1, ref.current._handGap || gap || 1);
+          const x = getHandLocalXFromResponder(event, gesture, false);
+          const index = getHandIndexByHandX(x);
           const handCards = ref.current.hands.player;
-          const handWidthNow = Math.max(1, ref.current._handWidth || handWidth);
-          const clampedX = Math.max(0, Math.min(handWidthNow - 1, x));
-          const index = Math.max(
-            0,
-            Math.min(handCards.length - 1, Math.floor(clampedX / safeGap)),
-          );
-          const card = handCards[index];
 
-          if (!card || handDragRef.current.seen.has(card.id)) return;
+          if (index < 0 || !handCards.length) return;
 
-          handDragRef.current.seen.add(card.id);
-          selectCardByHandX(clampedX, handDragRef.current.mode || "add");
+          const drag = handDragRef.current;
+          const lastIndex = Number.isInteger(drag.lastIndex)
+            ? drag.lastIndex
+            : index;
+          const from = Math.max(0, Math.min(lastIndex, index));
+          const to = Math.min(handCards.length - 1, Math.max(lastIndex, index));
+
+          let changed = false;
+
+          /**
+           * 从第一、第二张牌开始滑时，必须补齐 start -> current 的整段。
+           * 这样手指一开始经过的前几张牌不会再漏选。
+           */
+          for (let i = from; i <= to; i += 1) {
+            const card = handCards[i];
+            if (!card || drag.seen.has(card.id)) continue;
+
+            drag.seen.add(card.id);
+            if (applyHandIndexSelection(i, drag.mode || "add")) {
+              changed = true;
+            }
+          }
+
+          drag.lastIndex = index;
+
+          if (changed) commit();
         },
+
         onPanResponderRelease: () => {
-          handDragRef.current = { active: false, seen: new Set() };
+          handDragRef.current = {
+            active: false,
+            seen: new Set(),
+            lastIndex: -1,
+          };
         },
         onPanResponderTerminate: () => {
-          handDragRef.current = { active: false, seen: new Set() };
+          handDragRef.current = {
+            active: false,
+            seen: new Set(),
+            lastIndex: -1,
+          };
         },
       }),
-    [gap, handWidth, getHandIndexByPageX, selectCardByHandX, updateHandMeasure],
+    [
+      applyHandIndexSelection,
+      commit,
+      getHandIndexByHandX,
+      getHandLocalXFromResponder,
+      updateHandMeasure,
+    ],
   );
 
   const playerCanOperate =
@@ -2155,6 +2277,7 @@ export default function DoudizhuGame() {
                 portrait={portraitForActor("left", game.landlord)}
                 count={game.hands.left.length}
                 turn={game.turn === "left"}
+                style={styles.sidePlayerBadge}
               />
               <VerticalBackCards count={game.hands.left.length} side="left" />
             </View>
@@ -2172,6 +2295,7 @@ export default function DoudizhuGame() {
                 portrait={portraitForActor("right", game.landlord)}
                 count={game.hands.right.length}
                 turn={game.turn === "right"}
+                style={[styles.sidePlayerBadge, styles.sidePlayerBadgeRight]}
               />
               <VerticalBackCards count={game.hands.right.length} side="right" />
             </View>
@@ -2233,13 +2357,13 @@ export default function DoudizhuGame() {
               {hand.map((card, i) => {
                 const selected = game.selected.has(card.id);
                 return (
-                  <Pressable
+                  <View
                     key={card.id}
-                    onPress={() => toggle(card)}
+                    pointerEvents="none"
                     style={{
                       position: "absolute",
                       left: i * gap,
-                      bottom: selected ? 18 : 0,
+                      bottom: selected ? 10 : 0,
                       /**
                        * 选中的牌不再额外提高 zIndex。
                        * 原来的 +80 会让弹起的牌压住下面/旁边的牌。
@@ -2248,7 +2372,7 @@ export default function DoudizhuGame() {
                     }}
                   >
                     <Card card={card} width={cardWidth} />
-                  </Pressable>
+                  </View>
                 );
               })}
             </View>
@@ -2441,12 +2565,13 @@ function VerticalBackCards({ count, side }) {
       style={[
         styles.verticalBackCards,
         side === "right" && styles.verticalBackCardsRight,
+        { top: getAiBackStackTop(count) },
       ]}
     >
       {Array.from({ length: shown }).map((_, index) => (
         <View
           key={index}
-          style={[styles.verticalBackCard, { top: index * 10 }]}
+          style={[styles.verticalBackCard, { top: index * AI_BACK_CARD_STEP }]}
         >
           <CardBack small />
         </View>
@@ -2464,6 +2589,7 @@ function PlayerBadge({
   turn,
   self,
   aiLevel,
+  style,
 }) {
   const isLandlord = landlord === actor;
 
@@ -2473,6 +2599,7 @@ function PlayerBadge({
         styles.playerBadge,
         turn && styles.playerBadgeTurn,
         self && styles.playerBadgeSelf,
+        style,
       ]}
     >
       <View style={styles.avatarWrap}>
@@ -2692,7 +2819,7 @@ const styles = StyleSheet.create({
   leftSeat: {
     position: "absolute",
     left: 22,
-    top: 76,
+    top: 60,
     width: 150,
     height: 410,
     zIndex: 12,
@@ -2700,7 +2827,7 @@ const styles = StyleSheet.create({
   rightSeat: {
     position: "absolute",
     right: 22,
-    top: 76,
+    top: 60,
     width: 150,
     height: 410,
     zIndex: 12,
@@ -2721,6 +2848,16 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     bottom: 0,
+  },
+  sidePlayerBadge: {
+    position: "absolute",
+    left: 0,
+    top: AI_BADGE_TOP,
+    zIndex: 18,
+  },
+  sidePlayerBadgeRight: {
+    left: undefined,
+    right: 0,
   },
   avatarWrap: {
     width: 68,
@@ -2788,15 +2925,15 @@ const styles = StyleSheet.create({
   },
   verticalBackCards: {
     position: "absolute",
-    left: 88,
-    top: 8,
+    left: 92,
+    top: 0,
     width: 52,
     height: 250,
     zIndex: 10,
   },
   verticalBackCardsRight: {
     left: undefined,
-    right: 88,
+    right: 92,
   },
   verticalBackCard: {
     position: "absolute",
@@ -2870,7 +3007,7 @@ const styles = StyleSheet.create({
   selfArea: {
     position: "absolute",
     left: 20,
-    bottom: 14,
+    bottom: 6,
     width: 90,
     height: 100,
     zIndex: 18,
@@ -2878,7 +3015,7 @@ const styles = StyleSheet.create({
   hand: {
     position: "absolute",
     alignSelf: "center",
-    bottom: 36,
+    bottom: 22,
     height: 156,
     zIndex: 25,
   },
@@ -2970,11 +3107,11 @@ const styles = StyleSheet.create({
     zIndex: 42,
   },
   leftSeatCompact: {
-    top: 42,
+    top: 28,
     left: 10,
   },
   rightSeatCompact: {
-    top: 42,
+    top: 28,
     right: 10,
   },
   centerInfoCompact: {
@@ -2997,10 +3134,10 @@ const styles = StyleSheet.create({
   },
   selfAreaCompact: {
     left: 10,
-    bottom: 4,
+    bottom: 0,
   },
   handCompact: {
-    bottom: 14,
+    bottom: 6,
     height: 124,
   },
   buttonsCompact: {
