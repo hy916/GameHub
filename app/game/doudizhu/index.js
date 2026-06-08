@@ -1,11 +1,13 @@
 import { Audio } from "expo-av";
 import { router, useLocalSearchParams } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   ImageBackground,
   PanResponder,
   Pressable,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -13,7 +15,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import GameHeader from "../../../components/game/GameHeader";
 import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
@@ -300,13 +301,37 @@ function isVoiceSoundName(name) {
   );
 }
 
+async function lockLandscapeAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    );
+  } catch {}
+}
+
+async function lockPortraitAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    );
+  } catch {}
+}
+
+async function unlockOrientationAsync() {
+  try {
+    await ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.DEFAULT,
+    );
+  } catch {}
+}
+
 const GAME_CONFIG = {
   REWARD: { coins: 5, exp: 5 },
   AI_DELAY: 2000, // AI 人机出牌延迟 2 秒，避免语音挤在一起
   ENABLE_BG_MUSIC: true,
   TABLE_CARD_LIMIT: 20,
-  PLAYER_CARD_WIDTH: 72, // tinyshu 牌面更高，玩家手牌默认放大到 72
-  PLAYER_CARD_WIDTH_SMALL: 64, // 小屏玩家手牌宽度
+  PLAYER_CARD_WIDTH: 66, // 玩家手牌适当缩小，避免横屏底部拥挤
+  PLAYER_CARD_WIDTH_SMALL: 58, // 小屏玩家手牌宽度同步缩小
   HAND_SWIPE_SELECT_THRESHOLD: 3, // 横向滑动超过该距离后开始连续选牌，数值越小越灵敏
   TURN_SECONDS: 20, // 抢地主 / 玩家出牌倒计时秒数
   ROOM_NO: "324983", // 牌桌左上角房间号
@@ -319,7 +344,7 @@ const GAME_CONFIG = {
 
 const REWARD = GAME_CONFIG.REWARD;
 const PLAYERS = ["player", "left", "right"];
-const PLAYER_NAME = { player: "你", left: "左家", right: "右家" };
+const PLAYER_NAME = { player: "你", left: "AI人机1号", right: "AI人机2号" };
 const RANKS = [
   "3",
   "4",
@@ -1058,7 +1083,9 @@ function soundForCombo(combo) {
 }
 
 export default function DoudizhuGame() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const isCompactLandscape = width > height && Math.min(width, height) < 430;
+  const isTabletLayout = Math.min(width || 390, height || 640) >= 600;
   const { difficulty: launchDifficulty } = useLocalSearchParams();
   const requestedDifficulty = Array.isArray(launchDifficulty)
     ? launchDifficulty[0]
@@ -1080,6 +1107,14 @@ export default function DoudizhuGame() {
   const handPageXRef = useRef(0);
   ref.current = game;
   const commit = useCallback(() => setGame(cloneGame(ref.current)), []);
+
+  useEffect(() => {
+    lockLandscapeAsync();
+
+    return () => {
+      unlockOrientationAsync();
+    };
+  }, []);
 
   const unloadVoiceSound = useCallback(async (sound) => {
     if (!sound) return;
@@ -1265,6 +1300,8 @@ export default function DoudizhuGame() {
     }
   }, [playSound]);
   const restart = useCallback(() => {
+    lockLandscapeAsync();
+
     ref.current = makeGame();
     setGame(cloneGame(ref.current));
     resumeBgMusic();
@@ -1414,6 +1451,10 @@ export default function DoudizhuGame() {
       g.over = true;
       g.result = win ? "win" : "lose";
       g.message = win ? "你赢了" : "你输了";
+
+      // 结算页面切为竖屏显示。
+      lockPortraitAsync();
+
       stopSound("bg");
       playSound(win ? "win" : "lose");
       if (!g.rewardGiven) {
@@ -1748,6 +1789,12 @@ export default function DoudizhuGame() {
   );
 
   useEffect(() => {
+    if (game.over) {
+      lockPortraitAsync();
+    }
+  }, [game.over]);
+
+  useEffect(() => {
     if (game.phase !== "dealing" || game.over) return undefined;
 
     const id = setInterval(() => {
@@ -1833,21 +1880,16 @@ export default function DoudizhuGame() {
     }, 1000);
 
     return () => clearInterval(id);
-  }, [
-    autoPlayerTimeoutAct,
-    bid,
-    commit,
-    game.over,
-    game.phase,
-    game.turn,
-  ]);
+  }, [autoPlayerTimeoutAct, bid, commit, game.over, game.phase, game.turn]);
 
   const hand = game.hands.player;
-  const cardWidth =
-    width < 390
-      ? GAME_CONFIG.PLAYER_CARD_WIDTH_SMALL
-      : GAME_CONFIG.PLAYER_CARD_WIDTH;
-  const handMaxWidth = Math.max(330, width - 20);
+  const cardWidth = isCompactLandscape
+    ? GAME_CONFIG.PLAYER_CARD_WIDTH_SMALL
+    : GAME_CONFIG.PLAYER_CARD_WIDTH;
+  const handMaxWidth = Math.max(
+    isCompactLandscape ? 300 : 330,
+    width - (isTabletLayout ? 36 : 12),
+  );
   const gap = Math.min(
     cardWidth * 0.46,
     handMaxWidth / Math.max(1, hand.length),
@@ -1968,25 +2010,14 @@ export default function DoudizhuGame() {
   }, [commit, playerCanOperate, playerHasPlayable]);
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <GameHeader
-        title="斗地主"
-        onBack={() => router.back()}
-        onRestart={restart}
-      />
+    <SafeAreaView style={styles.container} edges={game.over ? ["bottom"] : []}>
+      <StatusBar hidden={!game.over} />
+
       <ImageBackground
         source={tableBgImg}
         style={styles.table}
         resizeMode="cover"
       >
-        <View style={styles.roomInfo} pointerEvents="none">
-          <Text style={styles.roomInfoText}>房间号:{GAME_CONFIG.ROOM_NO}</Text>
-          <Text style={styles.roomInfoText}>底:{GAME_CONFIG.BASE_SCORE}</Text>
-          <Text style={styles.roomInfoText}>
-            倍数:{game.multiplier || GAME_CONFIG.INITIAL_MULTIPLIER}
-          </Text>
-        </View>
-
         <View style={styles.topPotArea}>
           <View style={styles.topPotCards}>
             {game.phase === "play"
@@ -1995,9 +2026,14 @@ export default function DoudizhuGame() {
           </View>
         </View>
 
-        <View style={styles.leftSeat}>
+        <View
+          style={[
+            styles.leftSeat,
+            isCompactLandscape && styles.leftSeatCompact,
+          ]}
+        >
           <PlayerBadge
-            name="tiny651"
+            name="人机1号"
             actor="left"
             landlord={game.landlord}
             portrait={portrait1}
@@ -2008,9 +2044,14 @@ export default function DoudizhuGame() {
           <VerticalBackCards count={game.hands.left.length} side="left" />
         </View>
 
-        <View style={styles.rightSeat}>
+        <View
+          style={[
+            styles.rightSeat,
+            isCompactLandscape && styles.rightSeatCompact,
+          ]}
+        >
           <PlayerBadge
-            name="tiny014"
+            name="人机2号"
             actor="right"
             landlord={game.landlord}
             portrait={portrait2}
@@ -2022,25 +2063,40 @@ export default function DoudizhuGame() {
         </View>
 
         <PlayedCards
-          style={styles.leftPlayedZone}
+          style={[
+            styles.leftPlayedZone,
+            isCompactLandscape && styles.leftPlayedZoneCompact,
+          ]}
           cards={game.playedBy?.left || []}
           passText={game.passTextBy?.left}
           align="left"
         />
         <PlayedCards
-          style={styles.rightPlayedZone}
+          style={[
+            styles.rightPlayedZone,
+            isCompactLandscape && styles.rightPlayedZoneCompact,
+          ]}
           cards={game.playedBy?.right || []}
           passText={game.passTextBy?.right}
           align="right"
         />
         <PlayedCards
-          style={styles.playerPlayedZone}
+          style={[
+            styles.playerPlayedZone,
+            isCompactLandscape && styles.playerPlayedZoneCompact,
+          ]}
           cards={game.playedBy?.player || []}
           passText={game.passTextBy?.player}
           align="center"
         />
 
-        <View style={styles.centerInfo} pointerEvents="none">
+        <View
+          style={[
+            styles.centerInfo,
+            isCompactLandscape && styles.centerInfoCompact,
+          ]}
+          pointerEvents="none"
+        >
           <Text style={styles.message}>{game.message}</Text>
           <Text style={styles.targetText}>
             {target
@@ -2057,7 +2113,12 @@ export default function DoudizhuGame() {
           </Text>
         </View>
 
-        <View style={styles.selfArea}>
+        <View
+          style={[
+            styles.selfArea,
+            isCompactLandscape && styles.selfAreaCompact,
+          ]}
+        >
           <PlayerBadge
             name="tiny882"
             actor="player"
@@ -2072,7 +2133,11 @@ export default function DoudizhuGame() {
         <View
           ref={handContainerRef}
           onLayout={updateHandMeasure}
-          style={[styles.hand, { width: handWidth }]}
+          style={[
+            styles.hand,
+            isCompactLandscape && styles.handCompact,
+            { width: handWidth },
+          ]}
           {...handPanResponder.panHandlers}
         >
           {hand.map((card, i) => {
@@ -2113,30 +2178,17 @@ export default function DoudizhuGame() {
             onYes={() => bid(true)}
           />
         ) : (
-          <View style={styles.buttons}>
-            <Action
-              text="提示"
-              onPress={hint}
-              disabled={!playerCanOperate || !playerHasPlayable}
-            />
-            <Action
-              text="出牌"
-              onPress={playSelected}
-              disabled={!selectedCanPlay}
-            />
-            <Action
-              text="不出"
-              onPress={pass}
-              disabled={!canPass || game.over}
-            />
-          </View>
+          <PlayControls
+            countdown={game.countdown ?? GAME_CONFIG.TURN_SECONDS}
+            onHint={hint}
+            onPlay={playSelected}
+            onPass={pass}
+            hintDisabled={!playerCanOperate || !playerHasPlayable}
+            playDisabled={!selectedCanPlay}
+            passDisabled={!canPass || game.over}
+            compact={isCompactLandscape}
+          />
         )}
-
-        {game.phase === "play" && game.turn === "player" && !game.over ? (
-          <View style={styles.bottomClock} pointerEvents="none">
-            <Clock count={game.countdown ?? GAME_CONFIG.TURN_SECONDS} small />
-          </View>
-        ) : null}
 
         <GameResultOverlay
           visible={game.over}
@@ -2156,7 +2208,10 @@ export default function DoudizhuGame() {
           primaryLabel="再来一局"
           onPrimaryPress={restart}
           secondaryLabel="返回详情"
-          onSecondaryPress={() => router.back()}
+          onSecondaryPress={() => {
+            unlockOrientationAsync();
+            router.back();
+          }}
         />
       </ImageBackground>
     </SafeAreaView>
@@ -2232,6 +2287,26 @@ function BidControls({ countdown, onNo, onYes }) {
           resizeMode="contain"
         />
       </Pressable>
+    </View>
+  );
+}
+
+function PlayControls({
+  countdown,
+  onHint,
+  onPlay,
+  onPass,
+  hintDisabled,
+  playDisabled,
+  passDisabled,
+  compact,
+}) {
+  return (
+    <View style={[styles.playControls, compact && styles.playControlsCompact]}>
+      <Action text="提示" onPress={onHint} disabled={hintDisabled} />
+      <Action text="出牌" onPress={onPlay} disabled={playDisabled} />
+      <Clock count={countdown} />
+      <Action text="不出" onPress={onPass} disabled={passDisabled} />
     </View>
   );
 }
@@ -2547,7 +2622,7 @@ const styles = StyleSheet.create({
   leftSeat: {
     position: "absolute",
     left: 22,
-    top: 165,
+    top: 118,
     width: 150,
     height: 410,
     zIndex: 12,
@@ -2555,7 +2630,7 @@ const styles = StyleSheet.create({
   rightSeat: {
     position: "absolute",
     right: 22,
-    top: 165,
+    top: 118,
     width: 150,
     height: 410,
     zIndex: 12,
@@ -2756,6 +2831,23 @@ const styles = StyleSheet.create({
     gap: 44,
     zIndex: 45,
   },
+  playControls: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 210,
+    height: 76,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 18,
+    zIndex: 45,
+  },
+  playControlsCompact: {
+    bottom: 172,
+    height: 66,
+    gap: 10,
+  },
   bidAssetButton: {
     width: 116,
     height: 58,
@@ -2800,8 +2892,51 @@ const styles = StyleSheet.create({
     bottom: 16,
     zIndex: 42,
   },
+  leftSeatCompact: {
+    top: 70,
+    left: 10,
+  },
+  rightSeatCompact: {
+    top: 70,
+    right: 10,
+  },
+  centerInfoCompact: {
+    top: 66,
+    left: 128,
+    right: 128,
+  },
+  leftPlayedZoneCompact: {
+    left: 205,
+    top: 112,
+    width: 210,
+  },
+  rightPlayedZoneCompact: {
+    right: 205,
+    top: 112,
+    width: 210,
+  },
+  playerPlayedZoneCompact: {
+    bottom: 165,
+  },
+  selfAreaCompact: {
+    left: 10,
+    bottom: 44,
+  },
+  handCompact: {
+    bottom: 38,
+    height: 124,
+  },
+  buttonsCompact: {
+    bottom: 4,
+    left: 10,
+    right: 10,
+  },
+  bottomClockCompact: {
+    left: 50,
+    bottom: 7,
+  },
   action: {
-    flex: 1,
+    width: 104,
     height: 46,
     alignItems: "center",
     justifyContent: "center",
