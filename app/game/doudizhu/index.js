@@ -743,29 +743,6 @@ function allComboCandidates(cards) {
       return a.combo.main - b.combo.main;
     });
 }
-function findBestPlay(hand, target) {
-  const candidates = allComboCandidates(hand).filter((item) =>
-    canBeat(item.combo, target),
-  );
-  if (!candidates.length) return null;
-  if (!target)
-    return (
-      candidates.find(
-        (i) => i.combo.type !== "bomb" && i.combo.type !== "nuke",
-      ) || candidates[0]
-    );
-  return (
-    candidates.find(
-      (i) => i.combo.type === target.type && i.combo.count === target.count,
-    ) || candidates[0]
-  );
-}
-
-const AI_LEVEL_META = {
-  rule: { label: "规则 AI", short: "规则" },
-  weight: { label: "权重 AI", short: "权重" },
-  strategy: { label: "策略权重 AI", short: "策略" },
-};
 
 const AI_DIFFICULTY_LEVEL = {
   easy: "rule",
@@ -1393,6 +1370,7 @@ export default function DoudizhuGame() {
       playSound("bg", { silentMissing: true });
     }
   }, [playSound]);
+
   const restart = useCallback(() => {
     lockLandscapeAsync();
 
@@ -1747,10 +1725,6 @@ export default function DoudizhuGame() {
     }
     commit();
   }, [commit, playSound]);
-  const clearSelected = useCallback(() => {
-    ref.current.selected = new Set();
-    commit();
-  }, [commit]);
 
   const selectCardByHandX = useCallback(
     (x, mode = "add") => {
@@ -1795,14 +1769,6 @@ export default function DoudizhuGame() {
       commit();
     },
     [commit],
-  );
-
-  const selectCardByPageX = useCallback(
-    (pageX) => {
-      const x = pageX - handPageXRef.current;
-      selectCardByHandX(x, "add");
-    },
-    [selectCardByHandX],
   );
 
   const updateHandMeasure = useCallback(() => {
@@ -2107,7 +2073,6 @@ export default function DoudizhuGame() {
     [gap, handWidth, getHandIndexByPageX, selectCardByHandX, updateHandMeasure],
   );
 
-  const target = game.lastActor === "player" ? null : game.last;
   const playerCanOperate =
     game.phase === "play" && game.turn === "player" && !game.over;
   const playerBestPlayable = useMemo(() => {
@@ -2274,7 +2239,7 @@ export default function DoudizhuGame() {
                     style={{
                       position: "absolute",
                       left: i * gap,
-                      bottom: selected ? 28 : 0,
+                      bottom: selected ? 18 : 0,
                       /**
                        * 选中的牌不再额外提高 zIndex。
                        * 原来的 +80 会让弹起的牌压住下面/旁边的牌。
@@ -2527,19 +2492,6 @@ function PlayerBadge({
       </View>
       <Text style={styles.name}>{name}</Text>
       <Text style={styles.count}>剩 {count}</Text>
-      {turn ? <Text style={styles.turnTag}>出牌中</Text> : null}
-    </View>
-  );
-}
-function OpponentBackCards({ count }) {
-  const shown = Math.min(count, 12);
-  return (
-    <View style={[styles.aiBacks, { width: Math.max(30, shown * 5 + 32) }]}>
-      {Array.from({ length: shown }).map((_, index) => (
-        <View key={index} style={[styles.aiBackCard, { left: index * 5 }]}>
-          <CardBack small />
-        </View>
-      ))}
     </View>
   );
 }
@@ -2789,7 +2741,7 @@ const styles = StyleSheet.create({
   landlordIcon: {
     position: "absolute",
     right: -5,
-    bottom: -3,
+    bottom: -2.5,
     width: 40,
     height: 34,
   },
@@ -2797,7 +2749,7 @@ const styles = StyleSheet.create({
     color: "#ffe17a",
     fontWeight: "900",
     marginTop: 2,
-    fontSize: 12,
+    fontSize: 16,
     textShadowColor: "rgba(0,0,0,0.45)",
     textShadowRadius: 2,
   },
