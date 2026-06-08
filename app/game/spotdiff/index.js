@@ -44,8 +44,8 @@ const LEVELS = [
     id: 1,
     title: "汤姆和杰瑞",
     theme: "卡通",
-    origin: require("./img/1.png"),
-    diff: require("./img/1_diff.png"),
+    origin: require("./img/1.jpg"),
+    diff: require("./img/1_diff.jpg"),
     diffPoints: [
       { x: 366, y: 151 },
       { x: 203, y: 70 },
@@ -60,8 +60,8 @@ const LEVELS = [
     id: 2,
     title: "疯狂动物城",
     theme: "卡通",
-    origin: require("./img/2.png"),
-    diff: require("./img/2_diff.png"),
+    origin: require("./img/2.jpg"),
+    diff: require("./img/2_diff.jpg"),
     diffPoints: [
       // 1. 左上角招牌 DMV → EMV
       { x: 79, y: 28 },
@@ -96,8 +96,8 @@ const LEVELS = [
     id: 3,
     title: "辛普森·打车",
     theme: "卡通",
-    origin: require("./img/3.png"),
-    diff: require("./img/3_diff.png"),
+    origin: require("./img/3.jpg"),
+    diff: require("./img/3_diff.jpg"),
     diffPoints: [
       // 1. 路牌：汽车标志 → P字停车标志ok
       { x: 61, y: 121 },
@@ -128,8 +128,8 @@ const LEVELS = [
     id: 4,
     title: "糖果屋找不同",
     theme: "卡通",
-    origin: require("./img/4.png"),
-    diff: require("./img/4_diff.png"),
+    origin: require("./img/4.jpg"),
+    diff: require("./img/4_diff.jpg"),
     diffPoints: [
       // 1. 冰淇淋顶部：粉色糖粒 → 绿色糖粒
       { x: 173, y: 48 },
@@ -162,8 +162,8 @@ const LEVELS = [
     id: 5,
     title: "蜡笔小新的家",
     theme: "动漫",
-    origin: require("./img/5.png"),
-    diff: require("./img/5_diff.png"),
+    origin: require("./img/5.jpg"),
+    diff: require("./img/5_diff.jpg"),
     diffPoints: [
       // 1. 晾衣绳颜色
       { x: 401, y: 145 },
@@ -184,8 +184,8 @@ const LEVELS = [
     id: 6,
     title: "复古街景",
     theme: "写实",
-    origin: require("./img/6.png"),
-    diff: require("./img/6_diff.png"),
+    origin: require("./img/6.jpg"),
+    diff: require("./img/6_diff.jpg"),
     diffPoints: [
       // 1. 店铺招牌："1988" → "1985"
       { x: 736, y: 76 },
@@ -210,8 +210,8 @@ const LEVELS = [
     id: 7,
     title: "猪猪古风",
     theme: "卡通",
-    origin: require("./img/7.png"),
-    diff: require("./img/7_diff.png"),
+    origin: require("./img/7.jpg"),
+    diff: require("./img/7_diff.jpg"),
     diffPoints: [
       // 1. 桌子上的玩偶颜色：粉色玩偶 → 绿色玩偶
       { x: 95, y: 225 },
@@ -230,8 +230,8 @@ const LEVELS = [
     id: 8,
     title: "蜡笔小新·昆虫版",
     theme: "动漫",
-    origin: require("./img/8.png"),
-    diff: require("./img/8_diff.png"),
+    origin: require("./img/8.jpg"),
+    diff: require("./img/8_diff.jpg"),
     diffPoints: [
       // 1. 左下角花瓣颜色：绿色 → 紫色
       { x: 15, y: 492 },
@@ -254,8 +254,8 @@ const LEVELS = [
     id: 9,
     title: "极地度假",
     theme: "卡通",
-    origin: require("./img/9.png"),
-    diff: require("./img/9_diff.png"),
+    origin: require("./img/9.jpg"),
+    diff: require("./img/9_diff.jpg"),
     diffPoints: [
       // 1. 冰箱文字：位置/细节差异
       { x: 136, y: 17 },
@@ -288,8 +288,8 @@ const LEVELS = [
     id: 10,
     title: "猫狗钓鱼",
     theme: "卡通",
-    origin: require("./img/10.png"),
-    diff: require("./img/10_diff.png"),
+    origin: require("./img/10.jpg"),
+    diff: require("./img/10_diff.jpg"),
     diffPoints: [
       // 1. 小猫帽子上的蝴蝶结：在帽子前面 → 在帽子侧面
       { x: 93, y: 84 },
@@ -320,8 +320,8 @@ const LEVELS = [
     id: 11,
     title: "蜡笔小新全家福",
     theme: "动漫",
-    origin: require("./img/11.png"),
-    diff: require("./img/11_diff.png"),
+    origin: require("./img/11.jpg"),
+    diff: require("./img/11_diff.jpg"),
     diffPoints: [
       // 1. 桌上的餐盘：有餐盘 → 无餐盘
       { x: 125, y: 408 },
@@ -342,8 +342,8 @@ const LEVELS = [
     id: 12,
     title: "小新的客厅",
     theme: "动漫",
-    origin: require("./img/12.png"),
-    diff: require("./img/12_diff.png"),
+    origin: require("./img/12.jpg"),
+    diff: require("./img/12_diff.jpg"),
     diffPoints: [
       // 1. 左上角标题旁：有文字提示 → 无文字提示
       { x: 42, y: 49 },
@@ -370,8 +370,8 @@ const LEVELS = [
     id: 13,
     title: "春日花店",
     theme: "治愈",
-    origin: require("./img/13.png"),
-    diff: require("./img/13_diff.png"),
+    origin: require("./img/13.jpg"),
+    diff: require("./img/13_diff.jpg"),
     diffPoints: [
       // 1. 粉色郁金香：粉色
       { x: 40, y: 262 },
@@ -400,8 +400,8 @@ const LEVELS = [
     id: 14,
     title: "城市遛狗",
     theme: "卡通",
-    origin: require("./img/14.png"),
-    diff: require("./img/14_diff.png"),
+    origin: require("./img/14.jpg"),
+    diff: require("./img/14_diff.jpg"),
     diffPoints: [
       // 1. 女士的腰带：无腰带 → 有棕色腰带
       { x: 214, y: 70 },
