@@ -19,29 +19,24 @@ import GameResultOverlay from "../../../components/game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
 
 //前端素材
-const tableBgImg = require("./assets/resources/table_bg_1.jpg");
-const cardAtlasImg = require("./assets/resources/UI/card/card.png");
+const tableBgImg = require("./img/table_bg_1.jpg");
+const cardAtlasImg = require("./img/card.png");
 
-const portrait1 = require("./assets/resources/UI/headimage/avatar_1.png");
-const portrait2 = require("./assets/resources/UI/headimage/avatar_2.png");
-const portrait3 = require("./assets/resources/UI/headimage/avatar_3.png");
-const landlordImg = require("./assets/resources/UI/headimage/img_Card_dizhu.png");
+const portrait1 = require("./img/avatar_1.jpg"); // 左农民头像
+const portrait2 = require("./img/avatar_2.jpg"); // 右农民头像
+const portrait3 = require("./img/avatar_3.jpg"); // 地主头像
+const landlordImg = require("./img/img_Card_dizhu.png");
 
-const roomAvatarFrameImg = require("./assets/resources/UI/room_touxiang.png");
-const roomMoneyFrameImg = require("./assets/resources/UI/room_money_frame.png");
-const btnHappy2Img = require("./assets/resources/UI/btn_happy_2.png");
-const btnHappy3Img = require("./assets/resources/UI/btn_happy_3.png");
-const btnHappy4Img = require("./assets/resources/UI/btn_happy_4.png");
-const btnQuickStartImg = require("./assets/resources/UI/button/login_btn_quickStart.png");
+const roomAvatarFrameImg = require("./img/frame_vip.png");
+const btnQuickStartImg = require("./img/login_btn_quickStart.png");
 
 // button 目录按钮资源。抢地主、闹钟、出牌、提示等
-const btnNoCallImg = require("./assets/resources/UI/button/btn_bujiao.png");
-const btnPlayImg = require("./assets/resources/UI/button/btn_chupai.png");
-const btnTipImg = require("./assets/resources/UI/button/btn_tisji.png");
-const btnNoRobImg = require("./assets/resources/UI/button/buqiangzhuang.png");
-const btnRobImg = require("./assets/resources/UI/button/qiangzhuang.png");
-const clockImg = require("./assets/resources/UI/button/clock.png");
-const btnTravelerImg = require("./assets/resources/UI/button/btn_ traveler.png");
+const btnNoCallImg = require("./img/btn_bujiao.png");
+const btnPlayImg = require("./img/btn_chupai.png");
+const btnTipImg = require("./img/btn_tisji.png");
+const btnNoRobImg = require("./img/buqiangzhuang.png");
+const btnRobImg = require("./img/qiangzhuang.png");
+const clockImg = require("./img/clock.png");
 
 /**
  * card.plist 里的每张牌坐标。
@@ -168,75 +163,75 @@ const CARD_BACK_FRAME = "card_55.png";
 
 const SOUND_SOURCES = {
   // 单张语音包: sole_1 ~ sole_15
-  sole_1: require("./assets/sounds/1.mp3"),
-  sole_2: require("./assets/sounds/2.mp3"),
-  sole_3: require("./assets/sounds/3.mp3"),
-  sole_4: require("./assets/sounds/4.mp3"),
-  sole_5: require("./assets/sounds/5.mp3"),
-  sole_6: require("./assets/sounds/6.mp3"),
-  sole_7: require("./assets/sounds/7.mp3"),
-  sole_8: require("./assets/sounds/8.mp3"),
-  sole_9: require("./assets/sounds/9.mp3"),
-  sole_10: require("./assets/sounds/10.mp3"),
-  sole_11: require("./assets/sounds/J.mp3"),
-  sole_12: require("./assets/sounds/Q.mp3"),
-  sole_13: require("./assets/sounds/K.mp3"),
-  sole_14: require("./assets/sounds/small_joker.mp3"),
-  sole_15: require("./assets/sounds/big_joker.mp3"),
+  sole_1: require("./sounds/1.mp3"),
+  sole_2: require("./sounds/2.mp3"),
+  sole_3: require("./sounds/3.mp3"),
+  sole_4: require("./sounds/4.mp3"),
+  sole_5: require("./sounds/5.mp3"),
+  sole_6: require("./sounds/6.mp3"),
+  sole_7: require("./sounds/7.mp3"),
+  sole_8: require("./sounds/8.mp3"),
+  sole_9: require("./sounds/9.mp3"),
+  sole_10: require("./sounds/10.mp3"),
+  sole_11: require("./sounds/J.mp3"),
+  sole_12: require("./sounds/Q.mp3"),
+  sole_13: require("./sounds/K.mp3"),
+  sole_14: require("./sounds/small_joker.mp3"),
+  sole_15: require("./sounds/big_joker.mp3"),
 
   // 对子语音包: pair_1 ~ pair_13
-  pair_1: require("./assets/sounds/pair_1.mp3"),
-  pair_2: require("./assets/sounds/pair_2.mp3"),
-  pair_3: require("./assets/sounds/pair_3.mp3"),
-  pair_4: require("./assets/sounds/pair_4.mp3"),
-  pair_5: require("./assets/sounds/pair_5.mp3"),
-  pair_6: require("./assets/sounds/pair_6.mp3"),
-  pair_7: require("./assets/sounds/pair_7.mp3"),
-  pair_8: require("./assets/sounds/pair_8.mp3"),
-  pair_9: require("./assets/sounds/pair_9.mp3"),
-  pair_10: require("./assets/sounds/pair_10.mp3"),
-  pair_11: require("./assets/sounds/pair_J.mp3"),
-  pair_12: require("./assets/sounds/pair_Q.mp3"),
-  pair_13: require("./assets/sounds/pair_K.mp3"),
+  pair_1: require("./sounds/pair_1.mp3"),
+  pair_2: require("./sounds/pair_2.mp3"),
+  pair_3: require("./sounds/pair_3.mp3"),
+  pair_4: require("./sounds/pair_4.mp3"),
+  pair_5: require("./sounds/pair_5.mp3"),
+  pair_6: require("./sounds/pair_6.mp3"),
+  pair_7: require("./sounds/pair_7.mp3"),
+  pair_8: require("./sounds/pair_8.mp3"),
+  pair_9: require("./sounds/pair_9.mp3"),
+  pair_10: require("./sounds/pair_10.mp3"),
+  pair_11: require("./sounds/pair_J.mp3"),
+  pair_12: require("./sounds/pair_Q.mp3"),
+  pair_13: require("./sounds/pair_K.mp3"),
 
   // 三张语音包:  tuple_1 ~ tuple_13
-  tuple_1: require("./assets/sounds/tuple_1.mp3"),
-  tuple_2: require("./assets/sounds/tuple_2.mp3"),
-  tuple_3: require("./assets/sounds/tuple_3.mp3"),
-  tuple_4: require("./assets/sounds/tuple_4.mp3"),
-  tuple_5: require("./assets/sounds/tuple_5.mp3"),
-  tuple_6: require("./assets/sounds/tuple_6.mp3"),
-  tuple_7: require("./assets/sounds/tuple_7.mp3"),
-  tuple_8: require("./assets/sounds/tuple_8.mp3"),
-  tuple_9: require("./assets/sounds/tuple_9.mp3"),
-  tuple_10: require("./assets/sounds/tuple_10.mp3"),
-  tuple_11: require("./assets/sounds/tuple_J.mp3"),
-  tuple_12: require("./assets/sounds/tuple_Q.mp3"),
-  tuple_13: require("./assets/sounds/tuple_K.mp3"),
+  tuple_1: require("./sounds/tuple_1.mp3"),
+  tuple_2: require("./sounds/tuple_2.mp3"),
+  tuple_3: require("./sounds/tuple_3.mp3"),
+  tuple_4: require("./sounds/tuple_4.mp3"),
+  tuple_5: require("./sounds/tuple_5.mp3"),
+  tuple_6: require("./sounds/tuple_6.mp3"),
+  tuple_7: require("./sounds/tuple_7.mp3"),
+  tuple_8: require("./sounds/tuple_8.mp3"),
+  tuple_9: require("./sounds/tuple_9.mp3"),
+  tuple_10: require("./sounds/tuple_10.mp3"),
+  tuple_11: require("./sounds/tuple_J.mp3"),
+  tuple_12: require("./sounds/tuple_Q.mp3"),
+  tuple_13: require("./sounds/tuple_K.mp3"),
 
   // 组合牌型 / 叫分 / 系统音效
-  bomb: require("./assets/sounds/bomb.mp3"),
-  nuke: require("./assets/sounds/nuke.mp3"),
-  chain: require("./assets/sounds/chain.mp3"),
-  pair_chain: require("./assets/sounds/pair_chain.mp3"),
-  four_with_two: require("./assets/sounds/four_with_two.mp3"),
-  four_with_pairs: require("./assets/sounds/four_with_pairs.mp3"),
-  plane: require("./assets/sounds/plane.mp3"),
-  plane_with_wing: require("./assets/sounds/plane_with_wing.mp3"),
-  tuple_with_sole: require("./assets/sounds/tuple_with_sole.mp3"),
-  tuple_with_pair: require("./assets/sounds/tuple_with_pair.mp3"),
-  discard: require("./assets/sounds/discard.mp3"),
-  alarm: require("./assets/sounds/alarm.mp3"),
+  bomb: require("./sounds/bomb.mp3"),
+  nuke: require("./sounds/nuke.mp3"),
+  chain: require("./sounds/chain.mp3"),
+  pair_chain: require("./sounds/pair_chain.mp3"),
+  four_with_two: require("./sounds/four_with_two.mp3"),
+  four_with_pairs: require("./sounds/four_with_pairs.mp3"),
+  plane: require("./sounds/plane.mp3"),
+  plane_with_wing: require("./sounds/plane_with_wing.mp3"),
+  tuple_with_sole: require("./sounds/tuple_with_sole.mp3"),
+  tuple_with_pair: require("./sounds/tuple_with_pair.mp3"),
+  discard: require("./sounds/discard.mp3"),
+  alarm: require("./sounds/alarm.mp3"),
 
   // 当前是“抢地主 / 不抢”玩法，不使用 1/2/3 分叫分音效。
-  rob_landlord: require("./assets/sounds/woman_jiao_di_zhu.ogg"),
-  no_rob_landlord: require("./assets/sounds/woman_bu_jiao.ogg"),
+  rob_landlord: require("./sounds/woman_jiao_di_zhu.ogg"),
+  no_rob_landlord: require("./sounds/woman_bu_jiao.ogg"),
 
-  bg: require("./assets/sounds/bg.mp3"),
-  win: require("./assets/sounds/win.mp3"),
-  lose: require("./assets/sounds/lose.mp3"),
-  deal: require("./assets/sounds/fapai.mp3"),
-  tiny_start: require("./assets/sounds/start.mp3"),
+  bg: require("./sounds/bg.mp3"),
+  win: require("./sounds/win.mp3"),
+  lose: require("./sounds/lose.mp3"),
+  deal: require("./sounds/fapai.mp3"),
+  tiny_start: require("./sounds/start.mp3"),
 };
 
 const OPTIONAL_SOUND_NAMES = new Set(["bg"]);
@@ -344,7 +339,48 @@ const GAME_CONFIG = {
 
 const REWARD = GAME_CONFIG.REWARD;
 const PLAYERS = ["player", "left", "right"];
-const PLAYER_NAME = { player: "你", left: "AI人机1号", right: "AI人机2号" };
+const PLAYER_NAME = { player: "你", left: "人机甲", right: "人机乙" };
+const AI_RANDOM_NAMES = [
+  "阿福",
+  "小虎",
+  "老王",
+  "阿明",
+  "小七",
+  "二狗",
+  "大牛",
+  "铁柱",
+  "小宝",
+  "阿飞",
+  "老赵",
+  "小林",
+  "阿强",
+  "小陈",
+  "老李",
+  "阿杰",
+  "小白",
+  "阿龙",
+  "小凯",
+  "老周",
+];
+
+function randomAiName(used = new Set()) {
+  const pool = AI_RANDOM_NAMES.filter(
+    (name) => !used.has(name) && name.length <= 4,
+  );
+  const name = pool[Math.floor(Math.random() * pool.length)] || "人机";
+  used.add(name);
+  return name;
+}
+
+function makePlayerNames() {
+  const used = new Set();
+  return {
+    player: "你",
+    left: randomAiName(used),
+    right: randomAiName(used),
+  };
+}
+
 const RANKS = [
   "3",
   "4",
@@ -400,8 +436,8 @@ const SOUND_CATEGORY = {
 function nextActor(actor) {
   return actor === "player" ? "left" : actor === "left" ? "right" : "player";
 }
-function actorLabel(actor) {
-  return PLAYER_NAME[actor] || actor;
+function actorLabel(actor, g) {
+  return g?.names?.[actor] || PLAYER_NAME[actor] || actor;
 }
 function createDeck() {
   const cards = [];
@@ -1041,6 +1077,7 @@ function makeGame() {
   return {
     // ready：进入牌桌但还没开始；dealing：逐张发牌；bid：抢地主；play：正式出牌。
     phase: "ready",
+    names: makePlayerNames(),
     landlord: null,
     hands: { player: [], left: [], right: [] },
     pendingHands: prepared.hands,
@@ -1068,6 +1105,7 @@ function makeGame() {
 function cloneGame(g) {
   return {
     ...g,
+    names: { ...(g.names || PLAYER_NAME) },
     selected: new Set(g.selected),
     table: [...g.table],
     playedBy: {
@@ -1098,6 +1136,24 @@ function removeCards(hand, cards) {
   const ids = new Set(cards.map((c) => c.id));
   return hand.filter((c) => !ids.has(c.id));
 }
+function portraitForActor(actor, landlord) {
+  const farmerA = portrait1;
+  const farmerB = portrait2;
+  const landlordPortrait = portrait3;
+
+  if (landlord && actor === landlord) return landlordPortrait;
+
+  if (!landlord) {
+    if (actor === "right") return farmerB;
+    return farmerA;
+  }
+
+  const farmers = PLAYERS.filter((player) => player !== landlord);
+  const farmerIndex = Math.max(0, farmers.indexOf(actor));
+
+  return farmerIndex % 2 === 0 ? farmerA : farmerB;
+}
+
 function soundForCombo(combo) {
   if (!combo) return "discard";
   const cat = SOUND_CATEGORY[combo.cards[0].rank];
@@ -1352,6 +1408,7 @@ export default function DoudizhuGame() {
     if (g.phase !== "ready") return;
 
     const prepared = prepareDealData();
+    g.names = makePlayerNames();
     g.phase = "dealing";
     g.landlord = null;
     g.hands = { player: [], left: [], right: [] };
@@ -1519,7 +1576,7 @@ export default function DoudizhuGame() {
       g.playedBy = { player: [], left: [], right: [] };
       g.passTextBy = { player: "", left: "", right: "" };
       g.countdown = GAME_CONFIG.TURN_SECONDS;
-      g.message = `${actorLabel(landlord)} 是地主，${actorLabel(landlord)} 先出牌`;
+      g.message = `${actorLabel(landlord, g)} 是地主，${actorLabel(landlord, g)} 先出牌`;
       commit();
     },
     [commit, playSound],
@@ -1579,9 +1636,9 @@ export default function DoudizhuGame() {
       g.lastActor = actor;
       g.passCount = 0;
       g.selected = new Set();
-      g.history.unshift(`${actorLabel(actor)}：${comboName(c)}`);
+      g.history.unshift(`${actorLabel(actor, g)}：${comboName(c)}`);
       g.history = g.history.slice(0, 4);
-      g.message = `${actorLabel(actor)} 出牌：${comboName(c)}`;
+      g.message = `${actorLabel(actor, g)} 出牌：${comboName(c)}`;
       playSound(soundForCombo(c));
       if (finishIfNeeded(actor)) {
         commit();
@@ -1818,9 +1875,9 @@ export default function DoudizhuGame() {
         g.playedBy[actor] = [];
         g.passTextBy[actor] = "不出";
         g.passCount += 1;
-        g.history.unshift(`${actorLabel(actor)}：不出`);
+        g.history.unshift(`${actorLabel(actor, g)}：不出`);
         g.history = g.history.slice(0, 4);
-        g.message = `${actorLabel(actor)} 保护队友大牌，不出`;
+        g.message = `${actorLabel(actor, g)} 保护队友大牌，不出`;
         playSound("discard");
 
         if (g.passCount >= 2) {
@@ -1830,7 +1887,7 @@ export default function DoudizhuGame() {
           g.table = [];
           g.playedBy = { player: [], left: [], right: [] };
           g.passTextBy = { player: "", left: "", right: "" };
-          g.message = `新一轮，${actorLabel(nextActor(actor))} 出牌`;
+          g.message = `新一轮，${actorLabel(nextActor(actor), g)} 出牌`;
         }
 
         g.turn = nextActor(actor);
@@ -1857,9 +1914,9 @@ export default function DoudizhuGame() {
         g.playedBy[actor] = [];
         g.passTextBy[actor] = "不出";
         g.passCount += 1;
-        g.history.unshift(`${actorLabel(actor)}：不出`);
+        g.history.unshift(`${actorLabel(actor, g)}：不出`);
         g.history = g.history.slice(0, 4);
-        g.message = `${actorLabel(actor)} 不出`;
+        g.message = `${actorLabel(actor, g)} 不出`;
         playSound("discard");
         if (g.passCount >= 2) {
           g.last = null;
@@ -1868,7 +1925,7 @@ export default function DoudizhuGame() {
           g.table = [];
           g.playedBy = { player: [], left: [], right: [] };
           g.passTextBy = { player: "", left: "", right: "" };
-          g.message = `新一轮，${actorLabel(nextActor(actor))} 出牌`;
+          g.message = `新一轮，${actorLabel(nextActor(actor), g)} 出牌`;
         }
         g.turn = nextActor(actor);
         g.countdown = GAME_CONFIG.TURN_SECONDS;
@@ -2111,127 +2168,127 @@ export default function DoudizhuGame() {
         resizeMode="cover"
       >
         {game.phase !== "ready" ? (
-          <View style={styles.topPotArea}>
-            <View style={styles.topPotCards}>
-              {game.phase === "play"
-                ? game.pot.map((c) => <Card key={c.id} card={c} small />)
-                : [0, 1, 2].map((i) => <CardBack key={i} small />)}
+          <>
+            <View style={styles.topPotArea}>
+              <View style={styles.topPotCards}>
+                {game.phase === "play"
+                  ? game.pot.map((c) => <Card key={c.id} card={c} small />)
+                  : [0, 1, 2].map((i) => <CardBack key={i} small />)}
+              </View>
             </View>
-          </View>
+
+            <View
+              style={[
+                styles.leftSeat,
+                isCompactLandscape && styles.leftSeatCompact,
+              ]}
+            >
+              <PlayerBadge
+                name={game.names?.left || PLAYER_NAME.left}
+                actor="left"
+                landlord={game.landlord}
+                portrait={portraitForActor("left", game.landlord)}
+                count={game.hands.left.length}
+                turn={game.turn === "left"}
+              />
+              <VerticalBackCards count={game.hands.left.length} side="left" />
+            </View>
+
+            <View
+              style={[
+                styles.rightSeat,
+                isCompactLandscape && styles.rightSeatCompact,
+              ]}
+            >
+              <PlayerBadge
+                name={game.names?.right || PLAYER_NAME.right}
+                actor="right"
+                landlord={game.landlord}
+                portrait={portraitForActor("right", game.landlord)}
+                count={game.hands.right.length}
+                turn={game.turn === "right"}
+              />
+              <VerticalBackCards count={game.hands.right.length} side="right" />
+            </View>
+
+            <PlayedCards
+              style={[
+                styles.leftPlayedZone,
+                isCompactLandscape && styles.leftPlayedZoneCompact,
+              ]}
+              cards={game.playedBy?.left || []}
+              passText={game.passTextBy?.left}
+              align="left"
+            />
+            <PlayedCards
+              style={[
+                styles.rightPlayedZone,
+                isCompactLandscape && styles.rightPlayedZoneCompact,
+              ]}
+              cards={game.playedBy?.right || []}
+              passText={game.passTextBy?.right}
+              align="right"
+            />
+            <PlayedCards
+              style={[
+                styles.playerPlayedZone,
+                isCompactLandscape && styles.playerPlayedZoneCompact,
+              ]}
+              cards={game.playedBy?.player || []}
+              passText={game.passTextBy?.player}
+              align="center"
+            />
+            <View
+              style={[
+                styles.selfArea,
+                isCompactLandscape && styles.selfAreaCompact,
+              ]}
+            >
+              <PlayerBadge
+                name={game.names?.player || "你"}
+                actor="player"
+                landlord={game.landlord}
+                portrait={portraitForActor("player", game.landlord)}
+                count={game.hands.player.length}
+                turn={game.turn === "player"}
+                self
+              />
+            </View>
+
+            <View
+              ref={handContainerRef}
+              onLayout={updateHandMeasure}
+              style={[
+                styles.hand,
+                isCompactLandscape && styles.handCompact,
+                { width: handWidth },
+              ]}
+              {...handPanResponder.panHandlers}
+            >
+              {hand.map((card, i) => {
+                const selected = game.selected.has(card.id);
+                return (
+                  <Pressable
+                    key={card.id}
+                    onPress={() => toggle(card)}
+                    style={{
+                      position: "absolute",
+                      left: i * gap,
+                      bottom: selected ? 28 : 0,
+                      /**
+                       * 选中的牌不再额外提高 zIndex。
+                       * 原来的 +80 会让弹起的牌压住下面/旁边的牌。
+                       */
+                      zIndex: i,
+                    }}
+                  >
+                    <Card card={card} width={cardWidth} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
         ) : null}
-
-        <View
-          style={[
-            styles.leftSeat,
-            isCompactLandscape && styles.leftSeatCompact,
-          ]}
-        >
-          <PlayerBadge
-            name="人机1号"
-            actor="left"
-            landlord={game.landlord}
-            portrait={portrait1}
-            count={game.hands.left.length}
-            turn={game.turn === "left"}
-            aiLevel={aiLevels.left}
-          />
-          <VerticalBackCards count={game.hands.left.length} side="left" />
-        </View>
-
-        <View
-          style={[
-            styles.rightSeat,
-            isCompactLandscape && styles.rightSeatCompact,
-          ]}
-        >
-          <PlayerBadge
-            name="人机2号"
-            actor="right"
-            landlord={game.landlord}
-            portrait={portrait2}
-            count={game.hands.right.length}
-            turn={game.turn === "right"}
-            aiLevel={aiLevels.right}
-          />
-          <VerticalBackCards count={game.hands.right.length} side="right" />
-        </View>
-
-        <PlayedCards
-          style={[
-            styles.leftPlayedZone,
-            isCompactLandscape && styles.leftPlayedZoneCompact,
-          ]}
-          cards={game.playedBy?.left || []}
-          passText={game.passTextBy?.left}
-          align="left"
-        />
-        <PlayedCards
-          style={[
-            styles.rightPlayedZone,
-            isCompactLandscape && styles.rightPlayedZoneCompact,
-          ]}
-          cards={game.playedBy?.right || []}
-          passText={game.passTextBy?.right}
-          align="right"
-        />
-        <PlayedCards
-          style={[
-            styles.playerPlayedZone,
-            isCompactLandscape && styles.playerPlayedZoneCompact,
-          ]}
-          cards={game.playedBy?.player || []}
-          passText={game.passTextBy?.player}
-          align="center"
-        />
-        <View
-          style={[
-            styles.selfArea,
-            isCompactLandscape && styles.selfAreaCompact,
-          ]}
-        >
-          <PlayerBadge
-            name="玩家"
-            actor="player"
-            landlord={game.landlord}
-            portrait={portrait3}
-            count={game.hands.player.length}
-            turn={game.turn === "player"}
-            self
-          />
-        </View>
-
-        <View
-          ref={handContainerRef}
-          onLayout={updateHandMeasure}
-          style={[
-            styles.hand,
-            isCompactLandscape && styles.handCompact,
-            { width: handWidth },
-          ]}
-          {...handPanResponder.panHandlers}
-        >
-          {hand.map((card, i) => {
-            const selected = game.selected.has(card.id);
-            return (
-              <Pressable
-                key={card.id}
-                onPress={() => toggle(card)}
-                style={{
-                  position: "absolute",
-                  left: i * gap,
-                  bottom: selected ? 28 : 0,
-                  /**
-                   * 选中的牌不再额外提高 zIndex。
-                   * 原来的 +80 会让弹起的牌压住下面/旁边的牌。
-                   */
-                  zIndex: i,
-                }}
-              >
-                <Card card={card} width={cardWidth} />
-              </Pressable>
-            );
-          })}
-        </View>
 
         {game.phase === "ready" ? (
           <CenterStartButton
@@ -2273,7 +2330,7 @@ export default function DoudizhuGame() {
               label: "身份",
               value: game.landlord === "player" ? "地主" : "农民",
             },
-            { label: "地主", value: actorLabel(game.landlord) },
+            { label: "地主", value: actorLabel(game.landlord, game) },
             { label: "剩余手牌", value: game.hands.player.length },
           ]}
           primaryLabel="再来一局"
@@ -2424,7 +2481,7 @@ function VerticalBackCards({ count, side }) {
       {Array.from({ length: shown }).map((_, index) => (
         <View
           key={index}
-          style={[styles.verticalBackCard, { top: index * 12 }]}
+          style={[styles.verticalBackCard, { top: index * 10 }]}
         >
           <CardBack small />
         </View>
@@ -2725,14 +2782,14 @@ const styles = StyleSheet.create({
     height: 72,
   },
   avatar: {
-    width: 56,
-    height: 56,
+    width: 68,
+    height: 68,
     borderRadius: 3,
   },
   landlordIcon: {
     position: "absolute",
-    right: -8,
-    bottom: -8,
+    right: -5,
+    bottom: -3,
     width: 40,
     height: 34,
   },
@@ -2886,39 +2943,39 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 118,
-    height: 76,
+    bottom: 132,
+    height: 66,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: 44,
+    gap: 34,
     zIndex: 45,
   },
   bidControlsCompact: {
-    bottom: 88,
-    height: 66,
-    gap: 22,
+    bottom: 100,
+    height: 58,
+    gap: 18,
   },
   playControls: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 118,
-    height: 76,
+    bottom: 132,
+    height: 66,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: 18,
+    gap: 14,
     zIndex: 45,
   },
   playControlsCompact: {
-    bottom: 88,
-    height: 66,
-    gap: 10,
+    bottom: 100,
+    height: 58,
+    gap: 8,
   },
   bidAssetButton: {
-    width: 116,
-    height: 58,
+    width: 96,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2927,8 +2984,8 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   clock: {
-    width: 70,
-    height: 70,
+    width: 58,
+    height: 58,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 46,
@@ -2946,7 +3003,7 @@ const styles = StyleSheet.create({
   },
   clockText: {
     color: "#3a2a19",
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "900",
     marginTop: 5,
   },
@@ -3004,8 +3061,8 @@ const styles = StyleSheet.create({
     bottom: 7,
   },
   action: {
-    width: 104,
-    height: 46,
+    width: 92,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -3033,7 +3090,7 @@ const styles = StyleSheet.create({
   centerStartButton: {
     position: "absolute",
     left: "50%",
-    top: "58%",
+    top: "50%",
     width: 220,
     height: 92,
     marginLeft: -110,
