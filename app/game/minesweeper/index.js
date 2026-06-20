@@ -250,8 +250,8 @@ export default function MineSweeper() {
                       let bg = cell.revealed
                         ? cell.mine
                           ? '#e53935'
-                          : 'rgba(20, 22, 50, 0.9)'
-                        : 'rgba(30, 32, 65, 0.9)';
+                          : 'rgba(13, 16, 38, 0.96)'
+                        : 'rgba(61, 68, 122, 0.96)';
                       let content = '';
                       let color = '#fff';
                       if (cell.revealed) {
