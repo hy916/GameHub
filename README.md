@@ -1,6 +1,6 @@
 # GameHub · 聚玩
 
-42 款小游戏合集，基于 Expo + React Native。
+这是一款小游戏合集，基于 Expo + React Native开发。
 
 ## 游戏分类
 
