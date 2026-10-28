@@ -1,4 +1,13 @@
 import * as SQLite from "expo-sqlite";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+// 云端同步：本地写入后顺手把增量推到后端。未登录/断网时这些调用会静默空转。
+import {
+  syncProfile,
+  syncReward,
+  syncFavorites,
+  syncProgress,
+  syncPlay,
+} from "./cloudSync.js";
 
 const DEFAULT_PROFILE = {
   id: 1,
@@ -126,7 +135,23 @@ export async function savePlayerProfile(profile) {
     next.gender,
     next.signature,
   );
+  // 云端兜底：本地写完顺手推送资料（未登录/断网静默空转）
+  syncProfile().catch(() => {});
   return next;
+}
+
+// 设置金币/经验的绝对数值（不触发云端推送，供云端合并时本地落地使用）
+export async function setPlayerCoinsExp(coins, exp) {
+  await initDb();
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE profile
+     SET coins = ?, exp = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = 1`,
+    Number(coins || 0),
+    Number(exp || 0),
+  );
+  return getPlayerProfile();
 }
 
 export async function addGameReward({ coins = 10, exp = 10 } = {}) {
@@ -139,6 +164,8 @@ export async function addGameReward({ coins = 10, exp = 10 } = {}) {
     Number(coins || 0),
     Number(exp || 0),
   );
+  // 云端兜底：金币/经验增量同步（与本地同额，避免冲突）
+  syncReward(coins, exp).catch(() => {});
   return getPlayerProfile();
 }
 
@@ -165,6 +192,8 @@ export async function saveFavorites(ids) {
       String(id),
     );
   }
+  // 云端兜底：收藏集合同步
+  syncFavorites().catch(() => {});
 }
 
 export async function getPlayCounts() {
@@ -200,6 +229,8 @@ export async function incrementPlayCount(gameId, title = "") {
     gameId,
     title,
   );
+  // 云端兜底：游玩记录同步（榜单/统计用）
+  syncPlay(gameId, title).catch(() => {});
   return getPlayCounts();
 }
 
@@ -232,12 +263,50 @@ export async function saveAvatar(uri) {
   return savePlayerProfile({ avatarUri: uri || null });
 }
 
+export async function getLocalConsent() {
+  return getProgressValue("local_consent", "false").then(
+    (value) => value === "true",
+  );
+}
+
+export async function setLocalConsent(accepted) {
+  return saveProgressValue("local_consent", accepted ? "true" : "false");
+}
+
+/**
+ * 本地版没有账号或云端数据。这个操作会删除当前设备中由应用保存的大厅
+ * 资料、收藏、进度和各小游戏的 AsyncStorage 存档，且无法恢复。
+ */
+export async function clearLocalData() {
+  await initDb();
+  const db = await getDb();
+  await db.execAsync(`
+    BEGIN TRANSACTION;
+    DELETE FROM favorites;
+    DELETE FROM play_counts;
+    DELETE FROM recent_games;
+    DELETE FROM progress;
+    UPDATE profile
+    SET nickname = '玩家',
+        avatar_uri = NULL,
+        gender = '男',
+        signature = '',
+        coins = 0,
+        exp = 0,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = 1;
+    COMMIT;
+  `);
+  await AsyncStorage.clear();
+  return { ...DEFAULT_PROFILE };
+}
+
 export async function getPipesMaxLevel() {
-  return getProgressNumber("pipes_max_level", -1);
+  return getGameMaxLevel("pipes");
 }
 
 export async function savePipesMaxLevel(level) {
-  return saveProgressValue("pipes_max_level", level);
+  return saveGameMaxLevel("pipes", level);
 }
 
 export async function getEasterEggUnlocked() {
@@ -251,19 +320,32 @@ export async function setEasterEggUnlocked() {
 }
 
 export async function getPopstarMaxLevel() {
-  return getProgressNumber("popstar_max_level", -1);
+  return getGameMaxLevel("popstar");
 }
 
 export async function savePopstarMaxLevel(level) {
-  return saveProgressValue("popstar_max_level", level);
+  return saveGameMaxLevel("popstar", level);
 }
 
 export async function getSpotdiffMaxLevel() {
-  return getProgressNumber("spotdiff_max_level", -1);
+  return getGameMaxLevel("spotdiff");
 }
 
 export async function saveSpotdiffMaxLevel(level) {
-  return saveProgressValue("spotdiff_max_level", level);
+  return saveGameMaxLevel("spotdiff", level);
+}
+
+// 通用游戏最高关卡（云端以 gameId 维度合并进度）
+export async function getGameMaxLevel(gameId) {
+  return getProgressNumber(`${gameId}_max_level`, -1);
+}
+
+export async function saveGameMaxLevel(gameId, level) {
+  const value = Math.max(0, Math.floor(Number(level) || 0));
+  await saveProgressValue(`${gameId}_max_level`, value);
+  // 云端兜底：成绩同步
+  syncProgress(gameId).catch(() => {});
+  return value;
 }
 
 export async function getGameBestScore(gameId) {
@@ -273,6 +355,8 @@ export async function getGameBestScore(gameId) {
 export async function saveGameBestScore(gameId, score) {
   const value = Math.max(0, Math.floor(Number(score) || 0));
   await saveProgressValue(`${gameId}_best_score`, value);
+  // 云端兜底：成绩同步
+  syncProgress(gameId).catch(() => {});
   return value;
 }
 

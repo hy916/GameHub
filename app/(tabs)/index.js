@@ -13,6 +13,7 @@ import {
 } from "../../components/nexplay/constants";
 import AuthScreen from "../../components/nexplay/screens/AuthScreen";
 import BattleScreen from "../../components/nexplay/screens/BattleScreen";
+import CloudAccountScreen from "../../components/nexplay/screens/CloudAccountScreen";
 import DetailScreen from "../../components/nexplay/screens/DetailScreen";
 import GameCollectionScreen from "../../components/nexplay/screens/GameCollectionScreen";
 import HomeScreen from "../../components/nexplay/screens/HomeScreen";
@@ -28,13 +29,14 @@ import { getNexplayLayout } from "../../components/nexplay/responsive";
 import styles from "../../components/nexplay/styles";
 import {
   getFavorites,
+  getLocalConsent,
   getPlayerProfile,
   getRecentGames,
   incrementPlayCount,
   saveFavorites,
 } from "../../utils/storage";
 
-export default function NexplayPrototype() {
+export default function GameHubLocalApp() {
   const navigation = useNavigation();
   const { width, height } = useWindowDimensions();
   const [entered, setEntered] = useState(null);
@@ -115,8 +117,8 @@ export default function NexplayPrototype() {
 
   useEffect(() => {
     if (entered === null) {
-      getPlayerProfile().then((p) => {
-        if (p?.nickname && p.nickname !== "玩家") {
+      Promise.all([getPlayerProfile(), getLocalConsent()]).then(([p, consent]) => {
+        if (consent && p?.nickname && p.nickname !== "玩家") {
           setEntered(true);
         } else {
           setEntered(false);
@@ -309,10 +311,26 @@ export default function NexplayPrototype() {
                   profile={profile}
                   setScreen={setScreen}
                   onProfileChange={setProfile}
-                  onLogout={() => setEntered(false)}
+                  onLocalDataReset={() => {
+                    setProfile(null);
+                    setFavoriteIds([]);
+                    setRecentItems([]);
+                    setScreen("home");
+                    setEntered(false);
+                  }}
                 />
               )}
               {screen === "pro" && <ProScreen setScreen={setScreen} />}
+              {screen === "cloud" && (
+                <CloudAccountScreen
+                  setScreen={setScreen}
+                  onProfileChange={setProfile}
+                  onSynced={() => {
+                    refreshProfile().catch(() => {});
+                    refreshGameLists().catch(() => {});
+                  }}
+                />
+              )}
             </>
           )}
         </View>

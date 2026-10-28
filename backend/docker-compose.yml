@@ -1,0 +1,74 @@
+# GameHub 后端 Docker 测试栈：PostgreSQL + Node 后端
+#
+# 启动（构建镜像并后台运行）：
+#   docker compose up -d --build
+# 查看日志：
+#   docker compose logs -f backend
+# 停止（保留数据）：
+#   docker compose down
+# 清空数据库（危险）：
+#   docker compose down -v
+#
+# 说明：
+#   - backend 容器通过服务名 postgres 访问数据库（DATABASE_URL 已配置）
+#   - 后端开机自动执行迁移（RUN_MIGRATIONS_ON_BOOT=true）
+#   - 服务映射宿主机 3001，Expo 模拟器用 http://localhost:3001/api 即可连
+#   - JWT 密钥可用本地默认值；正式部署请通过环境变量注入强随机值
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gamehub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gamehub
+      POSTGRES_PASSWORD: gamehub
+      POSTGRES_DB: gamehub
+    ports:
+      - "5432:5432"
+    volumes:
+      - gamehub_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gamehub -d gamehub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gamehub-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://gamehub:gamehub@postgres:5432/gamehub
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access-secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret}
+      JWT_ACCESS_TTL: 900
+      JWT_REFRESH_TTL: 2592000
+      CORS_ORIGINS: "*"
+      RUN_MIGRATIONS_ON_BOOT: "true"
+      DB_POOL_MAX: 10
+      DB_POOL_IDLE_TIMEOUT: 30000
+      DB_POOL_CONNECT_TIMEOUT: 10000
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"const s=require('net').connect(3001,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  gamehub_pg_data:

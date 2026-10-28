@@ -812,6 +812,7 @@ const internalBackTargets = {
   rank: "profile",
   profileEdit: "profile",
   pro: "profile",
+  cloud: "profile",
   recentList: "home",
   favoriteList: "home",
 };

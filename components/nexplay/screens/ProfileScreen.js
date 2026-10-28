@@ -1,4 +1,4 @@
-import { AntDesign, Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
@@ -127,6 +127,28 @@ function ProfileScreen({ profile, setScreen, openCollectionList }) {
             </LinearGradient>
           </TouchableOpacity>
         </LinearGradient>
+        <TouchableOpacity
+          style={styles.profileRow}
+          onPress={() => setScreen("cloud")}
+        >
+          <View
+            style={[
+              styles.profileAssetIcon,
+              {
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "rgba(31,207,255,0.16)",
+              },
+            ]}
+          >
+            <Ionicons name="cloud-outline" size={20} color="#1fcfff" />
+          </View>
+          <View style={styles.profileRowCopy}>
+            <Text style={styles.profileRowText}>云端账号</Text>
+            <Text style={styles.profileRowSub}>登录后多端同步进度与收藏</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={neon.muted} />
+        </TouchableOpacity>
         <View style={styles.profileStats}>
           <Stat
             icon={profileArt.coin}
