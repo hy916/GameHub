@@ -45,6 +45,10 @@ app-example
 # Claude
 .claude/
 
+# Internal tooling / agent & codegraph data (not project source)
+.workbuddy/
+.codegraph/
+
 # iOS native (generated)
 ios/
 
