@@ -81,9 +81,25 @@ async function tryRefresh() {
   return false;
 }
 
+// 健康检查：用于「服务器地址」设置里的连通性测试。
+// 后端 /health 在根路径（不在 /api 下），因此剥掉末尾的 /api 再请求。
+async function healthCheck() {
+  const base = await getCloudBaseUrl();
+  const origin = base.replace(/\/api\/?$/i, "");
+  const res = await fetch(origin + "/health", { method: "GET" });
+  let payload = null;
+  try {
+    payload = await res.json();
+  } catch {
+    /* 非 JSON 响应 */
+  }
+  return { ok: res.ok, status: res.status, payload };
+}
+
 // ---- 导出接口方法（覆盖后端主要端点） ----
 export const api = {
   request,
+  pingHealth: healthCheck,
 
   // 认证
   async register(body) {

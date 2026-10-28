@@ -23,6 +23,11 @@ import {
 } from "../../../utils/cloudSync";
 import { getPlayerProfile } from "../../../utils/storage";
 import { api } from "../../../utils/api";
+import {
+  clearCloudBaseUrl,
+  getCloudBaseUrl,
+  saveCloudBaseUrl,
+} from "../../../utils/cloudConfig";
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,32}$/;
 
@@ -37,6 +42,9 @@ function CloudAccountScreen({ setScreen, onProfileChange, onSynced }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loggedInUser, setLoggedInUser] = useState("");
+  const [serverUrl, setServerUrl] = useState("");
+  const [serverMsg, setServerMsg] = useState("");
+  const [testing, setTesting] = useState(false);
 
   const refreshLoggedIn = useCallback(async () => {
     try {
@@ -56,6 +64,19 @@ function CloudAccountScreen({ setScreen, onProfileChange, onSynced }) {
   useEffect(() => {
     refreshLoggedIn();
   }, [refreshLoggedIn]);
+
+  // 载入当前解析后的基地址（自动探测 / 已保存 / 默认）
+  const loadResolvedServer = useCallback(async () => {
+    try {
+      setServerUrl(await getCloudBaseUrl());
+    } catch {
+      /* 忽略 */
+    }
+  }, []);
+
+  useEffect(() => {
+    loadResolvedServer();
+  }, [loadResolvedServer]);
 
   const goBack = useCallback(() => setScreen?.("profile"), [setScreen]);
 
@@ -133,6 +154,40 @@ function CloudAccountScreen({ setScreen, onProfileChange, onSynced }) {
     },
     [],
   );
+
+  const handleSaveServer = useCallback(async () => {
+    const v = serverUrl.trim();
+    if (!/^https?:\/\/[^\s/]+/i.test(v)) {
+      setServerMsg("请填写完整地址，如 http://192.168.1.10:3001/api");
+      return;
+    }
+    await saveCloudBaseUrl(v);
+    await loadResolvedServer();
+    setServerMsg("已保存，立即生效");
+  }, [serverUrl, loadResolvedServer]);
+
+  const handleTestServer = useCallback(async () => {
+    setTesting(true);
+    setServerMsg("");
+    try {
+      const r = await api.pingHealth();
+      setServerMsg(
+        r.ok
+          ? `连接成功（HTTP ${r.status}）`
+          : `服务器可达但返回 ${r.status}，请确认地址是否正确`,
+      );
+    } catch {
+      setServerMsg("连不上：请检查地址、是否同一网段、后端是否已启动");
+    } finally {
+      setTesting(false);
+    }
+  }, []);
+
+  const handleResetServer = useCallback(async () => {
+    await clearCloudBaseUrl();
+    await loadResolvedServer();
+    setServerMsg("已恢复自动探测（默认连本机后端）");
+  }, [loadResolvedServer]);
 
   return (
     <Background tight tabletInset>
@@ -282,6 +337,57 @@ function CloudAccountScreen({ setScreen, onProfileChange, onSynced }) {
             </View>
           )}
 
+          <View style={localStyles.serverCard}>
+            <View style={localStyles.serverHeader}>
+              <Ionicons name="server-outline" size={16} color="#71cfff" />
+              <Text style={localStyles.serverTitle}>服务器地址</Text>
+            </View>
+            <Text style={localStyles.serverHint}>
+              真机联调时改成电脑局域网 IP（如 http://192.168.1.10:3001/api），与后端同一网络。
+            </Text>
+            <TextInput
+              style={localStyles.serverInput}
+              value={serverUrl}
+              onChangeText={setServerUrl}
+              placeholder="http://192.168.1.10:3001/api"
+              placeholderTextColor={neon.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+            />
+            <View style={localStyles.serverBtns}>
+              <TouchableOpacity
+                style={localStyles.serverBtn}
+                onPress={handleSaveServer}
+                activeOpacity={0.8}
+              >
+                <Text style={localStyles.serverBtnText}>保存</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={localStyles.serverBtn}
+                onPress={handleTestServer}
+                disabled={testing}
+                activeOpacity={0.8}
+              >
+                {testing ? (
+                  <ActivityIndicator color="#71cfff" size="small" />
+                ) : (
+                  <Text style={localStyles.serverBtnText}>测试连接</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={localStyles.serverBtnGhost}
+                onPress={handleResetServer}
+                activeOpacity={0.8}
+              >
+                <Text style={localStyles.serverBtnGhostText}>自动</Text>
+              </TouchableOpacity>
+            </View>
+            {serverMsg ? (
+              <Text style={localStyles.serverMsg}>{serverMsg}</Text>
+            ) : null}
+          </View>
+
           <TouchableOpacity
             style={localStyles.backRow}
             onPress={goBack}
@@ -386,4 +492,68 @@ const localStyles = StyleSheet.create({
   logoutText: { color: "#ff9cab", fontSize: 15, fontWeight: "800" },
   backRow: { marginTop: 22, paddingVertical: 8 },
   backText: { color: "#71cfff", fontSize: 14, fontWeight: "700" },
+  serverCard: {
+    width: "100%",
+    marginTop: 22,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+  },
+  serverHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  serverTitle: {
+    color: "#dfe8ff",
+    fontSize: 14,
+    fontWeight: "800",
+    marginLeft: 6,
+  },
+  serverHint: {
+    color: "#8b96b8",
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 10,
+  },
+  serverInput: {
+    backgroundColor: "rgba(0,0,0,0.25)",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    color: "#f8fbff",
+    fontSize: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  serverBtns: { flexDirection: "row", marginTop: 10 },
+  serverBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "rgba(31,207,255,0.16)",
+    minHeight: 40,
+    marginRight: 8,
+  },
+  serverBtnText: { color: "#bfeaff", fontSize: 13, fontWeight: "800" },
+  serverBtnGhost: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.16)",
+    minHeight: 40,
+  },
+  serverBtnGhostText: { color: "#aab5d5", fontSize: 13, fontWeight: "700" },
+  serverMsg: {
+    color: "#bfeaff",
+    fontSize: 12,
+    marginTop: 10,
+    lineHeight: 17,
+  },
 });
