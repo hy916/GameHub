@@ -3,6 +3,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   ScrollView,
@@ -17,6 +18,11 @@ import QRCode from "react-native-qrcode-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useLan } from "../../contexts/LanContext";
+import {
+  createRoomCode,
+  isValidIPv4,
+  isValidRoomCode,
+} from "../../utils/network";
 import { getNexplayLayout } from "../nexplay/responsive";
 
 const DEFAULT_ROOM_NAME = "玩家的对战房间";
@@ -33,7 +39,7 @@ function IpInput({ onIpChange }) {
 
   useEffect(() => {
     const ip = [o1, o2, o3, o4].join(".");
-    onIpChange?.(o1 && o2 && o3 && o4 ? ip : "");
+    onIpChange?.(isValidIPv4(ip) ? ip : "");
   }, [o1, o2, o3, o4, onIpChange]);
 
   const handleChange = (setter, nextRef, max) => (text) => {
@@ -135,6 +141,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     discoveredRooms,
     discoveryActive,
     roomName,
+    roomCode,
     startDiscovery,
     refreshDiscovery,
     startHost,
@@ -146,6 +153,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
   const [step, setStep] = useState("idle");
   const [joinIp, setJoinIp] = useState("");
   const [createRoomName, setCreateRoomName] = useState(DEFAULT_ROOM_NAME);
+  const [joinRoomCode, setJoinRoomCode] = useState("");
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [perm, requestPerm] = useCameraPermissions();
@@ -157,6 +165,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
       setActiveTab("create");
       setStep("idle");
       setJoinIp("");
+      setJoinRoomCode("");
       setCreateRoomName(DEFAULT_ROOM_NAME);
       setError("");
       connectedHandledRef.current = false;
@@ -190,6 +199,13 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     if (scanning) scannedRef.current = false;
   }, [scanning]);
 
+  useEffect(() => {
+    if (step === "joining" && status === "idle") {
+      setStep("idle");
+      setError("连接失败或房间码不正确，请检查后重试");
+    }
+  }, [status, step]);
+
   const handleHost = async () => {
     const nextRoomName = createRoomName.trim();
     if (!nextRoomName) {
@@ -199,15 +215,33 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     setActiveTab("create");
     setStep("hosting");
     setError("");
-    await startHost({ roomName: nextRoomName });
+    const nextRoomCode = createRoomCode();
+    const started = await startHost({
+      roomName: nextRoomName,
+      roomCode: nextRoomCode,
+    });
+    if (!started) {
+      setStep("idle");
+      setError("无法创建房间，请确认已连接 Wi‑Fi 后重试");
+    }
   };
 
   const handleJoin = (ip) => {
-    if (!ip) return;
+    if (!isValidIPv4(ip)) {
+      setError("请输入有效的 IPv4 地址");
+      return;
+    }
+    if (!isValidRoomCode(joinRoomCode)) {
+      setError("请输入 6 位房间码");
+      return;
+    }
     setActiveTab("join");
     setStep("joining");
     setError("");
-    joinHost(ip);
+    if (!joinHost(ip, joinRoomCode)) {
+      setStep("idle");
+      setError("无法连接该地址，请检查后重试");
+    }
   };
 
   const handleCancel = () => {
@@ -241,11 +275,17 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
     if (!data || scannedRef.current) return;
     scannedRef.current = true;
     setScanning(false);
-    const ip = data.trim();
-    const parts = ip.split(".");
-    if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
+    let parsed;
+    try { parsed = JSON.parse(data); } catch { parsed = null; }
+    const ip = parsed?.ip ?? data.trim();
+    const code = parsed?.roomCode ?? "";
+    if (isValidIPv4(ip) && (!code || isValidRoomCode(code))) {
       setJoinIp(ip);
+      if (code) setJoinRoomCode(code);
       setActiveTab("join");
+      setError("");
+    } else {
+      setError("二维码中不包含有效的 IPv4 地址");
     }
   };
 
@@ -282,7 +322,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
       <View style={styles.bottomHint}>
         <Ionicons name="lock-closed-outline" size={13} color="#6f7ca0" />
         <Text style={styles.bottomHintText}>
-          创建后，其他玩家可通过列表、扫码或输入 IP 加入
+          仅限可信同一 Wi‑Fi；请勿在公共网络创建房间
         </Text>
       </View>
     </>
@@ -308,7 +348,10 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
               <TouchableOpacity
                 key={room.ip}
                 style={styles.roomItem}
-                onPress={() => handleJoin(room.ip)}
+                onPress={() => {
+                  setJoinIp(room.ip);
+                  setError("请输入房间码后加入");
+                }}
                 activeOpacity={0.85}
               >
                 <Ionicons name="cellular" size={22} color="#4be28a" />
@@ -353,6 +396,21 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
             <Ionicons name="scan-outline" size={28} color="#d7c4ff" />
           </TouchableOpacity>
         </View>
+        <View style={styles.textInputWrap}>
+          <TextInput
+            style={styles.roomNameInput}
+            value={joinRoomCode}
+            onChangeText={(text) => {
+              setJoinRoomCode(text.replace(/[^0-9]/g, "").slice(0, 6));
+              if (error) setError("");
+            }}
+            keyboardType="number-pad"
+            maxLength={6}
+            placeholder="请输入 6 位房间码"
+            placeholderTextColor="#687294"
+          />
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
 
       <TouchableOpacity
@@ -410,7 +468,7 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
 
           <View style={styles.qrWrap}>
             <QRCode
-              value={localIp}
+              value={JSON.stringify({ ip: localIp, roomCode })}
               size={136}
               color="#050611"
               backgroundColor="#ffffff"
@@ -426,6 +484,11 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
               </TouchableOpacity>
             </View>
             <Text style={styles.ipHint}>让对手扫描二维码或手动输入此 IP 加入</Text>
+          </View>
+          <View style={styles.ipBox}>
+            <Text style={styles.ipLabel}>房间码</Text>
+            <Text style={styles.ipText}>{roomCode}</Text>
+            <Text style={styles.ipHint}>手动加入时需要同时输入 IP 和房间码</Text>
           </View>
 
           {peerNickname ? (
@@ -474,7 +537,16 @@ export default function LanRoomModal({ visible, onClose, onConnected }) {
               <Ionicons name="chevron-back" size={32} color="#aeb9dc" />
             </TouchableOpacity>
             <Text style={styles.title}>局域网对战</Text>
-            <TouchableOpacity style={styles.headerIcon}>
+            <TouchableOpacity
+              style={styles.headerIcon}
+              onPress={() =>
+                Alert.alert(
+                  "局域网对战提示",
+                  "请仅在可信的同一 Wi‑Fi 中使用。房间会向局域网广播昵称、房间名和本机地址；不要在公共网络中创建或加入房间。",
+                )
+              }
+              accessibilityLabel="局域网对战说明"
+            >
               <Ionicons name="help-circle-outline" size={28} color="#aeb9dc" />
             </TouchableOpacity>
           </View>

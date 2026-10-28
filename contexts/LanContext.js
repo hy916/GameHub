@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import * as Network from "expo-network";
 
 import { showAppAlert } from "../components/game/AppAlert";
+import { isValidIPv4, isValidRoomCode } from "../utils/network";
 import { getPlayerProfile } from "../utils/storage";
 
 const LanContext = createContext(null);
@@ -11,10 +12,78 @@ const LanContext = createContext(null);
 const TCP_PORT = 3456;
 const UDP_PORT = 3457;
 const DISCOVERY_ROOM_TTL = 6000;
+const MAX_DISCOVERED_ROOMS = 40;
+const MAX_LAN_MESSAGE_LENGTH = 4096;
+const MAX_DISCOVERY_MESSAGE_LENGTH = 512;
+const LAN_MESSAGE_TYPES = new Set([
+  "game_start",
+  "join_request",
+  "peer_info",
+  "leave_game",
+  "move",
+  "game_over",
+  "phrase",
+  "leave",
+  "restart_offer",
+  "restart_accepted",
+  "restart_declined",
+  "cancel_match",
+  "handshake",
+  "handshake_ok",
+  "handshake_error",
+]);
+
+function clampLanText(value, maxLength, fallback = "") {
+  const text = String(value ?? "").trim().replace(/[\r\n]/g, " ");
+  return (text || fallback).slice(0, maxLength);
+}
+
+function drainSocketMessages(bufferRef, raw, onMessage) {
+  const data = typeof raw === "string" ? raw : String(raw);
+  if (!data || data.length > MAX_LAN_MESSAGE_LENGTH) {
+    bufferRef.current = "";
+    return;
+  }
+
+  bufferRef.current += data;
+  if (bufferRef.current.length > MAX_LAN_MESSAGE_LENGTH) {
+    bufferRef.current = "";
+    return;
+  }
+
+  let index;
+  while ((index = bufferRef.current.indexOf("\n")) !== -1) {
+    const line = bufferRef.current.slice(0, index);
+    bufferRef.current = bufferRef.current.slice(index + 1);
+    if (!line || line.length > MAX_LAN_MESSAGE_LENGTH) continue;
+
+    try {
+      const message = JSON.parse(line);
+      if (
+        !message ||
+        Array.isArray(message) ||
+        typeof message !== "object" ||
+        !LAN_MESSAGE_TYPES.has(message.type)
+      ) {
+        continue;
+      }
+      onMessage(message);
+    } catch {}
+  }
+}
+
+function encodeSocketMessage(message) {
+  try {
+    const data = JSON.stringify(message);
+    return data.length <= MAX_LAN_MESSAGE_LENGTH ? `${data}\n` : null;
+  } catch {
+    return null;
+  }
+}
 
 function getBroadcastIp(ip) {
+  if (!isValidIPv4(ip)) return "255.255.255.255";
   const parts = ip.split(".");
-  if (parts.length !== 4) return "255.255.255.255";
   parts[3] = "255";
   return parts.join(".");
 }
@@ -59,6 +128,7 @@ export function LanProvider({ children }) {
   const [discoveryActive, setDiscoveryActive] = useState(false);
   const [peerNickname, setPeerNickname] = useState("");
   const [roomName, setRoomName] = useState("");
+  const [roomCode, setRoomCode] = useState("");
 
   const serverRef = useRef(null);
   const clientSocketRef = useRef(null);
@@ -82,6 +152,10 @@ export function LanProvider({ children }) {
   const hostReadyRef = useRef(false);
   const clientReadyRef = useRef(false);
   const restartPromptVisibleRef = useRef(false);
+  const hostRoomCodeRef = useRef("");
+  const hostPeerVerifiedRef = useRef(false);
+  const clientPeerVerifiedRef = useRef(false);
+  const requestedRoomCodeRef = useRef("");
 
   const closeDiscoveryUdp = useCallback(() => {
     if (discoveryUdpRef.current) {
@@ -115,19 +189,29 @@ export function LanProvider({ children }) {
 
       udp.on("message", (msg, rinfo) => {
         const text = decodeUdpMessage(msg);
-        if (rinfo.address === localIp) return;
+        if (
+          text.length > MAX_DISCOVERY_MESSAGE_LENGTH ||
+          !isValidIPv4(rinfo.address) ||
+          rinfo.address === localIp
+        ) {
+          return;
+        }
         let parsed;
         try { parsed = JSON.parse(text.trim()); } catch { return; }
-        if (parsed.type !== "discovery") return;
-        const nickname = parsed.nickname || "玩家";
-        const roomName = parsed.roomName || `${nickname}的对战房间`;
+        if (!parsed || Array.isArray(parsed) || parsed.type !== "discovery") return;
+        const nickname = clampLanText(parsed.nickname, 12, "玩家");
+        const roomName = clampLanText(
+          parsed.roomName,
+          32,
+          `${nickname}的对战房间`,
+        );
         const exists = discoveredRef.current.find((r) => r.ip === rinfo.address);
         const foundAt = Date.now();
         if (!exists) {
           discoveredRef.current = [
-            ...discoveredRef.current,
             { ip: rinfo.address, nickname, roomName, foundAt },
-          ];
+            ...discoveredRef.current,
+          ].slice(0, MAX_DISCOVERED_ROOMS);
           setDiscoveredRooms([...discoveredRef.current]);
         } else {
           discoveredRef.current = discoveredRef.current.map((room) =>
@@ -162,6 +246,7 @@ export function LanProvider({ children }) {
     closeBroadcastUdp();
     try {
       const broadcastTargets = getBroadcastTargets(ip);
+      const safeRoomName = clampLanText(nextRoomName, 32);
       const udp = UdpSocket.createSocket("udp4");
       broadcastUdpRef.current = udp;
 
@@ -176,7 +261,7 @@ export function LanProvider({ children }) {
               JSON.stringify({
                 type: "discovery",
                 nickname,
-                roomName: nextRoomName || `${nickname}的对战房间`,
+                roomName: safeRoomName || `${nickname}的对战房间`,
               }) + "\n";
             broadcastTargets.forEach((broadcast) => {
               udp.send(msg, undefined, undefined, UDP_PORT, broadcast);
@@ -216,11 +301,16 @@ export function LanProvider({ children }) {
     setDiscoveredRooms([]);
     setPeerNickname("");
     setRoomName("");
+    setRoomCode("");
     gameTypeRef.current = null;
     hostReadyRef.current = false;
     clientReadyRef.current = false;
     hostBuffRef.current = "";
     clientBuffRef.current = "";
+    hostRoomCodeRef.current = "";
+    hostPeerVerifiedRef.current = false;
+    clientPeerVerifiedRef.current = false;
+    requestedRoomCodeRef.current = "";
   }, [closeBroadcastUdp, closeDiscoveryUdp]);
 
   useEffect(() => {
@@ -229,15 +319,15 @@ export function LanProvider({ children }) {
   }, [disconnect]);
 
   const sendToClient = useCallback((msg) => {
-    const data = JSON.stringify(msg) + "\n";
-    if (clientSocketRef.current) {
+    const data = encodeSocketMessage(msg);
+    if (data && clientSocketRef.current) {
       try { clientSocketRef.current.write(data); } catch {}
     }
   }, []);
 
   const sendToHost = useCallback((msg) => {
-    const data = JSON.stringify(msg) + "\n";
-    if (clientSocketRef.current) {
+    const data = encodeSocketMessage(msg);
+    if (data && clientSocketRef.current) {
       try { clientSocketRef.current.write(data); } catch {}
     }
   }, []);
@@ -257,6 +347,9 @@ export function LanProvider({ children }) {
   }, [sendToClient]);
 
   const processMessage = useCallback((msg) => {
+    if (!msg || typeof msg !== "object" || !LAN_MESSAGE_TYPES.has(msg.type)) {
+      return;
+    }
     switch (msg.type) {
       case "game_start": {
         const color = msg.color;
@@ -282,7 +375,8 @@ export function LanProvider({ children }) {
       }
 
       case "peer_info": {
-        if (msg.nickname) setPeerNickname(msg.nickname);
+        const nickname = clampLanText(msg.nickname, 12);
+        if (nickname) setPeerNickname(nickname);
         break;
       }
 
@@ -379,44 +473,73 @@ export function LanProvider({ children }) {
   }, [sendToClient, sendToHost, tryStartGame]);
 
   const handleHostData = useCallback((raw) => {
-    const data = typeof raw === "string" ? raw : String(raw);
-    hostBuffRef.current += data;
-
-    let idx;
-    while ((idx = hostBuffRef.current.indexOf("\n")) !== -1) {
-      const line = hostBuffRef.current.slice(0, idx);
-      hostBuffRef.current = hostBuffRef.current.slice(idx + 1);
-      if (!line) continue;
-
-      let msg;
-      try { msg = JSON.parse(line); } catch { continue; }
-
-      processMessage(msg);
-    }
-  }, [processMessage]);
+    drainSocketMessages(hostBuffRef, raw, (message) => {
+      if (!hostPeerVerifiedRef.current) {
+        if (
+          message.type === "handshake" &&
+          isValidRoomCode(message.roomCode) &&
+          message.roomCode === hostRoomCodeRef.current
+        ) {
+          hostPeerVerifiedRef.current = true;
+          sendToClient({ type: "handshake_ok" });
+          (async () => {
+            try {
+              const name = await getNickname();
+              sendToClient({ type: "peer_info", nickname: name });
+            } catch {}
+          })();
+          if (statusRef.current === "matching") {
+            tryStartGame();
+          }
+          return;
+        }
+        sendToClient({ type: "handshake_error" });
+        try { clientSocketRef.current?.destroy(); } catch {}
+        return;
+      }
+      processMessage(message);
+    });
+  }, [processMessage, sendToClient, tryStartGame]);
 
   const handleClientData = useCallback((raw) => {
-    const data = typeof raw === "string" ? raw : String(raw);
-    clientBuffRef.current += data;
-
-    let idx;
-    while ((idx = clientBuffRef.current.indexOf("\n")) !== -1) {
-      const line = clientBuffRef.current.slice(0, idx);
-      clientBuffRef.current = clientBuffRef.current.slice(idx + 1);
-      if (!line) continue;
-
-      let msg;
-      try { msg = JSON.parse(line); } catch { continue; }
-
-      processMessage(msg);
-    }
-  }, [processMessage]);
+    drainSocketMessages(clientBuffRef, raw, (message) => {
+      if (!clientPeerVerifiedRef.current) {
+        if (message.type !== "handshake_ok") {
+          setStatus("idle");
+          try { clientSocketRef.current?.destroy(); } catch {}
+          return;
+        }
+        clientPeerVerifiedRef.current = true;
+        setStatus("connected");
+        (async () => {
+          try {
+            const name = await getNickname();
+            sendToHost({ type: "peer_info", nickname: name });
+          } catch {}
+        })();
+        return;
+      }
+      processMessage(message);
+    });
+  }, [processMessage, sendToHost]);
 
   const startHost = useCallback(async (options = {}) => {
     disconnect();
     setStatus("connecting");
-    const nextRoomName = options.roomName?.trim() || "玩家的对战房间";
+    const nextRoomName = clampLanText(
+      options.roomName,
+      32,
+      "玩家的对战房间",
+    );
+    const nextRoomCode = String(options.roomCode ?? "").trim();
+    if (!isValidRoomCode(nextRoomCode)) {
+      setStatus("idle");
+      return false;
+    }
     setRoomName(nextRoomName);
+    setRoomCode(nextRoomCode);
+    hostRoomCodeRef.current = nextRoomCode;
+    hostPeerVerifiedRef.current = false;
 
     let hostIp = localIp;
     if (!hostIp) {
@@ -424,12 +547,16 @@ export function LanProvider({ children }) {
       if (hostIp) setLocalIp(hostIp);
     }
 
-    if (!hostIp) {
+    if (!isValidIPv4(hostIp)) {
       setStatus("idle");
-      return;
+      return false;
     }
 
     const server = TcpSocket.createServer((socket) => {
+      if (clientSocketRef.current) {
+        try { socket.destroy(); } catch {}
+        return;
+      }
       clientSocketRef.current = socket;
 
       socket.on("data", (data) => handleHostData(data));
@@ -445,16 +572,6 @@ export function LanProvider({ children }) {
         setPeerNickname("");
       });
 
-      (async () => {
-        try {
-          const name = await getNickname();
-          socket.write(JSON.stringify({ type: "peer_info", nickname: name }) + "\n");
-        } catch {}
-      })();
-
-      if (statusRef.current === "matching") {
-        tryStartGame();
-      }
     });
 
     server.on("error", () => {
@@ -471,20 +588,24 @@ export function LanProvider({ children }) {
       setStatus("connected");
       startBroadcast(hostIp, nextRoomName);
     });
+    return true;
   }, [disconnect, handleHostData, localIp, startBroadcast]);
 
-  const joinHost = useCallback((hostIp) => {
+  const joinHost = useCallback((hostIp, roomCodeInput) => {
+    const nextRoomCode = String(roomCodeInput ?? "").trim();
+    if (!isValidIPv4(hostIp) || !isValidRoomCode(nextRoomCode)) return false;
     disconnect();
+    setStatus("connecting");
+    requestedRoomCodeRef.current = nextRoomCode;
+    clientPeerVerifiedRef.current = false;
     const client = TcpSocket.createConnection({ port: TCP_PORT, host: hostIp }, () => {
       isHostRef.current = false;
       setIsHost(false);
-      setStatus("connected");
-      (async () => {
-        try {
-          const name = await getNickname();
-          client.write(JSON.stringify({ type: "peer_info", nickname: name }) + "\n");
-        } catch {}
-      })();
+      const data = encodeSocketMessage({
+        type: "handshake",
+        roomCode: requestedRoomCodeRef.current,
+      });
+      if (data) client.write(data);
     });
 
     client.on("data", (data) => handleClientData(data));
@@ -492,6 +613,7 @@ export function LanProvider({ children }) {
     client.on("close", () => { setStatus("idle"); disconnect(); });
 
     clientSocketRef.current = client;
+    return true;
   }, [disconnect, handleClientData]);
 
   const joinGame = useCallback((gameType, callbacks) => {
@@ -591,6 +713,7 @@ export function LanProvider({ children }) {
         discoveredRooms,
         discoveryActive,
         roomName,
+        roomCode,
         startDiscovery,
         refreshDiscovery,
         startHost,

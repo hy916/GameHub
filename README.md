@@ -2,6 +2,10 @@
 
 这是一款小游戏合集，基于 Expo + React Native开发。
 
+## 当前版本定位
+
+当前为本地/局域网版本：昵称、收藏、进度和成绩仅保存在当前设备。账号登录、云端同步、支付会员、全球榜、好友系统和随机匹配入口会继续保留在界面中，但尚未接入实际服务。局域网对战仅适用于受信任的同一 Wi‑Fi，创建者会提供 IP 与 6 位房间码。
+
 ## 游戏分类
 
 | 分类      | 游戏                                                                                     |
@@ -19,46 +23,28 @@ npm install
 npx expo start
 ```
 
-## 联机对战（五子棋）
+## 局域网对战
 
-```bash
-cd server && npm install && node gomoku-server.js
-```
+不需要启动 Node 服务。两台设备连接同一受信任 Wi‑Fi 后，在支持对战的游戏中创建或加入房间；加入方需要输入房主展示的 IP 与 6 位房间码，或扫描房主二维码。
 
-两台手机连接同一 WiFi，在五子棋联机页面输入电脑 IP 后段即可匹配。
+请勿在公共或不可信网络中使用局域网对战。`server/` 为历史 WebSocket 实验代码，不属于当前本地版的运行链路，也不应直接部署。
 
 ## 构建
 
 ```bash
-# Android
-## APK
+# Android APK
 eas build --platform android --profile android-dev
 
-#本地构建Release的apk包并且把apk复制到项目根目录
-cd android && \
-./gradlew clean assembleRelease && \
-cp app/build/outputs/apk/release/app-release.apk ../
-
-#上架正式版
+# 商店正式包
 eas build --platform android --profile production
 
 
 #iOS
-## 重新编译
-cd ios && xcodebuild build \
-  -workspace app.xcworkspace \
-  -scheme app \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination 'generic/platform=iOS' \
-  CODE_SIGNING_ALLOWED=NO
-
-## 重新打包
-cd /tmp && rm -rf Payload && mkdir Payload && \
-cp -R ~/Library/Developer/Xcode/DerivedData/app-*/Build/Products/Release-iphoneos/app.app Payload/ && \
-zip -r9 GameHub.ipa Payload/ >/dev/null && \
-mv GameHub.ipa ~/GameHub/
+# 内测或商店包
+eas build --platform ios --profile production
 ```
+
+当前仓库没有受版本控制的 `android/` 原生目录；请以 EAS 构建为准，避免使用过时的本地 Gradle 命令。
 
 # 快捷变更版本号
 

@@ -14,25 +14,6 @@ function ProScreen({ setScreen }) {
       <View style={styles.proScreen}>
         <Text style={styles.proLogo}>NEXPLAY PRO</Text>
         <Text style={styles.proHeadline}>解锁完整竞技体验</Text>
-        {/* <View style={styles.proBenefits}>
-          {[
-            ["解锁高级段位房"],
-            ["专属游戏皮肤"],
-            ["无广告体验"],
-            ["战绩复盘分析"],
-            ["云端存档同步"],
-          ].map(([iconSource, text]) => (
-            <View key={text} style={styles.benefitRow}>
-              <AssetIcon
-                source={iconSource}
-                size={34}
-                style={styles.benefitAssetIcon}
-              />
-              <Text style={styles.benefitText}>{text}</Text>
-              <Ionicons name="chevron-forward" size={16} color={neon.muted} />
-            </View>
-          ))}
-        </View> */}
         <View style={styles.plans}>
           {plans.map(([name, price], i) => (
             <TouchableOpacity
@@ -46,7 +27,7 @@ function ProScreen({ setScreen }) {
           ))}
         </View>
         <PrimaryButton
-          onPress={() => Alert.alert("已选择年度会员", "支付功能后续接入。")}
+          onPress={() => Alert.alert("功能准备中", "支付功能将在后续版本接入。")}
         >
           立即开通
         </PrimaryButton>

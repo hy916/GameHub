@@ -9,7 +9,7 @@ function NotifyModal({ visible, onClose }) {
         <View style={styles.noticeCard}>
           <Text style={styles.noticeTitle}>消息中心</Text>
           <Text style={styles.noticeText}>
-            今日登录奖励已到账。好友 Tom 邀请你进行一局五子棋。
+            本地版暂不提供推送、好友邀请或在线消息。游戏进度保存在当前设备中。
           </Text>
         </View>
       </Pressable>
@@ -18,4 +18,3 @@ function NotifyModal({ visible, onClose }) {
 }
 
 export default NotifyModal;
-

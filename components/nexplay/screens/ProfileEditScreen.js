@@ -3,12 +3,12 @@ import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
 import { Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 
-import { savePlayerProfile } from "../../../utils/storage";
+import { clearLocalData, savePlayerProfile } from "../../../utils/storage";
 import { AvatarWithFrame, Background, FieldLabel, PrimaryButton } from "../components";
 import { neon, profileArt } from "../constants";
 import styles from "../styles";
 
-function ProfileEditScreen({ profile, setScreen, onProfileChange, onLogout }) {
+function ProfileEditScreen({ profile, setScreen, onProfileChange, onLocalDataReset }) {
   const [draft, setDraft] = useState(() => ({
     nickname: profile?.nickname || "玩家",
     avatarUri: profile?.avatarUri || null,
@@ -53,14 +53,19 @@ function ProfileEditScreen({ profile, setScreen, onProfileChange, onLogout }) {
     setScreen("profile");
   };
 
-  const handleLogout = () => {
-    Alert.alert("退出登录", "确定要退出登录吗？", [
+  const handleClearLocalData = () => {
+    Alert.alert("清除本机资料", "将删除昵称、头像、收藏、进度和本机游戏存档，且无法恢复。", [
       { text: "取消", style: "cancel" },
       {
-        text: "退出",
+        text: "清除",
         style: "destructive",
-        onPress: () => {
-          onLogout?.();
+        onPress: async () => {
+          try {
+            await clearLocalData();
+            onLocalDataReset?.();
+          } catch {
+            Alert.alert("清除失败", "本机数据暂时无法清除，请稍后重试。");
+          }
         },
       },
     ]);
@@ -154,10 +159,10 @@ function ProfileEditScreen({ profile, setScreen, onProfileChange, onLogout }) {
         </PrimaryButton>
         <TouchableOpacity
           style={styles.logoutButton}
-          onPress={handleLogout}
+          onPress={handleClearLocalData}
           activeOpacity={0.8}
         >
-          <Text style={styles.logoutButtonText}>退出登录</Text>
+          <Text style={styles.logoutButtonText}>清除本机资料与存档</Text>
         </TouchableOpacity>
       </ScrollView>
     </Background>
@@ -165,4 +170,3 @@ function ProfileEditScreen({ profile, setScreen, onProfileChange, onLogout }) {
 }
 
 export default ProfileEditScreen;
-
