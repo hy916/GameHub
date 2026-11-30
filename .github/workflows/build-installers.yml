@@ -1,0 +1,245 @@
+name: Build Installers
+
+# 触发方式：
+#   1) 推 v* 标签（如 v4.1.0）→ 自动构建并把安装包挂到同名 Release
+#   2) 手动 Run workflow → 只构建并上传 artifact，不建 Release（填 version 才建）
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（如 4.1.0）。留空则沿用 app.json 里的版本，且不创建 Release"
+        required: false
+        default: ""
+
+concurrency:
+  group: build-installers-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  # ── 计算版本号 / 构建号 ──────────────────────────────────────────────
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.calc.outputs.version }}
+      build: ${{ steps.calc.outputs.build }}
+      is_release: ${{ steps.calc.outputs.is_release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: calc
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION="${INPUT_VERSION:-}"
+          IS_RELEASE="false"
+          if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            IS_RELEASE="true"
+          fi
+          if [ -n "$VERSION" ]; then IS_RELEASE="true"; fi
+          if [ -z "$VERSION" ]; then
+            VERSION="$(node -p "require('./app.json').expo.version")"
+          fi
+          # versionCode / buildNumber 必须单调递增，用 run_number 抬高基数（现网是 88）
+          BUILD="$(( GITHUB_RUN_NUMBER + 100 ))"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD"     >> "$GITHUB_OUTPUT"
+          echo "is_release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "本次构建：$VERSION ($BUILD)，是否发布：$IS_RELEASE"
+
+  # ── Android：prebuild + gradle，产出可直接安装的 APK ────────────────
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 腾出磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /usr/local/lib/android/sdk/emulator || true
+          df -h /
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 安装依赖（postinstall 会执行原生模块补丁）
+        run: npm ci
+
+      - name: 同步版本号
+        run: node scripts/set-version.js "${{ needs.prepare.outputs.version }}" "${{ needs.prepare.outputs.build }}"
+
+      - name: 生成原生工程
+        run: npx expo prebuild --platform android --no-install
+
+      - name: 确认 release 签名配置
+        run: |
+          set -euo pipefail
+          if grep -q "signingConfig signingConfigs.debug" android/app/build.gradle; then
+            echo "release 将使用 prebuild 自带的 debug keystore 签名（可直接安装，且跨构建密钥稳定）"
+          else
+            echo "::error::android/app/build.gradle 的 release 未配置签名，无法产出可安装 APK"
+            sed -n '/buildTypes/,/^    }/p' android/app/build.gradle
+            exit 1
+          fi
+
+      - name: 构建 APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -x lint \
+            -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.parallel=true
+
+      - name: 整理产物
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          APK="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n1)"
+          test -n "$APK"
+          cp "$APK" "dist/GameHub-${{ needs.prepare.outputs.version }}-android.apk"
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-android
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  # ── iOS：prebuild + xcodebuild，产出未签名 IPA ───────────────────────
+  # 无 Apple 开发者证书时只能出未签名 IPA，需用 Sideloadly / AltStore 自签安装。
+  # 该 job 失败不阻塞 Android 与 Release（continue-on-error）。
+  ios:
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 同步版本号
+        run: node scripts/set-version.js "${{ needs.prepare.outputs.version }}" "${{ needs.prepare.outputs.build }}"
+
+      - name: 生成原生工程
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: 安装 CocoaPods 依赖
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: 识别 workspace 与 scheme
+        id: target
+        run: |
+          set -euo pipefail
+          WS="$(ls -d ios/*.xcworkspace | head -n1)"
+          SCHEME="$(xcodebuild -workspace "$WS" -list -json | python3 -c 'import json,sys; d=json.load(sys.stdin); w=d.get("workspace") or d.get("project") or {}; s=w.get("schemes") or [""]; print(s[0])')"
+          echo "workspace=$WS" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME"   >> "$GITHUB_OUTPUT"
+          echo "workspace=$WS scheme=$SCHEME"
+
+      - name: Archive（禁用签名）
+        run: |
+          xcodebuild -workspace "${{ steps.target.outputs.workspace }}" \
+            -scheme "${{ steps.target.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            -archivePath build/GameHub.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO \
+            -quiet \
+            archive
+
+      - name: 打包 IPA
+        run: |
+          set -euo pipefail
+          APP="$(find build/GameHub.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n1)"
+          test -n "$APP"
+          echo "app: $APP"
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build
+          zip -qry "GameHub-${{ needs.prepare.outputs.version }}-ios-unsigned.ipa" Payload
+          mkdir -p ../dist && mv "GameHub-${{ needs.prepare.outputs.version }}-ios-unsigned.ipa" ../dist/
+          ls -lh ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-ios
+          path: dist/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  # ── 发布：把两端的安装包挂到同一个 Release ──────────────────────────
+  release:
+    needs: [prepare, android, ios]
+    # Android 成功即发布；iOS 失败只会导致 Release 里缺 IPA，不影响 APK
+    if: always() && needs.android.result == 'success' && needs.prepare.outputs.is_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: dist
+
+      - name: 检查待发布文件
+        run: ls -lh dist
+
+      - name: 创建 / 更新 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.prepare.outputs.version }}
+          name: 聚玩 v${{ needs.prepare.outputs.version }}
+          files: dist/*
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: false
+          body: |
+            **版本** v${{ needs.prepare.outputs.version }}（build ${{ needs.prepare.outputs.build }}）
+
+            ## 下载哪个
+
+            | 平台 | 文件 | 说明 |
+            | --- | --- | --- |
+            | Android | `GameHub-${{ needs.prepare.outputs.version }}-android.apk` | 直接安装，允许「安装未知来源应用」即可 |
+            | iOS | `GameHub-${{ needs.prepare.outputs.version }}-ios-unsigned.ipa` | **未签名**，需用 Sideloadly / AltStore 用自己的 Apple ID 重签后才能安装 |
+
+            ## 安装提示
+
+            - **Android**：下载 APK 后点击安装；若提示「未知来源」，在系统设置里允许对应浏览器/文件管理器安装即可。该包使用调试密钥签名，仅供分发测试，不能上传 Google Play。
+            - **iOS**：未签名 IPA 无法直接安装。把它拖进 [Sideloadly](https://sideloadly.io)，填自己的 Apple ID 重签（免费账号 7 天有效，付费开发者账号 1 年），或用 AltStore 安装。
+
+            ## 关于自动更新
+
+            手工构建的包不接入 EAS Update，热更新不生效；有新版本请回到本页重新下载。局域网对战、房间码等本地功能不受影响。
