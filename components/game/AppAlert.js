@@ -1,16 +1,17 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert as NativeAlert,
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { palette } from "../../constants/appleTheme";
+import { useUiTheme } from "../../contexts/UiThemeContext";
+import AppleDialog from "../ui/AppleDialog";
+import PressableScale from "../ui/PressableScale";
+import AppAlertClassicView from "./AppAlertClassicView";
 
 const fallbackNativeAlert = NativeAlert.alert?.bind(NativeAlert);
 let showAlertHandler = null;
@@ -53,9 +54,12 @@ export function showAppAlert(title, message, buttons, options) {
 }
 
 export function AppAlertProvider({ children }) {
-  const insets = useSafeAreaInsets();
+  const { theme } = useUiTheme();
   const queueRef = useRef([]);
   const [activeAlert, setActiveAlert] = useState(null);
+  const lastAlertRef = useRef(null);
+  if (activeAlert) lastAlertRef.current = activeAlert;
+  const shownAlert = activeAlert ?? lastAlertRef.current;
 
   const presentAlert = useCallback((alertConfig) => {
     setActiveAlert((current) => {
@@ -122,198 +126,165 @@ export function AppAlertProvider({ children }) {
   }, [presentAlert]);
 
   const actionLayout = useMemo(() => {
-    const count = activeAlert?.buttons.length || 0;
+    const count = shownAlert?.buttons.length || 0;
     return count > 2 ? "stack" : "row";
-  }, [activeAlert?.buttons.length]);
+  }, [shownAlert?.buttons.length]);
 
   return (
     <>
       {children}
-      <Modal
+      {theme === "classic" ? (
+        <AppAlertClassicView
+          alert={shownAlert}
+          visible={!!activeAlert}
+          onAction={(button) => dismissAlert(button)}
+          onCancel={dismissByCancel}
+        />
+      ) : (
+      <AppleDialog
         visible={!!activeAlert}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={dismissByCancel}
+        onClose={dismissByCancel}
+        dismissOnBackdrop={shownAlert?.options?.cancelable !== false}
+        cardStyle={styles.card}
       >
-        <Pressable style={styles.backdrop} onPress={dismissByCancel}>
-          <Pressable
-            onPress={(event) => event.stopPropagation?.()}
-            style={[
-              styles.card,
-              {
-                marginTop: Math.max(insets.top, 20),
-                marginBottom: Math.max(insets.bottom, 20),
-              },
-            ]}
-          >
-            <View style={styles.iconShell}>
-              <Ionicons
-                name="sparkles"
-                size={26}
-                color="#07101f"
-                style={styles.icon}
-              />
+        {shownAlert ? (
+          <>
+            <View style={styles.content}>
+              <Text style={styles.title} numberOfLines={3}>
+                {shownAlert.title}
+              </Text>
+              {shownAlert.message ? (
+                <ScrollView
+                  style={styles.messageScroll}
+                  showsVerticalScrollIndicator={false}
+                >
+                  <Text style={styles.message}>{shownAlert.message}</Text>
+                </ScrollView>
+              ) : null}
             </View>
-            <Text style={styles.title} numberOfLines={2}>
-              {activeAlert?.title}
-            </Text>
-            {activeAlert?.message ? (
-              <Text style={styles.message}>{activeAlert.message}</Text>
-            ) : null}
-
-            <ScrollView
-              style={styles.actionsScroll}
-              contentContainerStyle={[
+            <View
+              style={[
                 styles.actions,
                 actionLayout === "row" && styles.actionsRow,
               ]}
-              showsVerticalScrollIndicator={false}
             >
-              {activeAlert?.buttons.map((button, index) => {
+              {shownAlert.buttons.map((button, index) => {
                 const isCancel = button.style === "cancel";
                 const isDestructive = button.style === "destructive";
-                const isPrimary =
+                const isPreferred =
                   !isCancel &&
                   !isDestructive &&
-                  (activeAlert.buttons.length === 1 ||
-                    index === activeAlert.buttons.length - 1);
+                  (shownAlert.buttons.length === 1 ||
+                    (actionLayout === "row" &&
+                      index === shownAlert.buttons.length - 1));
 
                 return (
-                  <TouchableOpacity
-                    key={`${activeAlert.id}-${button.text}-${index}`}
-                    activeOpacity={0.84}
+                  <PressableScale
+                    key={`${shownAlert.id}-${button.text}-${index}`}
+                    activeScale={0.96}
                     onPress={() => dismissAlert(button)}
+                    haptic={isDestructive ? "medium" : undefined}
+                    accessibilityRole="button"
                     style={[
                       styles.actionButton,
                       actionLayout === "row" && styles.actionButtonRow,
-                      isPrimary && styles.primaryButton,
-                      isCancel && styles.cancelButton,
-                      isDestructive && styles.destructiveButton,
+                      actionLayout === "row" &&
+                        index > 0 &&
+                        styles.actionDividerLeft,
+                      actionLayout === "stack" &&
+                        index > 0 &&
+                        styles.actionDividerTop,
                     ]}
                   >
                     <Text
                       style={[
                         styles.actionText,
-                        isPrimary && styles.primaryText,
                         isCancel && styles.cancelText,
                         isDestructive && styles.destructiveText,
+                        isPreferred && styles.preferredText,
                       ]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
                     >
                       {button.text}
                     </Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 );
               })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+            </View>
+          </>
+        ) : null}
+      </AppleDialog>
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(2, 4, 14, 0.78)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
   card: {
-    width: "100%",
-    maxWidth: 360,
-    maxHeight: "78%",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(57, 231, 255, 0.56)",
-    backgroundColor: "rgba(8, 13, 31, 0.96)",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 18,
-    alignItems: "center",
-    shadowColor: "#39e7ff",
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
-    elevation: 18,
+    maxWidth: 272,
+    backgroundColor: "rgba(245, 245, 247, 0.92)",
   },
-  iconShell: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#39e7ff",
+  content: {
+    paddingTop: 19,
+    paddingBottom: 2,
+    paddingHorizontal: 16,
     alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  icon: {
-    marginTop: 1,
   },
   title: {
-    color: "#f4f8ff",
-    fontSize: 21,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  message: {
-    color: "#aeb8d7",
-    fontSize: 15,
+    color: palette.text,
+    fontSize: 17,
     fontWeight: "600",
+    letterSpacing: -0.2,
     lineHeight: 22,
     textAlign: "center",
-    marginTop: 10,
   },
-  actionsScroll: {
-    alignSelf: "stretch",
-    marginTop: 20,
-    maxHeight: 280,
+  messageScroll: {
+    maxHeight: 190,
+    marginTop: 4,
+  },
+  message: {
+    color: palette.textBody,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
   },
   actions: {
-    gap: 10,
+    marginTop: 16,
+    alignSelf: "stretch",
   },
   actionsRow: {
     flexDirection: "row",
   },
   actionButton: {
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(111, 124, 170, 0.5)",
-    backgroundColor: "rgba(18, 25, 52, 0.9)",
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
   },
   actionButtonRow: {
     flex: 1,
   },
-  primaryButton: {
-    borderColor: "rgba(57, 231, 255, 0.84)",
-    backgroundColor: "#39e7ff",
+  actionDividerTop: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(0, 0, 0, 0.16)",
   },
-  cancelButton: {
-    backgroundColor: "rgba(16, 22, 46, 0.82)",
-  },
-  destructiveButton: {
-    borderColor: "rgba(255, 100, 122, 0.76)",
-    backgroundColor: "rgba(255, 100, 122, 0.13)",
+  actionDividerLeft: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: "rgba(0, 0, 0, 0.16)",
   },
   actionText: {
-    color: "#f4f8ff",
-    fontSize: 16,
-    fontWeight: "900",
-  },
-  primaryText: {
-    color: "#06111f",
+    color: palette.accent,
+    fontSize: 17,
+    fontWeight: "400",
   },
   cancelText: {
-    color: "#aeb8d7",
+    fontWeight: "600",
+  },
+  preferredText: {
+    fontWeight: "600",
   },
   destructiveText: {
-    color: "#ff647a",
+    color: palette.danger,
   },
 });

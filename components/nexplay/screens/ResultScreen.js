@@ -1,10 +1,11 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 
+import { palette } from "../../../constants/appleTheme";
 import GameResultOverlay from "../../game/GameResultOverlay";
 import { addGameReward } from "../../../utils/storage";
-import { Background, Reward } from "../components";
-import { profileArt } from "../constants";
+import { Background } from "../components";
 import styles from "../styles";
 
 function ResultScreen({ setScreen, victory = true, onProfileChange }) {
@@ -69,8 +70,14 @@ function ResultScreen({ setScreen, victory = true, onProfileChange }) {
       >
         {victory ? (
           <View style={styles.rewardRow}>
-            <Reward icon={profileArt.coin} text="金币 +10" />
-            <Reward icon={profileArt.exp} text="经验 +10" />
+            <View style={styles.rewardItem}>
+              <Ionicons name="star" size={13} color={palette.text3} />
+              <Text style={styles.rewardText}>金币 +10</Text>
+            </View>
+            <View style={styles.rewardItem}>
+              <Ionicons name="flash" size={13} color={palette.text3} />
+              <Text style={styles.rewardText}>经验 +10</Text>
+            </View>
           </View>
         ) : null}
       </GameResultOverlay>

@@ -1,19 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Background } from "../components";
-import { neon } from "../constants";
+import { palette } from "../../../constants/appleTheme";
+import { Background, PressableScale, PrimaryButton, ScreenNav } from "../components";
+import styles from "../styles";
 import {
   isCloudLoggedIn,
   login,
@@ -146,14 +143,11 @@ function CloudAccountScreen({ setScreen, onProfileChange, onSynced }) {
     setNickname("");
   }, []);
 
-  const switchMode = useCallback(
-    (next) => {
-      setMode(next);
-      setError("");
-      setNotice("");
-    },
-    [],
-  );
+  const switchMode = useCallback((next) => {
+    setMode(next);
+    setError("");
+    setNotice("");
+  }, []);
 
   const handleSaveServer = useCallback(async () => {
     const v = serverUrl.trim();
@@ -190,370 +184,212 @@ function CloudAccountScreen({ setScreen, onProfileChange, onSynced }) {
   }, [loadResolvedServer]);
 
   return (
-    <Background tight tabletInset>
-      <SafeAreaView style={localStyles.safe} edges={["top", "bottom"]}>
-        <View style={localStyles.header}>
-          <TouchableOpacity onPress={goBack} hitSlop={10} style={localStyles.back}>
-            <Ionicons name="chevron-back" size={24} color="#ffffff" />
-          </TouchableOpacity>
-          <Text style={localStyles.title}>云端账号</Text>
-          <View style={localStyles.back} />
-        </View>
-
-        <ScrollView
-          contentContainerStyle={localStyles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={localStyles.iconWrap}>
+    <Background edges={["bottom"]}>
+      <ScreenNav title="云端账号" onBack={goBack} />
+      <ScrollView
+        contentContainerStyle={styles.cloudContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.cloudHero}>
+          <View style={styles.cloudIconWrap}>
             <Ionicons
               name={loggedInUser ? "cloud-done" : "cloud-outline"}
-              size={54}
-              color={loggedInUser ? "#1fcfff" : neon.muted}
+              size={34}
+              color={palette.accent}
             />
           </View>
-          <Text style={localStyles.subtitle}>
+          <Text style={styles.cloudSubtitle}>
             {loggedInUser
               ? `已登录：${loggedInUser}`
               : "登录后，你的资料、收藏和成绩会在多设备间同步"}
           </Text>
+        </View>
 
-          {notice ? (
-            <View style={localStyles.notice}>
-              <Text style={localStyles.noticeText}>{notice}</Text>
-              {syncing ? (
-                <ActivityIndicator
-                  color="#1fcfff"
-                  style={{ marginTop: 8 }}
-                  size="small"
-                />
-              ) : null}
-            </View>
-          ) : null}
+        {notice ? (
+          <View style={styles.cloudNotice}>
+            <Text style={styles.cloudNoticeText}>{notice}</Text>
+            {syncing ? (
+              <ActivityIndicator
+                color={palette.accent}
+                style={{ marginTop: 8 }}
+                size="small"
+              />
+            ) : null}
+          </View>
+        ) : null}
 
-          {loggedInUser ? (
-            <TouchableOpacity
-              style={localStyles.logoutBtn}
-              onPress={handleLogout}
-              activeOpacity={0.8}
-            >
-              <Text style={localStyles.logoutText}>退出登录</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={localStyles.form}>
-              <View style={localStyles.tabs}>
-                {[
-                  ["login", "登录"],
-                  ["register", "注册"],
-                ].map(([key, label]) => (
-                  <TouchableOpacity
+        {loggedInUser ? (
+          <PressableScale
+            style={styles.cloudLogout}
+            haptic="medium"
+            onPress={handleLogout}
+            accessibilityRole="button"
+          >
+            <Text style={styles.cloudLogoutText}>退出登录</Text>
+          </PressableScale>
+        ) : (
+          <View style={styles.cloudForm}>
+            <View style={styles.segment}>
+              {[
+                ["login", "登录"],
+                ["register", "注册"],
+              ].map(([key, label]) => {
+                const active = mode === key;
+                return (
+                  <PressableScale
                     key={key}
-                    style={[
-                      localStyles.tab,
-                      mode === key && localStyles.tabActive,
-                    ]}
+                    haptic="selection"
                     onPress={() => switchMode(key)}
+                    style={[
+                      styles.segmentItem,
+                      active && styles.segmentItemActive,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                   >
                     <Text
                       style={[
-                        localStyles.tabText,
-                        mode === key && localStyles.tabTextActive,
+                        styles.segmentText,
+                        active && styles.segmentTextActive,
                       ]}
                     >
                       {label}
                     </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                  </PressableScale>
+                );
+              })}
+            </View>
 
+            <View style={styles.formPanel}>
               <TextInput
-                style={localStyles.input}
+                style={styles.cloudInput}
                 value={username}
                 onChangeText={(v) => setUsername(v.slice(0, 32))}
                 placeholder="用户名（字母/数字/下划线）"
-                placeholderTextColor={neon.muted}
+                placeholderTextColor={palette.text3}
                 autoCapitalize="none"
                 autoCorrect={false}
+                accessibilityLabel="用户名"
               />
+              <View style={styles.cloudInputDivider} />
               <TextInput
-                style={localStyles.input}
+                style={styles.cloudInput}
                 value={password}
                 onChangeText={setPassword}
                 placeholder="密码（至少 6 位）"
-                placeholderTextColor={neon.muted}
+                placeholderTextColor={palette.text3}
                 secureTextEntry
                 autoCapitalize="none"
                 autoCorrect={false}
+                accessibilityLabel="密码"
               />
               {mode === "register" ? (
                 <>
+                  <View style={styles.cloudInputDivider} />
                   <TextInput
-                    style={localStyles.input}
+                    style={styles.cloudInput}
                     value={confirm}
                     onChangeText={setConfirm}
                     placeholder="确认密码"
-                    placeholderTextColor={neon.muted}
+                    placeholderTextColor={palette.text3}
                     secureTextEntry
                     autoCapitalize="none"
                     autoCorrect={false}
+                    accessibilityLabel="确认密码"
                   />
+                  <View style={styles.cloudInputDivider} />
                   <TextInput
-                    style={localStyles.input}
+                    style={styles.cloudInput}
                     value={nickname}
                     onChangeText={(v) => setNickname(v.slice(0, 6))}
                     placeholder="昵称（可选，默认同用户名）"
-                    placeholderTextColor={neon.muted}
+                    placeholderTextColor={palette.text3}
                     maxLength={6}
+                    accessibilityLabel="昵称"
                   />
                 </>
               ) : null}
-
-              {error ? <Text style={localStyles.errorText}>{error}</Text> : null}
-
-              <TouchableOpacity
-                style={[localStyles.submit, loading && localStyles.submitDisabled]}
-                onPress={handleSubmit}
-                disabled={loading}
-                activeOpacity={0.85}
-              >
-                <LinearGradient
-                  colors={["#1fcfff", "#855cff"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={localStyles.submitGradient}
-                >
-                  {loading ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <Text style={localStyles.submitText}>
-                      {mode === "register" ? "注册并登录" : "登录"}
-                    </Text>
-                  )}
-                </LinearGradient>
-              </TouchableOpacity>
-
-              <Text style={localStyles.offlineHint}>
-                未联网或不想登录也能正常玩：本机进度优先保存，登录后自动补传云端。
-              </Text>
             </View>
-          )}
 
-          <View style={localStyles.serverCard}>
-            <View style={localStyles.serverHeader}>
-              <Ionicons name="server-outline" size={16} color="#71cfff" />
-              <Text style={localStyles.serverTitle}>服务器地址</Text>
-            </View>
-            <Text style={localStyles.serverHint}>
-              真机联调时改成电脑局域网 IP（如 http://192.168.1.10:3001/api），与后端同一网络。
+            {error ? <Text style={styles.cloudError}>{error}</Text> : null}
+
+            <PrimaryButton
+              onPress={handleSubmit}
+              disabled={loading}
+              style={styles.cloudSubmit}
+            >
+              {loading
+                ? "请稍候…"
+                : mode === "register"
+                  ? "注册并登录"
+                  : "登录"}
+            </PrimaryButton>
+
+            <Text style={styles.cloudOfflineHint}>
+              未联网或不想登录也能正常玩：本机进度优先保存，登录后自动补传云端。
             </Text>
-            <TextInput
-              style={localStyles.serverInput}
-              value={serverUrl}
-              onChangeText={setServerUrl}
-              placeholder="http://192.168.1.10:3001/api"
-              placeholderTextColor={neon.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-            />
-            <View style={localStyles.serverBtns}>
-              <TouchableOpacity
-                style={localStyles.serverBtn}
-                onPress={handleSaveServer}
-                activeOpacity={0.8}
-              >
-                <Text style={localStyles.serverBtnText}>保存</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={localStyles.serverBtn}
-                onPress={handleTestServer}
-                disabled={testing}
-                activeOpacity={0.8}
-              >
-                {testing ? (
-                  <ActivityIndicator color="#71cfff" size="small" />
-                ) : (
-                  <Text style={localStyles.serverBtnText}>测试连接</Text>
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={localStyles.serverBtnGhost}
-                onPress={handleResetServer}
-                activeOpacity={0.8}
-              >
-                <Text style={localStyles.serverBtnGhostText}>自动</Text>
-              </TouchableOpacity>
-            </View>
-            {serverMsg ? (
-              <Text style={localStyles.serverMsg}>{serverMsg}</Text>
-            ) : null}
           </View>
+        )}
 
-          <TouchableOpacity
-            style={localStyles.backRow}
-            onPress={goBack}
-            activeOpacity={0.7}
-          >
-            <Text style={localStyles.backText}>返回「我的」</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </SafeAreaView>
+        <View style={styles.serverCard}>
+          <View style={styles.serverHeader}>
+            <Ionicons
+              name="server-outline"
+              size={15}
+              color={palette.text2}
+            />
+            <Text style={styles.serverTitle}>服务器地址</Text>
+          </View>
+          <Text style={styles.serverHint}>
+            真机联调时改成电脑局域网 IP（如 http://192.168.1.10:3001/api），与后端同一网络。
+          </Text>
+          <TextInput
+            style={styles.serverInput}
+            value={serverUrl}
+            onChangeText={setServerUrl}
+            placeholder="http://192.168.1.10:3001/api"
+            placeholderTextColor={palette.text3}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            accessibilityLabel="服务器地址"
+          />
+          <View style={styles.serverBtns}>
+            <PressableScale
+              style={styles.serverBtn}
+              onPress={handleSaveServer}
+              accessibilityRole="button"
+            >
+              <Text style={styles.serverBtnText}>保存</Text>
+            </PressableScale>
+            <PressableScale
+              style={styles.serverBtn}
+              onPress={handleTestServer}
+              disabled={testing}
+              accessibilityRole="button"
+            >
+              {testing ? (
+                <ActivityIndicator color={palette.accent} size="small" />
+              ) : (
+                <Text style={styles.serverBtnText}>测试连接</Text>
+              )}
+            </PressableScale>
+            <PressableScale
+              style={styles.serverBtnGhost}
+              onPress={handleResetServer}
+              accessibilityRole="button"
+            >
+              <Text style={styles.serverBtnGhostText}>自动</Text>
+            </PressableScale>
+          </View>
+          {serverMsg ? (
+            <Text style={styles.serverMsg}>{serverMsg}</Text>
+          ) : null}
+        </View>
+      </ScrollView>
     </Background>
   );
 }
 
 export default CloudAccountScreen;
-
-const localStyles = StyleSheet.create({
-  safe: { flex: 1 },
-  header: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  back: { width: 32, alignItems: "center", justifyContent: "center" },
-  title: { color: "#f8fbff", fontSize: 18, fontWeight: "800" },
-  content: { padding: 20, paddingBottom: 40, alignItems: "center" },
-  iconWrap: {
-    marginTop: 8,
-    marginBottom: 10,
-    width: 92,
-    height: 92,
-    borderRadius: 46,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(31,207,255,0.1)",
-  },
-  subtitle: {
-    color: "#c4cce3",
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: "center",
-    marginBottom: 14,
-    paddingHorizontal: 8,
-  },
-  notice: {
-    width: "100%",
-    backgroundColor: "rgba(31,207,255,0.12)",
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 14,
-  },
-  noticeText: { color: "#bfeaff", fontSize: 13, textAlign: "center" },
-  form: { width: "100%" },
-  tabs: {
-    flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 16,
-  },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 9 },
-  tabActive: { backgroundColor: "rgba(31,207,255,0.18)" },
-  tabText: { color: "#aab5d5", fontSize: 14, fontWeight: "700" },
-  tabTextActive: { color: "#f8fbff" },
-  input: {
-    backgroundColor: "rgba(255,255,255,0.07)",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    color: "#f8fbff",
-    fontSize: 15,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 12,
-  },
-  errorText: { color: "#ff9cab", fontSize: 13, fontWeight: "700", marginBottom: 10 },
-  submit: { borderRadius: 14, marginTop: 4 },
-  submitDisabled: { opacity: 0.6 },
-  submitGradient: {
-    alignItems: "center",
-    borderRadius: 14,
-    justifyContent: "center",
-    minHeight: 48,
-  },
-  submitText: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  offlineHint: {
-    color: "#8b96b8",
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 14,
-    textAlign: "center",
-  },
-  logoutBtn: {
-    width: "100%",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255,100,122,0.5)",
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  logoutText: { color: "#ff9cab", fontSize: 15, fontWeight: "800" },
-  backRow: { marginTop: 22, paddingVertical: 8 },
-  backText: { color: "#71cfff", fontSize: 14, fontWeight: "700" },
-  serverCard: {
-    width: "100%",
-    marginTop: 22,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-  },
-  serverHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  serverTitle: {
-    color: "#dfe8ff",
-    fontSize: 14,
-    fontWeight: "800",
-    marginLeft: 6,
-  },
-  serverHint: {
-    color: "#8b96b8",
-    fontSize: 11,
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-  serverInput: {
-    backgroundColor: "rgba(0,0,0,0.25)",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    color: "#f8fbff",
-    fontSize: 13,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  serverBtns: { flexDirection: "row", marginTop: 10 },
-  serverBtn: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: "rgba(31,207,255,0.16)",
-    minHeight: 40,
-    marginRight: 8,
-  },
-  serverBtnText: { color: "#bfeaff", fontSize: 13, fontWeight: "800" },
-  serverBtnGhost: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.16)",
-    minHeight: 40,
-  },
-  serverBtnGhostText: { color: "#aab5d5", fontSize: 13, fontWeight: "700" },
-  serverMsg: {
-    color: "#bfeaff",
-    fontSize: 12,
-    marginTop: 10,
-    lineHeight: 17,
-  },
-});

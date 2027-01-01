@@ -3,30 +3,16 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackHandler, useWindowDimensions, View } from "react-native";
 
-import NotifyModal from "../../components/nexplay/NotifyModal";
-import TabBar from "../../components/nexplay/TabBar";
+import { classicUi } from "../../components/nexplay/classicUi";
+import { minimalUi } from "../../components/nexplay/minimalUi";
 import {
   gameLibrary,
   getGamesByIds,
   getRecentGameList,
   internalBackTargets,
 } from "../../components/nexplay/constants";
-import AuthScreen from "../../components/nexplay/screens/AuthScreen";
-import BattleScreen from "../../components/nexplay/screens/BattleScreen";
-import CloudAccountScreen from "../../components/nexplay/screens/CloudAccountScreen";
-import DetailScreen from "../../components/nexplay/screens/DetailScreen";
-import GameCollectionScreen from "../../components/nexplay/screens/GameCollectionScreen";
-import HomeScreen from "../../components/nexplay/screens/HomeScreen";
-import LibraryScreen from "../../components/nexplay/screens/LibraryScreen";
-import MatchScreen from "../../components/nexplay/screens/MatchScreen";
-import ProScreen from "../../components/nexplay/screens/ProScreen";
-import ProfileEditScreen from "../../components/nexplay/screens/ProfileEditScreen";
-import ProfileScreen from "../../components/nexplay/screens/ProfileScreen";
-import RankingScreen from "../../components/nexplay/screens/RankingScreen";
-import ResultScreen from "../../components/nexplay/screens/ResultScreen";
-import RoomScreen from "../../components/nexplay/screens/RoomScreen";
 import { getNexplayLayout } from "../../components/nexplay/responsive";
-import styles from "../../components/nexplay/styles";
+import { useUiTheme } from "../../contexts/UiThemeContext";
 import {
   getFavorites,
   getLocalConsent,
@@ -38,6 +24,8 @@ import {
 
 export default function GameHubLocalApp() {
   const navigation = useNavigation();
+  const { theme } = useUiTheme();
+  const ui = theme === "classic" ? classicUi : minimalUi;
   const { width, height } = useWindowDimensions();
   const [entered, setEntered] = useState(null);
   const [screen, setScreen] = useState("home");
@@ -186,15 +174,15 @@ export default function GameHubLocalApp() {
   if (entered === null) return null;
   if (!entered) {
     return (
-      <View style={styles.desktopStage}>
+      <View style={ui.styles.desktopStage}>
         <View
           style={[
-            styles.shell,
-            layout.isTablet && styles.shellTablet,
+            ui.styles.shell,
+            layout.isTablet && ui.styles.shellTablet,
             { maxWidth: layout.appWidth },
           ]}
         >
-          <AuthScreen onEnter={() => setEntered(true)} />
+          <ui.AuthScreen onEnter={() => setEntered(true)} />
         </View>
       </View>
     );
@@ -204,29 +192,29 @@ export default function GameHubLocalApp() {
   const activeTab = screen;
 
   return (
-    <View style={styles.desktopStage}>
+    <View style={ui.styles.desktopStage}>
       <View
         style={[
-          styles.shell,
-          layout.isTablet && styles.shellTablet,
+          ui.styles.shell,
+          layout.isTablet && ui.styles.shellTablet,
           { maxWidth: layout.appWidth },
         ]}
       >
-        <View style={styles.screenHost}>
+        <View style={ui.styles.screenHost}>
           <View
             style={[
-              styles.tabScreenHost,
-              !showTab && styles.tabScreenHostHidden,
+              ui.styles.tabScreenHost,
+              !showTab && ui.styles.tabScreenHostHidden,
             ]}
           >
             <View
               pointerEvents={activeTab === "home" ? "auto" : "none"}
               style={[
-                styles.tabPane,
-                activeTab !== "home" && styles.tabPaneHidden,
+                ui.styles.tabPane,
+                activeTab !== "home" && ui.styles.tabPaneHidden,
               ]}
             >
-              <HomeScreen
+              <ui.HomeScreen
                 profile={profile}
                 setScreen={setScreen}
                 openCollectionList={openCollectionList}
@@ -239,20 +227,20 @@ export default function GameHubLocalApp() {
             <View
               pointerEvents={activeTab === "library" ? "auto" : "none"}
               style={[
-                styles.tabPane,
-                activeTab !== "library" && styles.tabPaneHidden,
+                ui.styles.tabPane,
+                activeTab !== "library" && ui.styles.tabPaneHidden,
               ]}
             >
-              <LibraryScreen openGameDetail={openGameDetail} />
+              <ui.LibraryScreen openGameDetail={openGameDetail} />
             </View>
             <View
               pointerEvents={activeTab === "profile" ? "auto" : "none"}
               style={[
-                styles.tabPane,
-                activeTab !== "profile" && styles.tabPaneHidden,
+                ui.styles.tabPane,
+                activeTab !== "profile" && ui.styles.tabPaneHidden,
               ]}
             >
-              <ProfileScreen
+              <ui.ProfileScreen
                 profile={profile}
                 setScreen={setScreen}
                 openCollectionList={openCollectionList}
@@ -262,7 +250,7 @@ export default function GameHubLocalApp() {
           {!showTab && (
             <>
               {screen === "recentList" && (
-                <GameCollectionScreen
+                <ui.GameCollectionScreen
                   title="最近玩过"
                   games={recentGames.slice(0, 20)}
                   emptyText="还没有最近玩过的游戏"
@@ -271,7 +259,7 @@ export default function GameHubLocalApp() {
                 />
               )}
               {screen === "favoriteList" && (
-                <GameCollectionScreen
+                <ui.GameCollectionScreen
                   title="我的收藏"
                   games={favoriteGames}
                   emptyText="还没有收藏游戏"
@@ -280,7 +268,7 @@ export default function GameHubLocalApp() {
                 />
               )}
               {screen === "detail" && (
-                <DetailScreen
+                <ui.DetailScreen
                   game={selectedGame}
                   setScreen={setScreen}
                   onPlayGame={playGame}
@@ -288,26 +276,28 @@ export default function GameHubLocalApp() {
                   onToggleFavorite={toggleFavorite}
                 />
               )}
-              {screen === "match" && <MatchScreen setScreen={setScreen} />}
+              {screen === "match" && <ui.MatchScreen setScreen={setScreen} />}
               {screen === "room" && (
-                <RoomScreen profile={profile} setScreen={setScreen} />
+                <ui.RoomScreen profile={profile} setScreen={setScreen} />
               )}
               {screen === "battle" && (
-                <BattleScreen profile={profile} setScreen={setScreen} />
+                <ui.BattleScreen profile={profile} setScreen={setScreen} />
               )}
               {screen === "victory" && (
-                <ResultScreen
+                <ui.ResultScreen
                   setScreen={setScreen}
                   victory
                   onProfileChange={setProfile}
                 />
               )}
               {screen === "defeat" && (
-                <ResultScreen setScreen={setScreen} victory={false} />
+                <ui.ResultScreen setScreen={setScreen} victory={false} />
               )}
-              {screen === "rank" && <RankingScreen profile={profile} />}
+              {screen === "rank" && (
+                <ui.RankingScreen profile={profile} setScreen={setScreen} />
+              )}
               {screen === "profileEdit" && (
-                <ProfileEditScreen
+                <ui.ProfileEditScreen
                   profile={profile}
                   setScreen={setScreen}
                   onProfileChange={setProfile}
@@ -320,9 +310,9 @@ export default function GameHubLocalApp() {
                   }}
                 />
               )}
-              {screen === "pro" && <ProScreen setScreen={setScreen} />}
+              {screen === "pro" && <ui.ProScreen setScreen={setScreen} />}
               {screen === "cloud" && (
-                <CloudAccountScreen
+                <ui.CloudAccountScreen
                   setScreen={setScreen}
                   onProfileChange={setProfile}
                   onSynced={() => {
@@ -334,8 +324,8 @@ export default function GameHubLocalApp() {
             </>
           )}
         </View>
-        {showTab && <TabBar tab={activeTab} setScreen={setScreen} />}
-        <NotifyModal
+        {showTab && <ui.TabBar tab={activeTab} setScreen={setScreen} />}
+        <ui.NotifyModal
           visible={noticeOpen}
           onClose={() => setNoticeOpen(false)}
         />

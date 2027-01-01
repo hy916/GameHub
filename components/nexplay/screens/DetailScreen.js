@@ -1,22 +1,26 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
 import {
-  Image,
-  ImageBackground,
   ScrollView,
+  Share,
+  StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { palette } from "../../../constants/appleTheme";
 import { useLan } from "../../../contexts/LanContext";
 import LanRoomModal from "../../game/LanRoomModal";
 import {
-  AssetIcon,
   Background,
-  GomokuBoard,
+  GlassSurface,
+  GroupPanel,
+  IconTile,
+  PressableScale,
   PrimaryButton,
 } from "../components";
 import {
@@ -25,11 +29,52 @@ import {
   gameLibrary,
   getGameImage,
   levelOptionConfig,
-  neon,
   playOptionConfig,
 } from "../constants";
 import { getNexplayLayout } from "../responsive";
 import styles from "../styles";
+
+function getModeIcon(key) {
+  if (key === "ai") return "hardware-chip-outline";
+  if (key === "online") return "wifi-outline";
+  if (key === "basic" || key === "chance") return "layers-outline";
+  return "game-controller-outline";
+}
+
+function OptionRow({ icon, title, subtitle, selected, onPress, showDivider }) {
+  return (
+    <>
+      <PressableScale
+        onPress={onPress}
+        haptic="selection"
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={title}
+      >
+        <View style={styles.optionRow}>
+          <IconTile
+            icon={icon}
+            size={34}
+            bg={palette.track}
+            color={palette.text2}
+          />
+          <View style={styles.optionCopy}>
+            <Text style={styles.optionTitle}>{title}</Text>
+            {subtitle ? (
+              <Text style={styles.optionSub}>{subtitle}</Text>
+            ) : null}
+          </View>
+          {selected ? (
+            <Ionicons name="checkmark" size={21} color={palette.accent} />
+          ) : null}
+        </View>
+      </PressableScale>
+      {showDivider ? (
+        <View style={[styles.rowDivider, { marginLeft: 16 + 34 + 12 }]} />
+      ) : null}
+    </>
+  );
+}
 
 function DetailScreen({
   game,
@@ -104,190 +149,182 @@ function DetailScreen({
     onPlayGame(currentGame, options);
   };
 
+  const handleShare = () => {
+    Share.share({
+      message: `来「小忆游戏集」一起玩${currentGame.title}吧`,
+    }).catch(() => {});
+  };
+
   return (
     <Background edges={["bottom"]}>
-      <ImageBackground
-        source={currentGame.heroImage}
-        style={[
-          styles.detailHero,
-          { marginHorizontal: -(layout.isTablet ? layout.contentPadding : 16) },
-        ]}
-        imageStyle={[
-          styles.detailHeroImage,
-          currentGame.heroImage && styles.detailHeroImageLoaded,
-        ]}
-      >
-        <View style={styles.detailHeroShade} />
-        <View style={styles.detailHeroFloor} />
-        {currentGame.heroImage ? null : currentGame.id === "gomoku" ? (
-          <GomokuBoard mini />
-        ) : (
-          <View style={styles.detailIconStage}>
-            <Image
-              source={getGameImage(currentGame)}
-              style={styles.detailGameIcon}
-            />
-          </View>
-        )}
-      </ImageBackground>
       <ScrollView
         style={styles.detailScroll}
         contentContainerStyle={styles.detailContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.detailHeroCopy}>
-          <View style={styles.detailTextBlock}>
-            <Text style={styles.detailTitle}>{currentGame.title}</Text>
+        <View
+          style={[
+            styles.detailHeroWrap,
+            layout.isTablet && styles.detailHeroWrapTablet,
+            { marginHorizontal: -layout.contentPadding },
+          ]}
+        >
+          <Image
+            source={currentGame.heroImage ?? getGameImage(currentGame)}
+            style={styles.detailHeroImage}
+            contentFit="cover"
+            transition={160}
+          />
+          <LinearGradient
+            colors={[
+              "rgba(0, 0, 0, 0.14)",
+              "transparent",
+              "rgba(245, 245, 247, 0.4)",
+              palette.bg,
+            ]}
+            locations={[0, 0.32, 0.78, 1]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+        </View>
 
+        <View style={styles.detailTitleRow}>
+          <View style={styles.detailTitleCopy}>
+            <Text style={styles.detailTitle}>{currentGame.title}</Text>
             <View style={styles.detailTagRow}>
               <Text style={styles.microTag}>{currentGame.tag}</Text>
               <Text style={styles.microTag}>{currentGame.mode}</Text>
             </View>
           </View>
-
-          <TouchableOpacity
+          <PressableScale
             style={styles.favoriteButton}
             onPress={() => onToggleFavorite?.(currentGame.id)}
+            haptic="light"
             accessibilityRole="button"
             accessibilityLabel={isFavorite ? "取消收藏" : "收藏游戏"}
           >
             <Ionicons
               name={isFavorite ? "heart" : "heart-outline"}
-              size={24}
-              color={isFavorite ? neon.red : "#fff"}
+              size={20}
+              color={isFavorite ? palette.danger : palette.text}
             />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
-        <View style={styles.detailStats}>
-          <Ionicons name="star" size={14} color={neon.amber} />
+
+        <View style={styles.detailStatsRow}>
+          <Ionicons name="star" size={13} color={palette.text3} />
           <Text style={styles.detailScore}>{currentGame.score}</Text>
+          <Text style={styles.detailDot}>·</Text>
           <Text style={styles.detailUsers}>{currentGame.users}</Text>
         </View>
+
         <Text style={styles.detailDesc}>
           {gameDescriptions[currentGame.id] ?? "随时进入游戏，轻松来一局。"}
         </Text>
+
         {playConfig && (
           <>
-            <Text style={styles.chooseTitle}>{playConfig.title}</Text>
-            {playConfig.options.map(([key, iconSource, title, sub]) => {
-              const selected = selectedMode === key;
-              return (
-                <TouchableOpacity
+            <Text style={styles.groupTitle}>{playConfig.title}</Text>
+            <GroupPanel>
+              {playConfig.options.map(([key, , title, sub], index) => (
+                <OptionRow
                   key={key}
-                  style={[styles.modeRow, selected && styles.optionSelected]}
+                  icon={getModeIcon(key)}
+                  title={title}
+                  subtitle={sub}
+                  selected={selectedMode === key}
                   onPress={() => setSelectedMode(key)}
-                >
-                  <AssetIcon
-                    source={iconSource}
-                    size={34}
-                    style={styles.modeAssetIcon}
-                  />
-                  <View style={styles.modeCopy}>
-                    <Text
-                      style={[
-                        styles.modeTitle,
-                        selected && styles.optionTitleSelected,
-                      ]}
-                    >
-                      {title}
-                    </Text>
-                    <Text style={styles.modeSub}>{sub}</Text>
-                  </View>
-                  {selected && (
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={19}
-                      color={neon.cyan}
-                    />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+                  showDivider={index < playConfig.options.length - 1}
+                />
+              ))}
+            </GroupPanel>
           </>
         )}
+
         {visibleDifficulty && (
           <>
-            <Text style={styles.chooseTitle}>{difficultyConfig.title}</Text>
-            <View style={styles.difficultyGrid}>
-              {difficultyConfig.options.map(([key, title, sub]) => {
-                const selected = selectedDifficulty === key;
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={[
-                      styles.difficultyCard,
-                      selected && styles.optionSelected,
-                    ]}
-                    onPress={() => setSelectedDifficulty(key)}
-                  >
-                    <Text
-                      style={[
-                        styles.difficultyTitle,
-                        selected && styles.optionTitleSelected,
-                      ]}
-                    >
-                      {title}
-                    </Text>
-                    <Text style={styles.difficultySub}>{sub}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Text style={styles.groupTitle}>{difficultyConfig.title}</Text>
+            <GroupPanel>
+              {difficultyConfig.options.map(([key, title, sub], index) => (
+                <OptionRow
+                  key={key}
+                  icon="speedometer-outline"
+                  title={title}
+                  subtitle={sub}
+                  selected={selectedDifficulty === key}
+                  onPress={() => setSelectedDifficulty(key)}
+                  showDivider={index < difficultyConfig.options.length - 1}
+                />
+              ))}
+            </GroupPanel>
           </>
         )}
+
         {levelConfig && (
           <>
-            <Text style={styles.chooseTitle}>{levelConfig.title}</Text>
-            <View style={styles.levelGrid}>
-              {levelConfig.options.map(([key, title, sub]) => {
-                const selected = selectedLevel === key;
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={[
-                      styles.levelCard,
-                      selected && styles.optionSelected,
-                    ]}
-                    onPress={() => setSelectedLevel(key)}
-                  >
-                    <Text
-                      style={[
-                        styles.levelTitle,
-                        selected && styles.optionTitleSelected,
-                      ]}
-                    >
-                      {title}
-                    </Text>
-                    <Text style={styles.levelSub}>{sub}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Text style={styles.groupTitle}>{levelConfig.title}</Text>
+            <GroupPanel>
+              {levelConfig.options.map(([key, title, sub], index) => (
+                <OptionRow
+                  key={key}
+                  icon="flag-outline"
+                  title={title}
+                  subtitle={sub}
+                  selected={selectedLevel === key}
+                  onPress={() => setSelectedLevel(key)}
+                  showDivider={index < levelConfig.options.length - 1}
+                />
+              ))}
+            </GroupPanel>
           </>
         )}
       </ScrollView>
+
+      <GlassSurface style={styles.detailBottomBar} hairline="top">
+        <View
+          style={[
+            styles.detailBottomInner,
+            { paddingBottom: Math.max(insets.bottom, 12) },
+          ]}
+        >
+          <PrimaryButton onPress={startGame}>开始游戏</PrimaryButton>
+        </View>
+      </GlassSurface>
+
       <View
         pointerEvents="box-none"
         style={[
-          styles.detailBottomBar,
-          { paddingBottom: Math.max(insets.bottom, 12) },
+          styles.detailTop,
+          {
+            top: insets.top + 6,
+            paddingHorizontal: layout.contentPadding,
+          },
         ]}
       >
-        <PrimaryButton onPress={startGame} style={styles.detailPlay}>
-          开始游戏
-        </PrimaryButton>
+        <GlassSurface style={styles.heroIconButton}>
+          <PressableScale
+            onPress={() => setScreen("library")}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="返回游戏库"
+            style={styles.heroIconPress}
+          >
+            <Ionicons name="chevron-back" size={24} color={palette.text} />
+          </PressableScale>
+        </GlassSurface>
+        <GlassSurface style={styles.heroIconButton}>
+          <PressableScale
+            onPress={handleShare}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="分享游戏"
+            style={styles.heroIconPress}
+          >
+            <Ionicons name="share-outline" size={21} color={palette.text} />
+          </PressableScale>
+        </GlassSurface>
       </View>
-      <View pointerEvents="box-none" style={[styles.detailTop]}>
-        <TouchableOpacity
-          onPress={() => setScreen("library")}
-          style={styles.detailIconButton}
-        >
-          <Ionicons name="chevron-back" size={28} color="#fff" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.detailIconButton}>
-          <Ionicons name="share-outline" size={23} color="#fff" />
-        </TouchableOpacity>
-      </View>
+
       <LanRoomModal
         visible={showLanModal}
         onClose={closeLanModal}

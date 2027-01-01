@@ -1,25 +1,23 @@
+// Legacy token names kept for older call sites; values now come from the Apple palette.
 const neon = {
-  bg: "#060913",
-  card: "#0c1226",
-  panel: "#10162d",
-  panel2: "#161c34",
-  stroke: "#26345d",
-  text: "#f8fbff",
-  muted: "#8d98b8",
-  blue: "#2f72ff",
-  cyan: "#25d9ff",
-  purple: "#9338ff",
-  green: "#20e889",
-  amber: "#ffcd50",
-  red: "#ff5a6d",
+  bg: "#f5f5f7",
+  card: "#ffffff",
+  panel: "#ffffff",
+  panel2: "#f2f2f7",
+  stroke: "rgba(0, 0, 0, 0.07)",
+  text: "#1d1d1f",
+  muted: "#6e6e73",
+  blue: "#0071e3",
+  cyan: "#0071e3",
+  purple: "#5e5ce6",
+  green: "#30d158",
+  amber: "#ff9f0a",
+  red: "#ff3b30",
 };
 
 const art = {
-  avatar: require("../../assets/images/icon.png"),
-  login: require("../../assets/images/nexplay/login.png"),
-
-  pageBackground: require("../../assets/images/nexplay/page-background.png"),
-  libraryTitle: require("../../assets/images/nexplay/library-title-art.png"),
+  avatar: require("../../assets/images/nexplay/avatar-default.png"),
+  brandLogo: require("../../assets/images/nexplay/brand-logo.png"),
 
   // 游戏图片
   shooter: require("../../assets/images/nexplay/optimized/spaceshooter.jpg"),

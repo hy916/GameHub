@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "聚玩",
+    "name": "小忆游戏集",
     "slug": "GameHub",
     "version": "4.0.0",
     "orientation": "default",
@@ -40,7 +40,7 @@
         "ACCESS_NETWORK_STATE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#040714",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -67,21 +67,21 @@
           "ios": {
             "image": "./assets/images/splash-icon.png",
             "resizeMode": "cover",
-            "backgroundColor": "#040714",
+            "backgroundColor": "#f5f5f7",
             "enableFullScreenImage_legacy": true,
             "dark": {
               "image": "./assets/images/splash-icon.png",
-              "backgroundColor": "#040714"
+              "backgroundColor": "#f5f5f7"
             }
           },
           "android": {
             "image": "./assets/images/android-splash-logo.png",
             "imageWidth": 288,
             "resizeMode": "contain",
-            "backgroundColor": "#040714",
+            "backgroundColor": "#f5f5f7",
             "dark": {
               "image": "./assets/images/android-splash-logo.png",
-              "backgroundColor": "#040714"
+              "backgroundColor": "#f5f5f7"
             }
           }
         }

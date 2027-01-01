@@ -1,10 +1,19 @@
-import { Image, ScrollView, Text, View } from "react-native";
+import { Image } from "expo-image";
+import { useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 
-import { Background, Gradient } from "../components";
-import { art, ranking } from "../constants";
+import {
+  Background,
+  GlassSurface,
+  PressableScale,
+  ScreenNav,
+  getAvatarSource,
+} from "../components";
+import { ranking } from "../constants";
 import styles from "../styles";
 
-function RankingScreen({ profile }) {
+function RankingScreen({ profile, setScreen }) {
+  const [tab, setTab] = useState("global");
   const profileName = profile?.nickname || "玩家";
   const visibleRanking = ranking.map(([name, score]) => [
     name === "玩家" ? profileName : name,
@@ -13,35 +22,106 @@ function RankingScreen({ profile }) {
   const myRankIndex = visibleRanking.findIndex(
     ([name]) => name === profileName,
   );
+  const myScore = visibleRanking[myRankIndex]?.[1] ?? 0;
+  const rows = tab === "global" ? visibleRanking : [];
+
   return (
-    <Background tight>
-      <View style={styles.rankTabs}>
-        <Gradient style={styles.rankTab} radius={10}>
-          <Text style={styles.rankTabText}>全球榜</Text>
-        </Gradient>
-        <View style={styles.rankTabMuted}>
-          <Text style={styles.rankMutedText}>好友榜</Text>
-        </View>
+    <Background edges={["bottom"]}>
+      <ScreenNav title="排行榜" onBack={() => setScreen?.("profile")} />
+      <View style={styles.segment}>
+        {[
+          ["global", "全球榜"],
+          ["friends", "好友榜"],
+        ].map(([key, label]) => {
+          const active = tab === key;
+          return (
+            <PressableScale
+              key={key}
+              haptic="selection"
+              onPress={() => setTab(key)}
+              style={[styles.segmentItem, active && styles.segmentItemActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  active && styles.segmentTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </PressableScale>
+          );
+        })}
       </View>
-      <ScrollView contentContainerStyle={styles.rankList}>
-        {visibleRanking.map(([name, score], i) => (
-          <View
-            key={name}
-            style={[styles.rankRow, name === profileName && styles.rankMe]}
-          >
-            <Text style={styles.rankNo}>{i + 1}</Text>
-            <Image source={art.avatar} style={styles.rankAvatar} />
-            <Text style={styles.rankName}>{name}</Text>
-            <Text style={styles.rankScore}>{score}</Text>
+
+      <ScrollView
+        contentContainerStyle={styles.rankListContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {rows.length ? (
+          <View style={styles.panel}>
+            {rows.map(([name, score], i) => {
+              const isMe = name === profileName;
+              return (
+                <View key={name}>
+                  <View
+                    style={[styles.rankRow, isMe && styles.rankRowMe]}
+                  >
+                    <Text style={styles.rankNo}>{i + 1}</Text>
+                    <Image
+                      source={
+                        isMe
+                          ? getAvatarSource(profile)
+                          : getAvatarSource(null)
+                      }
+                      style={styles.rankAvatar}
+                      contentFit="cover"
+                    />
+                    <Text
+                      style={[styles.rankName, isMe && styles.rankNameMe]}
+                      numberOfLines={1}
+                    >
+                      {name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.rankScore,
+                        isMe && styles.rankNameMe,
+                      ]}
+                    >
+                      {score}
+                    </Text>
+                  </View>
+                  {i < rows.length - 1 ? (
+                    <View style={styles.rankDivider} />
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
-        ))}
+        ) : (
+          <View style={styles.rankEmpty}>
+            <Text style={styles.libraryEmptyTitle}>还没有好友上榜</Text>
+            <Text style={styles.libraryEmptyText}>
+              邀请好友一起玩后会显示在这里
+            </Text>
+          </View>
+        )}
       </ScrollView>
-      <View style={styles.myRank}>
-        <Text style={styles.myRankText}>我的排名：{myRankIndex + 1}</Text>
-        <Text style={styles.myRankScore}>
-          {visibleRanking[myRankIndex]?.[1] ?? 0} &gt;
-        </Text>
-      </View>
+
+      <GlassSurface style={styles.myRankBar}>
+        <View style={styles.myRankInner}>
+          <View>
+            <Text style={styles.myRankLabel}>我的排名</Text>
+            <Text style={styles.myRankValue}>
+              {myRankIndex >= 0 ? `第 ${myRankIndex + 1} 名` : "未上榜"}
+            </Text>
+          </View>
+          <Text style={styles.myRankScore}>{myScore} 分</Text>
+        </View>
+      </GlassSurface>
     </Background>
   );
 }

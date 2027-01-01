@@ -1,56 +1,60 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
 import {
-  Image,
-  ImageBackground,
   ScrollView,
+  StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from "react-native";
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
 
+import { palette } from "../../../constants/appleTheme";
 import { getPlayerLevel } from "../../../utils/storage";
 import {
-  AssetIcon,
   AvatarWithFrame,
   Background,
-  Gradient,
+  CollapsedNav,
+  PressableScale,
 } from "../components";
-import { featuredGames, getGameImage, profileArt } from "../constants";
+import { art, featuredGames, getGameImage } from "../constants";
 import { getNexplayLayout } from "../responsive";
 import styles from "../styles";
 
-function Header({ profile, onNotify }) {
+function GreetingRow({ profile, onNotify }) {
   const level = getPlayerLevel(profile?.exp);
   return (
-    <View style={styles.header}>
-      <AvatarWithFrame profile={profile} size={58} />
-      <View style={styles.headerCopy}>
-        <Text style={styles.hello}>Hi, {profile?.nickname || "玩家"}</Text>
-        <Text style={styles.question}>今天想玩什么游戏?</Text>
+    <View style={styles.homeGreetRow}>
+      <AvatarWithFrame profile={profile} size={44} />
+      <View style={styles.homeGreetCopy}>
+        <Text style={styles.homeGreetName} numberOfLines={1}>
+          Hi，{profile?.nickname || "玩家"}
+        </Text>
+        <Text style={styles.homeGreetSub}>今天想玩什么游戏？</Text>
       </View>
       <View style={styles.wallet}>
-        <View style={styles.walletLine}>
-          <AssetIcon
-            source={profileArt.coin}
-            size={18}
-            style={styles.walletAsset}
-          />
+        <View style={styles.walletPill}>
+          <Ionicons name="star" size={12} color={palette.text2} />
           <Text style={styles.walletText}>{profile?.coins ?? 0}</Text>
         </View>
-        <View style={styles.walletLine}>
-          <AssetIcon
-            source={profileArt.exp}
-            size={18}
-            style={styles.walletAsset}
-          />
+        <View style={styles.walletPill}>
           <Text style={styles.walletText}>Lv.{level}</Text>
         </View>
       </View>
-      <TouchableOpacity style={styles.iconButton} onPress={onNotify}>
-        <Ionicons name="notifications-outline" size={20} color="#fff" />
-      </TouchableOpacity>
+      <PressableScale
+        style={styles.notifyButton}
+        onPress={onNotify}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="消息通知"
+      >
+        <Ionicons name="notifications-outline" size={20} color={palette.text} />
+      </PressableScale>
     </View>
   );
 }
@@ -92,75 +96,113 @@ function HeroCarousel({ games, openGameDetail, isTablet }) {
 
   return (
     <View
-      style={[styles.hero, isTablet && styles.heroTablet]}
+      style={[styles.heroWrap, isTablet && styles.heroWrapTablet]}
       onLayout={handleLayout}
     >
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={handleMomentumEnd}
-        scrollEventThrottle={16}
-        style={styles.heroScroller}
-      >
-        {games.map((game) => (
-          <TouchableOpacity
-            key={game.id}
-            activeOpacity={0.9}
-            onPress={() => openGameDetail(game)}
-            style={[styles.heroSlide, { width: pageWidth || "100%" }]}
-          >
-            <ImageBackground
-              source={game.heroImage ?? game.cardImage}
-              style={styles.heroBg}
-              imageStyle={styles.heroImage}
+      <View style={[styles.hero, isTablet && styles.heroTablet]}>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={handleMomentumEnd}
+          scrollEventThrottle={16}
+        >
+          {games.map((game) => (
+            <PressableScale
+              key={game.id}
+              activeScale={0.985}
+              accessibilityRole="button"
+              accessibilityLabel={game.title}
+              onPress={() => openGameDetail(game)}
+              style={[styles.heroSlide, { width: pageWidth || "100%" }]}
             >
-              <View style={styles.heroShade} />
+              <Image
+                source={game.heroImage ?? game.cardImage}
+                style={styles.heroBg}
+                contentFit="cover"
+                transition={160}
+              />
+              <LinearGradient
+                colors={["transparent", "rgba(0, 0, 0, 0.12)", "rgba(0, 0, 0, 0.62)"]}
+                locations={[0.35, 0.6, 1]}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
               <View style={styles.heroText}>
                 <Text style={styles.heroTitle}>{game.title}</Text>
                 <View style={styles.heroTypeRow}>
-                  <Text style={styles.heroType}>{game.tag}</Text>
-                  <Text style={styles.heroType}>{game.mode}</Text>
+                  <View style={styles.heroChip}>
+                    <Text style={styles.heroChipText}>{game.tag}</Text>
+                  </View>
+                  <View style={styles.heroChip}>
+                    <Text style={styles.heroChipText}>{game.mode}</Text>
+                  </View>
                 </View>
               </View>
-            </ImageBackground>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-      <View style={styles.heroDots}>
-        {games.map((game, index) => (
-          <View
-            key={game.id}
-            style={[styles.heroDot, activeIndex === index && styles.heroDotOn]}
-          />
-        ))}
+            </PressableScale>
+          ))}
+        </ScrollView>
+        <View style={styles.heroDots} pointerEvents="none">
+          {games.map((game, index) => (
+            <View
+              key={game.id}
+              style={[
+                styles.heroDot,
+                activeIndex === index && styles.heroDotOn,
+              ]}
+            />
+          ))}
+        </View>
       </View>
     </View>
   );
 }
 
-function QuickActions({ onMode, isTablet }) {
+function QuickActions({ onMode }) {
   const actions = [
-    [profileArt.feature.friends, "随机匹配", "match"],
-    [profileArt.feature.friends, "好友房间", "room"],
-    [profileArt.feature.friends, "段位匹配", "match"],
-    [profileArt.feature.friends, "本地双人", "room"],
+    ["shuffle", "随机匹配", "match"],
+    ["people-outline", "好友房间", "room"],
+    ["trophy-outline", "段位匹配", "match"],
+    ["game-controller-outline", "本地双人", "room"],
   ];
   return (
-    <View style={[styles.quickRow, isTablet && styles.quickRowTablet]}>
-      {actions.map(([iconSource, label, target]) => (
-        <TouchableOpacity
-          key={label}
-          style={[styles.quickCard, isTablet && styles.quickCardTablet]}
-          onPress={() => onMode(target)}
-        >
-          <Gradient style={styles.quickIcon} radius={18}>
-            <AssetIcon source={iconSource} size={34} />
-          </Gradient>
-          <Text style={styles.quickLabel}>{label}</Text>
-        </TouchableOpacity>
+    <View style={styles.quickPanel}>
+      {actions.map(([icon, label, target], index) => (
+        <View key={label} style={styles.quickCell}>
+          {index > 0 ? <View style={styles.quickDivider} /> : null}
+          <PressableScale
+            style={styles.quickItem}
+            haptic="selection"
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={() => onMode(target)}
+          >
+            <Ionicons name={icon} size={22} color={palette.accent} />
+            <Text style={styles.quickLabel}>{label}</Text>
+          </PressableScale>
+        </View>
       ))}
+    </View>
+  );
+}
+
+function SectionHead({ title, action, onAction }) {
+  return (
+    <View style={styles.sectionHead}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action ? (
+        <PressableScale
+          onPress={onAction}
+          disabled={!onAction}
+          hitSlop={10}
+          style={styles.sectionActionBtn}
+          accessibilityRole="button"
+        >
+          <Text style={styles.sectionAction}>{action}</Text>
+          <Ionicons name="chevron-forward" size={14} color={palette.accent} />
+        </PressableScale>
+      ) : null}
     </View>
   );
 }
@@ -173,7 +215,34 @@ function EmptyGameStrip({ text }) {
   );
 }
 
-function GamePreviewStrip({ games, emptyText, openGameDetail, isTablet }) {
+function SmallGameCard({ game, onPress, isTablet }) {
+  return (
+    <PressableScale
+      style={[styles.smallGame, isTablet && styles.smallGameTablet]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={game.title}
+    >
+      <Image
+        source={getGameImage(game)}
+        style={styles.smallGameImg}
+        contentFit="cover"
+        transition={120}
+      />
+      <Text style={styles.smallGameTitle} numberOfLines={1}>
+        {game.title}
+      </Text>
+    </PressableScale>
+  );
+}
+
+function GamePreviewStrip({
+  games,
+  emptyText,
+  openGameDetail,
+  isTablet,
+  contentPadding,
+}) {
   if (!games.length) {
     return <EmptyGameStrip text={emptyText} />;
   }
@@ -182,8 +251,11 @@ function GamePreviewStrip({ games, emptyText, openGameDetail, isTablet }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={[styles.homeGameStrip, isTablet && styles.homeGameStripTablet]}
-      contentContainerStyle={styles.hotStrip}
+      style={{ marginHorizontal: -contentPadding }}
+      contentContainerStyle={[
+        styles.hotStrip,
+        { paddingHorizontal: contentPadding },
+      ]}
     >
       {games.slice(0, 10).map((game) => (
         <SmallGameCard
@@ -208,23 +280,45 @@ function HomeScreen({
 }) {
   const { width, height } = useWindowDimensions();
   const layout = getNexplayLayout(width, height);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    "worklet";
+    scrollY.set(event.contentOffset.y);
+  });
 
   return (
-    <Background tight tabletInset>
-      <Header profile={profile} onNotify={openNotify} />
-      <View
-        style={[
-          styles.homeContent,
-          layout.isTablet && styles.homeContentTablet,
+    <Background edges={["top"]} tight>
+      <CollapsedNav scrollY={scrollY} title="小忆游戏集" />
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.homeScroll,
+          layout.isTablet && styles.homeScrollTablet,
         ]}
       >
+        <View style={styles.brandHeader}>
+          <Image
+            source={art.brandLogo}
+            style={[
+              styles.brandLogo,
+              layout.isTablet && styles.brandLogoTablet,
+            ]}
+            contentFit="contain"
+            contentPosition="left"
+            transition={120}
+            accessibilityLabel="小忆游戏集"
+          />
+        </View>
+        <GreetingRow profile={profile} onNotify={openNotify} />
         <HeroCarousel
           games={featuredGames}
           openGameDetail={openGameDetail}
           isTablet={layout.isTablet}
         />
-        <QuickActions onMode={setScreen} isTablet={layout.isTablet} />
-        <SectionTitle
+        <QuickActions onMode={setScreen} />
+        <SectionHead
           title="最近玩过"
           action="更多"
           onAction={() =>
@@ -236,8 +330,9 @@ function HomeScreen({
           emptyText="还没有最近玩过的游戏"
           openGameDetail={openGameDetail}
           isTablet={layout.isTablet}
+          contentPadding={layout.contentPadding}
         />
-        <SectionTitle
+        <SectionHead
           title="我的收藏"
           action="更多"
           onAction={() =>
@@ -249,45 +344,10 @@ function HomeScreen({
           emptyText="收藏会显示在这里"
           openGameDetail={openGameDetail}
           isTablet={layout.isTablet}
+          contentPadding={layout.contentPadding}
         />
-      </View>
+      </Animated.ScrollView>
     </Background>
-  );
-}
-
-function SectionTitle({ title, action, onAction }) {
-  return (
-    <View style={styles.sectionHead}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {action ? (
-        <TouchableOpacity
-          onPress={onAction}
-          disabled={!onAction}
-          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-        >
-          <Text style={styles.sectionAction}>{action} &gt;</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
-  );
-}
-
-function SmallGameCard({ game, onPress, isTablet }) {
-  return (
-    <TouchableOpacity
-      style={[styles.smallGame, isTablet && styles.smallGameTablet]}
-      onPress={onPress}
-    >
-      <Image
-        source={getGameImage(game)}
-        style={[styles.smallGameImg, isTablet && styles.smallGameImgTablet]}
-      />
-      <View style={styles.smallGameBody}>
-        <Text style={styles.smallGameTitle} numberOfLines={1}>
-          {game.title}
-        </Text>
-      </View>
-    </TouchableOpacity>
   );
 }
 

@@ -1,21 +1,26 @@
 import { StyleSheet } from "react-native";
 
+/**
+ * Dark-mode tokens for in-game surfaces (the app's dark band).
+ * Apple dark palette: #000 canvas, #1c1c1e / #2c2c2e fills, hairline labels,
+ * system blue accent on dark, standard 400–700 weights.
+ */
 export const COLORS = {
-  bg: "#050611",
-  card: "rgba(13, 15, 33, 0.92)",
-  cardAlt: "rgba(17, 18, 42, 0.94)",
-  border: "rgba(139, 154, 190, 0.86)",
-  borderAlt: "rgba(74, 91, 152, 0.86)",
-  text: "#fff",
-  textMuted: "#d7def6",
-  accent: "#39e7ff",
-  accentCyan: "#22e7ff",
-  accentPink: "#ff4f82",
-  accentPurple: "#a855ff",
-  danger: "#ff647a",
-  dangerBorder: "rgba(255, 82, 108, 0.82)",
-  playerCyan: "#24ecff",
-  playerPink: "#ff4f82",
+  bg: "#000000",
+  card: "rgba(28, 28, 30, 0.92)",
+  cardAlt: "rgba(44, 44, 46, 0.94)",
+  border: "rgba(255, 255, 255, 0.16)",
+  borderAlt: "rgba(255, 255, 255, 0.12)",
+  text: "#ffffff",
+  textMuted: "rgba(235, 235, 245, 0.62)",
+  accent: "#0a84ff",
+  accentCyan: "#64d2ff",
+  accentPink: "#ff375f",
+  accentPurple: "#bf5af2",
+  danger: "#ff453a",
+  dangerBorder: "rgba(255, 69, 58, 0.55)",
+  playerCyan: "#64d2ff",
+  playerPink: "#ff375f",
 };
 
 export const sharedStyles = StyleSheet.create({
@@ -27,7 +32,7 @@ export const sharedStyles = StyleSheet.create({
     flex: 1,
     height: 76,
     borderRadius: 18,
-    borderWidth: 1.2,
+    borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.card,
     alignItems: "center",
@@ -38,13 +43,13 @@ export const sharedStyles = StyleSheet.create({
   },
   actionText: {
     color: COLORS.text,
-    fontSize: 20,
-    fontWeight: "900",
+    fontSize: 19,
+    fontWeight: "600",
   },
   sudokuActionButton: {
     width: 80,
     height: 50,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.card,
@@ -53,8 +58,8 @@ export const sharedStyles = StyleSheet.create({
   },
   sudokuActionText: {
     color: COLORS.text,
-    fontSize: 22,
-    fontWeight: "900",
+    fontSize: 21,
+    fontWeight: "600",
   },
   dangerButton: {
     borderColor: COLORS.dangerBorder,
@@ -76,7 +81,7 @@ export const sharedStyles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.borderAlt,
-    backgroundColor: "rgba(13, 18, 43, 0.94)",
+    backgroundColor: COLORS.card,
     paddingHorizontal: 20,
     paddingVertical: 12,
     justifyContent: "center",
@@ -84,12 +89,12 @@ export const sharedStyles = StyleSheet.create({
   infoText: {
     color: COLORS.textMuted,
     fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   statusHint: {
     color: COLORS.accentCyan,
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     textAlign: "center",
     marginTop: 8,
   },
@@ -102,7 +107,7 @@ export const sharedStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: 20,
-    borderRadius: 16,
+    borderRadius: 18,
     marginBottom: 16,
     gap: 16,
     backgroundColor: COLORS.cardAlt,
@@ -110,7 +115,7 @@ export const sharedStyles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   modeEmoji: { fontSize: 36 },
-  modeName: { fontSize: 18, fontWeight: "700", color: COLORS.text },
+  modeName: { fontSize: 18, fontWeight: "600", color: COLORS.text },
   modeDesc: { fontSize: 13, color: COLORS.textMuted, marginTop: 4 },
   waitingContainer: {
     flex: 1,
@@ -121,7 +126,7 @@ export const sharedStyles = StyleSheet.create({
   waitingText: {
     fontSize: 18,
     color: COLORS.textMuted,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   cancelBtn: {
     paddingHorizontal: 24,
@@ -134,19 +139,19 @@ export const sharedStyles = StyleSheet.create({
   cancelBtnText: {
     fontSize: 16,
     color: COLORS.textMuted,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   smallBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(139, 154, 190, 0.3)",
+    backgroundColor: "rgba(118, 118, 128, 0.24)",
     justifyContent: "center",
     alignItems: "center",
   },
   smallBtnText: {
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     color: COLORS.textMuted,
   },
   refreshBtn: {
@@ -158,19 +163,19 @@ export const sharedStyles = StyleSheet.create({
     alignItems: "center",
   },
   refreshBtnText: {
-    color: COLORS.bg,
+    color: "#ffffff",
     fontSize: 20,
-    fontWeight: "bold",
+    fontWeight: "700",
   },
   helpModalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: "rgba(0, 0, 0, 0.56)",
     justifyContent: "center",
     alignItems: "center",
   },
   helpModalCard: {
-    backgroundColor: "rgba(13, 15, 33, 0.95)",
-    borderRadius: 20,
+    backgroundColor: "rgba(28, 28, 30, 0.96)",
+    borderRadius: 22,
     padding: 24,
     marginHorizontal: 24,
     maxHeight: "70%",
@@ -178,8 +183,8 @@ export const sharedStyles = StyleSheet.create({
     borderColor: COLORS.borderAlt,
   },
   helpModalTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
+    fontSize: 19,
+    fontWeight: "600",
     color: COLORS.text,
     textAlign: "center",
     marginBottom: 12,
@@ -192,12 +197,12 @@ export const sharedStyles = StyleSheet.create({
   helpModalCloseBtn: {
     marginTop: 16,
     backgroundColor: COLORS.accent,
-    borderRadius: 20,
+    borderRadius: 14,
     paddingVertical: 12,
     alignItems: "center",
   },
   helpModalCloseText: {
-    color: COLORS.bg,
+    color: "#ffffff",
     fontSize: 16,
     fontWeight: "600",
   },
@@ -205,13 +210,13 @@ export const sharedStyles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: "rgba(139, 154, 190, 0.3)",
+    backgroundColor: "rgba(118, 118, 128, 0.24)",
     justifyContent: "center",
     alignItems: "center",
   },
   dotBtnText: {
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "600",
     color: COLORS.textMuted,
   },
 });
