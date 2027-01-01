@@ -52,8 +52,9 @@ app-example
 # iOS native (generated)
 ios/
 
-# IPA
+# IPA / local release builds
 *.ipa
+builds/
 
 # Audio/video assets (large files)
 # *.mp3 files tracked individually

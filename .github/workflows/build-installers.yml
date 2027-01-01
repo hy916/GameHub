@@ -222,7 +222,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.prepare.outputs.version }}
-          name: 聚玩 v${{ needs.prepare.outputs.version }}
+          name: 小忆游戏集 v${{ needs.prepare.outputs.version }}
           files: dist/*
           draft: false
           prerelease: false
